@@ -1,0 +1,39 @@
+# Spec Delta
+
+## Purpose
+
+Maakt het mogelijk de app te installeren op toestellen van nieuwe hulpverleners wanneer er geen internet of app-winkel bereikbaar is, door de app van toestel tot toestel door te geven.
+
+## ADDED Requirements
+
+### Requirement: App delen via lokaal wifi
+De app SHALL zijn eigen installatiebestand kunnen aanbieden via een lokaal wifi-netwerk, waarbij een QR-code de ontvanger naar de download leidt. Als er geen wifi-netwerk is SHALL de app daarvoor een eigen lokaal wifi-netwerk kunnen opzetten.
+
+#### Scenario: Delen op de wifi van het kerkgebouw
+- **WHEN** een lid "App delen" kiest terwijl hij verbonden is met een wifi-netwerk
+- **THEN** toont de app een QR-code waarmee een ander toestel op hetzelfde netwerk het installatiebestand kan downloaden via de browser
+
+#### Scenario: Delen zonder wifi-netwerk
+- **WHEN** een lid "App delen" kiest zonder wifi-netwerk
+- **THEN** zet de app een lokaal wifi-netwerk op en toont QR-codes om daarmee te verbinden en het installatiebestand te downloaden
+
+### Requirement: App delen via Bluetooth
+De app SHALL zijn installatiebestand via Bluetooth naar een ander toestel kunnen versturen.
+
+#### Scenario: Versturen via Bluetooth
+- **WHEN** een lid "App delen via Bluetooth" kiest en een toestel in de buurt selecteert
+- **THEN** wordt het installatiebestand naar dat toestel verstuurd
+
+### Requirement: Installatie-instructie
+Bij het delen SHALL de app een korte instructie tonen voor het installeren van een app buiten een app-winkel om.
+
+#### Scenario: Ontvanger weet niet hoe te installeren
+- **WHEN** het installatiebestand gedeeld wordt
+- **THEN** ziet de deler een stapsgewijze instructie die hij aan de ontvanger kan laten zien
+
+### Requirement: Delen zonder lidmaatschap
+Het delen van de app SHALL los staan van het lidmaatschap: de ontvanger krijgt alleen het installatiebestand en geen communitydata.
+
+#### Scenario: App delen met een niet-lid
+- **WHEN** de app gedeeld wordt met iemand die nog geen lid is
+- **THEN** ontvangt die alleen de app en moet hij nog worden toegelaten om communitydata te krijgen

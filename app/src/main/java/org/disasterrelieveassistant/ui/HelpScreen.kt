@@ -1,0 +1,42 @@
+package org.disasterrelieveassistant.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+/** Voorbereiding en hulp (taak 6.3): checklist voor de router van het kerkgebouw en het delen van de app. */
+@Composable
+fun HelpScreen(nav: Nav) {
+    Column(Modifier.fillMaxSize()) {
+        SubScreenBar("Hulp en voorbereiding", nav::back)
+        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionTitle("Checklist wifi-router kerkgebouw (vóór een ramp)")
+            listOf(
+                "Zet \"client-isolatie\" / \"AP-isolatie\" / \"gastnetwerk-isolatie\" UIT. Anders kunnen telefoons elkaar niet bereiken.",
+                "Laat multicast/broadcast toe (vaak standaard aan). Nodig om elkaar automatisch te vinden.",
+                "Zorg dat de router werkt zonder internet (geen verplichte inlogpagina).",
+                "Leg een powerbank met de juiste kabel of adapter (12 V of USB) bij de router en test hoe lang hij meegaat.",
+                "Noteer netwerknaam en wachtwoord op papier bij de router.",
+                "Test met twee telefoons: start de inzet op beide, en controleer onder Synchronisatie dat ze elkaar zien.",
+                "Werkt automatisch vinden niet? Gebruik Synchronisatie → Mijn netwerk-QR / QR scannen en de knop voor het testen van de verbinding.",
+            ).forEachIndexed { i, s -> Text("${i + 1}. $s") }
+
+            SectionTitle("Vóór een ramp: kaart")
+            Text("Download minstens op één toestel het kaartpakket van jullie omgeving (Meer → Kaartpakketten). Het wordt automatisch met alle leden gedeeld.")
+
+            SectionTitle("Beheerders")
+            Text("Wijs minstens twee of drie beheerders aan. Zonder beheerder kan niemand taken prioriteren of leden intrekken.")
+
+            SectionTitle("App installeren bij nieuwe hulpverleners")
+            Text("Meer → App delen. Via wifi (QR met downloadlink), een eigen wifi-netwerk van je telefoon, of Bluetooth. De ontvanger moet \"installeren uit onbekende bronnen\" toestaan.")
+
+            SectionTitle("Synchronisatie onderweg")
+            Text("Telefoons wisselen automatisch gegevens uit zodra ze bij elkaar in de buurt zijn (Bluetooth of Wi-Fi Aware) of op hetzelfde wifi-netwerk zitten. Wie heen en weer reist, neemt alle updates mee.")
+        }
+    }
+}

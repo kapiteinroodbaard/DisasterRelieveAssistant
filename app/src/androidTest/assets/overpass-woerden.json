@@ -1,0 +1,7 @@
+{"version":0.6,"generator":"Overpass API","elements":[
+{"type":"node","id":1,"lat":52.0851,"lon":4.8840,"tags":{"addr:city":"Woerden","addr:housenumber":"7","addr:postcode":"3441 BA","addr:street":"Molenstraat"}},
+{"type":"node","id":2,"lat":52.0852,"lon":4.8841,"tags":{"addr:city":"Woerden","addr:housenumber":"9","addr:postcode":"3441 BA","addr:street":"Molenstraat"}},
+{"type":"way","id":3,"center":{"lat":52.0860,"lon":4.8830},"tags":{"addr:city":"Woerden","addr:housenumber":"12a","addr:postcode":"3441 BB","addr:street":"Kerkstraat","building":"house"}},
+{"type":"node","id":4,"lat":52.0870,"lon":4.8850,"tags":{"amenity":"bench"}},
+{"type":"relation","id":5,"center":{"lat":52.0880,"lon":4.8860},"tags":{"addr:housenumber":"1","addr:place":"Westdampark"}}
+]}

@@ -1,0 +1,304 @@
+package org.disasterrelieveassistant.sync
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.disasterrelieveassistant.MainActivity
+import org.disasterrelieveassistant.R
+import org.disasterrelieveassistant.core.event.StatusRequestReceived
+import org.disasterrelieveassistant.core.location.LocationRecord
+import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.sync.engine.EngineState
+import org.disasterrelieveassistant.sync.engine.SyncEngine
+import org.disasterrelieveassistant.sync.engine.Transport
+import org.disasterrelieveassistant.transport.BleTransport
+import org.disasterrelieveassistant.transport.LanTransport
+import org.disasterrelieveassistant.transport.WifiAwareTransport
+
+/**
+ * Voorgronddienst tijdens een actieve inzet (design D5, D7, risico "achtergrondwerk"):
+ * draait de sync-engine met alle beschikbare transports, deelt de eigen locatie en meldt statusupdate-verzoeken
+ * en toewijzingen. Houdt een partial wakelock vast zodat synchronisatie ook met vergrendeld scherm doorgaat.
+ */
+class DeploymentService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private lateinit var repo: Repository
+    private var engine: SyncEngine? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var locationJob: Job? = null
+    private var latestFix: Location? = null
+    private val locationListener = LocationListener { loc ->
+        val cur = latestFix
+        if (cur == null || loc.time >= cur.time) latestFix = loc
+        // De eerste fix direct delen, niet pas na een volledig interval.
+        if (cur == null && !repo.settings.value.locationPaused) {
+            repo.identity.value?.let { id ->
+                repo.offerOwnLocation(LocationRecord.create(id, loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis()))
+            }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        repo = Repository.get(this)
+        createChannels(this)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!startInForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (engine == null) startEngine()
+        restartLocation()
+        return START_STICKY
+    }
+
+    private fun hasLocation() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun startInForeground(): Boolean {
+        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+            (if (hasLocation()) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notification("Inzet actief"), types)
+            else startForeground(NOTIF_ID, notification("Inzet actief"))
+        }.isSuccess
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun startEngine() {
+        val identity = repo.identity.value ?: return
+        val creds = repo.credentials.value ?: return
+        val node = AppSyncNode(repo, identity, creds)
+        val log: (String) -> Unit = { android.util.Log.i("DRA-sync", it) }
+        val lanT = LanTransport(this, creds.tagHex, log).also { _lan.value = it }
+        val transports = listOf<Transport>(
+            lanT,
+            WifiAwareTransport(this, creds.tagHex, awarePassphrase(creds.key), log),
+            BleTransport(this, creds.tagHex, log),
+        )
+        val e = SyncEngine(node, transports, scope, maxConnections = repo.settings.value.maxConnections, log = log)
+        engine = e
+        _engine.value = e
+        e.start()
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dra:deployment").apply { acquire() }
+
+        scope.launch { repo.localChanges.collect { e.poke() } }
+        scope.launch { repo.settings.flow.collect { e.maxConnections = it.maxConnections } }
+        scope.launch {
+            repo.settings.flow.map { it.locationIntervalSec to it.locationPaused }.distinctUntilChanged().collect { restartLocation() }
+        }
+        scope.launch {
+            e.state.map { notificationText(it) }.distinctUntilChanged().collect { text ->
+                getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(text))
+            }
+        }
+        scope.launch { watchRequests() }
+        watchInternet()
+    }
+
+    private fun notificationText(s: EngineState): String {
+        val active = s.sessions.size
+        val last = s.lastSuccess?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(it.at) }
+        return buildString {
+            append("Inzet actief")
+            if (active > 0) append(" · synchroniseert met $active") else if (last != null) append(" · laatste sync $last")
+        }
+    }
+
+    /** Statusupdate-verzoeken en toewijzingen voor mij: ontvangst bevestigen en een notificatie tonen. */
+    private suspend fun watchRequests() {
+        val notified = HashSet<String>()
+        repo.state.collectLatest { state ->
+            val me = repo.me ?: return@collectLatest
+            for (task in state.tasks.values) {
+                for (req in task.statusRequests) {
+                    if (me in req.recipients && me !in req.received) {
+                        repo.emit(StatusRequestReceived(req.id))
+                        notifyUser("req:${req.id}", "Statusupdate gevraagd", "${state.memberName(req.by)} vraagt een update over: ${task.title}", notified)
+                    }
+                }
+                if (me in task.pendingAssignments) {
+                    notifyUser("assign:${task.id}", "Taak aan jou toegewezen", task.title, notified)
+                }
+            }
+        }
+    }
+
+    private fun notifyUser(key: String, title: String, text: String, seen: MutableSet<String>) {
+        if (!seen.add(key)) return
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val n = Notification.Builder(this, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(key.hashCode(), n)
+    }
+
+    // --- Weer ophalen zodra er internet is (spec weather-info) ---
+
+    private var internetCallback: android.net.ConnectivityManager.NetworkCallback? = null
+
+    private fun watchInternet() {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return
+                val last = repo.state.value.weather?.fetchedAt ?: 0L
+                if (System.currentTimeMillis() - last < 60 * 60_000L) return
+                scope.launch { org.disasterrelieveassistant.weather.WeatherFetcher.fetch(repo) }
+            }
+        }
+        internetCallback = cb
+        runCatching { cm.registerDefaultNetworkCallback(cb) }
+    }
+
+    // --- Locatie delen (spec location-sharing, design D7) ---
+
+    @SuppressLint("MissingPermission")
+    private fun restartLocation() {
+        locationJob?.cancel()
+        val lm = getSystemService(LocationManager::class.java)
+        runCatching { lm.removeUpdates(locationListener) }
+        if (!hasLocation()) return
+        val settings = repo.settings.value
+        val identity = repo.identity.value ?: return
+        val intervalMs = settings.locationIntervalSec * 1000L
+        if (!settings.locationPaused) {
+            // Streamen over alle ingeschakelde providers (GPS en netwerk), niet één "beste".
+            lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }.forEach { p ->
+                runCatching { lm.requestLocationUpdates(p, minOf(intervalMs, 30_000L), 0f, locationListener, Looper.getMainLooper()) }
+            }
+        }
+        locationJob = scope.launch {
+            var lastPausedShared = false
+            while (isActive) {
+                val s = repo.settings.value
+                if (s.locationPaused) {
+                    if (!lastPausedShared) {
+                        repo.locations.all().firstOrNull { it.member == identity.id }?.let { last ->
+                            repo.offerOwnLocation(LocationRecord.create(identity, last.lat, last.lon, last.accuracy, last.time + 1, paused = true))
+                        }
+                        lastPausedShared = true
+                    }
+                } else {
+                    lastPausedShared = false
+                    latestFix?.let { fix ->
+                        val age = System.currentTimeMillis() - fix.time
+                        if (age < intervalMs * 3) {
+                            repo.offerOwnLocation(
+                                LocationRecord.create(identity, fix.latitude, fix.longitude, fix.accuracy, System.currentTimeMillis()),
+                            )
+                        }
+                    }
+                }
+                delay(s.locationIntervalSec * 1000L)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        runCatching { getSystemService(LocationManager::class.java).removeUpdates(locationListener) }
+        internetCallback?.let { cb -> runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
+        engine?.stop()
+        _engine.value = null
+        _lan.value = null
+        runCatching { wakeLock?.release() }
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun openApp() = PendingIntent.getActivity(
+        this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun notification(text: String): Notification {
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, DeploymentService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL_SERVICE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(text)
+            .setOngoing(true)
+            .setContentIntent(openApp())
+            .addAction(Notification.Action.Builder(null, "Inzet stoppen", stop).build())
+            .build()
+    }
+
+    /** Laat de locatie-instellingen opnieuw toepassen (interval, pauze). */
+    class Control(private val context: Context) {
+        fun start() {
+            val i = Intent(context, DeploymentService::class.java)
+            context.startForegroundService(i)
+        }
+
+        fun stop() {
+            context.stopService(Intent(context, DeploymentService::class.java))
+        }
+    }
+
+    companion object {
+        const val NOTIF_ID = 1
+        const val CHANNEL_SERVICE = "deployment"
+        const val CHANNEL_ALERTS = "alerts"
+        const val ACTION_STOP = "stop"
+
+        private val _engine = MutableStateFlow<SyncEngine?>(null)
+        val engine: StateFlow<SyncEngine?> = _engine
+
+        /** De LAN-transport van de draaiende dienst (voor netwerk-QR en handmatig verbinden). */
+        private val _lan = MutableStateFlow<LanTransport?>(null)
+        val lan: StateFlow<LanTransport?> = _lan
+
+        fun awarePassphrase(key: ByteArray): String =
+            org.disasterrelieveassistant.core.crypto.Crypto.hmacSha256(key, "dra-aware-psk".toByteArray())
+                .copyOf(16).joinToString("") { "%02x".format(it) }
+
+        fun createChannels(context: Context) {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Actieve inzet", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_ALERTS, "Verzoeken en toewijzingen", NotificationManager.IMPORTANCE_HIGH))
+        }
+    }
+}

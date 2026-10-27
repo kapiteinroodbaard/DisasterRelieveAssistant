@@ -1,0 +1,471 @@
+package org.disasterrelieveassistant.ui.map
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.disasterrelieveassistant.core.domain.CommunityState
+import org.disasterrelieveassistant.core.domain.MarkerKinds
+import org.disasterrelieveassistant.core.domain.TaskKind
+import org.disasterrelieveassistant.core.domain.TaskStatus
+import org.disasterrelieveassistant.core.location.LocationRecord
+import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.map.Address
+import org.disasterrelieveassistant.map.AddressIndex
+import org.disasterrelieveassistant.map.MapPackages
+import org.disasterrelieveassistant.ui.HouseFilterBar
+import org.disasterrelieveassistant.ui.HouseFilterHolder
+import org.disasterrelieveassistant.ui.Nav
+import org.disasterrelieveassistant.ui.Screen
+import org.disasterrelieveassistant.ui.loadBlobBitmap
+import org.disasterrelieveassistant.ui.severityColor
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleOpacity
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconOpacity
+import org.maplibre.android.style.layers.PropertyFactory.textAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.textAnchor
+import org.maplibre.android.style.layers.PropertyFactory.textColor
+import org.maplibre.android.style.layers.PropertyFactory.textField
+import org.maplibre.android.style.layers.PropertyFactory.textFont
+import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
+import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
+import org.maplibre.android.style.layers.PropertyFactory.textOffset
+import org.maplibre.android.style.layers.PropertyFactory.textOptional
+import org.maplibre.android.style.layers.PropertyFactory.textSize
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
+
+private const val SRC_HOUSES = "dra-houses"
+private const val SRC_MARKERS = "dra-markers"
+private const val SRC_MEMBERS = "dra-members"
+private const val SRC_TASKS = "dra-tasks"
+private val CLICKABLE = arrayOf("dra-houses", "dra-markers", "dra-members", "dra-tasks")
+
+/** Gedeelde kaart (specs offline-map, households, map-markers, location-sharing). */
+@Composable
+fun MapTab(repo: Repository, nav: Nav) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val state by repo.state.collectAsState()
+    val locations by repo.locationFlow.collectAsState()
+    val settings by repo.settings.flow.collectAsState()
+    val blobVersion by repo.blobVersion.collectAsState()
+    val filter = HouseFilterHolder.filter
+    val ctl = remember { MapController(context, repo, nav) }
+    var longPress by remember { mutableStateOf<LatLng?>(null) }
+    var showFilters by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Address>>(emptyList()) }
+    ctl.onLongPress = { longPress = it }
+
+    val archiveKey = state.activeMapPackages.joinToString { it.id } + "|" + blobVersion
+    LaunchedEffect(archiveKey) {
+        val archive = withContext(Dispatchers.IO) { runCatching { MapPackages.activeArchive(repo) }.getOrNull() }
+        ctl.setArchive(archive)
+    }
+    LaunchedEffect(state, locations, settings.staleMinutes, filter, blobVersion) { ctl.update(state, locations, settings.staleMinutes) }
+    LaunchedEffect(search) {
+        results = if (search.length < 2) emptyList() else withContext(Dispatchers.IO) { runCatching { AddressIndex.search(repo, search) }.getOrDefault(emptyList()) }
+    }
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_START -> ctl.view.onStart()
+                Lifecycle.Event.ON_RESUME -> ctl.view.onResume()
+                Lifecycle.Event.ON_PAUSE -> ctl.view.onPause()
+                Lifecycle.Event.ON_STOP -> ctl.view.onStop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(obs)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) ctl.view.onStart()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) ctl.view.onResume()
+        onDispose {
+            lifecycle.removeObserver(obs)
+            ctl.view.onPause(); ctl.view.onStop(); ctl.view.onDestroy()
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        AndroidView({ ctl.view }, Modifier.fillMaxSize())
+        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    search, { search = it }, singleLine = true, placeholder = { Text("Adres zoeken") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    modifier = Modifier.weight(1f).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+                )
+                SmallFloatingActionButton(onClick = { showFilters = !showFilters }, modifier = Modifier.padding(start = 6.dp)) {
+                    Icon(Icons.Default.FilterList, "Filters")
+                }
+            }
+            if (results.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
+                    LazyColumn {
+                        items(results) { a ->
+                            Text(
+                                a.label + if (a.postcode.isNotBlank()) " (${a.postcode})" else "",
+                                Modifier.fillMaxWidth().clickable { ctl.flyTo(a.lat, a.lon, 18.0); search = ""; results = emptyList() }.padding(12.dp),
+                            )
+                        }
+                    }
+                }
+            } else if (search.length >= 2) {
+                Card { Text(if (state.activeMapPackages.any { it.event.addresses != null }) "Geen adres gevonden" else "Geen adresindex: download een kaartpakket", Modifier.padding(12.dp)) }
+            }
+            if (showFilters) Card(Modifier.padding(top = 4.dp)) { HouseFilterBar(state) }
+            if (state.activeMapPackages.isEmpty()) {
+                Card(Modifier.padding(top = 4.dp)) {
+                    Text(
+                        "Nog geen kaart op dit toestel. Download een gebied via Meer → Kaartpakketten, of synchroniseer met een lid dat de kaart heeft.",
+                        Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+        SmallFloatingActionButton(
+            onClick = { ctl.centerOnMe() },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        ) { Icon(Icons.Default.MyLocation, "Mijn locatie") }
+    }
+
+    longPress?.let { ll ->
+        val isAdmin = repo.me?.let { state.isAdmin(it) } == true
+        AlertDialog(
+            onDismissRequest = { longPress = null },
+            title = { Text("Op deze plek") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AddressIndex.nearestLabel(repo, ll.latitude, ll.longitude)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    TextButton(onClick = { longPress = null; nav.go(Screen.HouseNew(ll.latitude, ll.longitude)) }) { Text("Huis toevoegen") }
+                    TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude)) }) { Text("Markering plaatsen") }
+                    TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude, photo = true)) }) { Text("Foto pinnen") }
+                    if (isAdmin) TextButton(onClick = { longPress = null; nav.go(Screen.TaskNew(ll.latitude, ll.longitude)) }) { Text("Communitytaak hier") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { longPress = null }) { Text("Sluiten") } },
+        )
+    }
+}
+
+/** Beheert de MapView, de stijl en de eigen lagen. */
+private class MapController(private val context: Context, private val repo: Repository, private val nav: Nav) {
+    init {
+        MapLibre.getInstance(context.applicationContext)
+    }
+
+    private val scope = kotlinx.coroutines.MainScope()
+    val view: MapView = MapView(context).apply { onCreate(null) }
+    private var map: MapLibreMap? = null
+    private var style: Style? = null
+    private var archivePath: String? = "init"
+    private var lastData: Triple<CommunityState, List<LocationRecord>, Int>? = null
+    private var cameraSet = false
+    var onLongPress: (LatLng) -> Unit = {}
+    private val addedImages = HashSet<String>()
+
+    init {
+        view.getMapAsync { m ->
+            map = m
+            m.uiSettings.isRotateGesturesEnabled = false
+            m.uiSettings.isAttributionEnabled = true
+            m.uiSettings.isLogoEnabled = false
+            m.addOnMapClickListener { ll -> onClick(m, ll) }
+            m.addOnMapLongClickListener { ll -> onLongPress(ll); true }
+            applyStyle()
+        }
+    }
+
+    fun setArchive(file: java.io.File?) {
+        val path = file?.absolutePath
+        if (path == archivePath) return
+        archivePath = path
+        applyStyle()
+    }
+
+    private fun applyStyle() {
+        val m = map ?: return
+        if (archivePath == "init") return
+        val json = MapPackages.styleJson(context, archivePath?.let { java.io.File(it) })
+        addedImages.clear()
+        m.setStyle(Style.Builder().fromJson(json)) { s ->
+            style = s
+            addLayers(s)
+            lastData?.let { (st, loc, stale) -> scope.launch { update(st, loc, stale) } }
+            if (!cameraSet) initialCamera()
+        }
+    }
+
+    private fun addLayers(s: Style) {
+        listOf(SRC_TASKS, SRC_HOUSES, SRC_MARKERS, SRC_MEMBERS).forEach { s.addSource(GeoJsonSource(it)) }
+        val font = textFont(arrayOf("Noto Sans Regular"))
+        s.addLayer(
+            SymbolLayer("dra-tasks", SRC_TASKS).withProperties(
+                iconImage(get("icon")), iconAllowOverlap(true), textField(get("label")), font, textSize(11f),
+                textAnchor("top"), textOffset(arrayOf(0f, 1.2f)), textOptional(true), textHaloColor("#ffffff"), textHaloWidth(1.5f),
+            ),
+        )
+        s.addLayer(
+            CircleLayer("dra-houses", SRC_HOUSES).withProperties(
+                circleColor(get("color")), circleRadius(7f), circleStrokeColor("#ffffff"), circleStrokeWidth(1.5f),
+            ),
+        )
+        s.addLayer(
+            SymbolLayer("dra-houses-label", SRC_HOUSES).withProperties(
+                textField(get("label")), font, textSize(10f), textAnchor("top"), textOffset(arrayOf(0f, 0.9f)),
+                textOptional(true), textHaloColor("#ffffff"), textHaloWidth(1.2f),
+            ).also { it.minZoom = 15.5f },
+        )
+        s.addLayer(
+            SymbolLayer("dra-markers", SRC_MARKERS).withProperties(
+                iconImage(get("icon")), iconAllowOverlap(true), textAllowOverlap(false), textField(get("name")), font, textSize(11f),
+                textAnchor("top"), textOffset(arrayOf(0f, 1.6f)), textOptional(true), textHaloColor("#ffffff"), textHaloWidth(1.5f),
+            ),
+        )
+        s.addLayer(
+            CircleLayer("dra-members", SRC_MEMBERS).withProperties(
+                circleColor(get("color")), circleOpacity(get("opacity")), circleRadius(6f), circleStrokeColor("#ffffff"), circleStrokeWidth(2f),
+            ),
+        )
+        s.addLayer(
+            SymbolLayer("dra-members-label", SRC_MEMBERS).withProperties(
+                textField(get("label")), font, textSize(10f), textAnchor("bottom"), textOffset(arrayOf(0f, -0.9f)),
+                textColor(get("textColor")), textHaloColor("#ffffff"), textHaloWidth(1.5f), textOptional(true), iconOpacity(1f),
+            ),
+        )
+    }
+
+    private fun ensureImage(s: Style, id: String, make: () -> Bitmap?) {
+        if (id in addedImages) return
+        make()?.let { s.addImage(id, it); addedImages += id }
+    }
+
+    suspend fun update(state: CommunityState, locations: List<LocationRecord>, staleMinutes: Int) {
+        lastData = Triple(state, locations, staleMinutes)
+        val s = style ?: return
+        val filter = HouseFilterHolder.filter
+        val houses = state.houses.values.filter { filter.matches(it) }.map { h ->
+            Feature.fromGeometry(Point.fromLngLat(h.lon, h.lat)).apply {
+                addStringProperty("kind", "house"); addStringProperty("id", h.id)
+                addStringProperty("color", hex(severityColor(h.severity)))
+                addStringProperty("label", h.familyName.ifBlank { h.address })
+            }
+        }
+        val markers = state.markers.values.map { mk ->
+            val iconId = if (mk.photo != null) "photo-${mk.photo!!.preview.hash}" else "kind-${mk.kind}"
+            if (mk.photo != null) {
+                val bmp = loadBlobBitmap(repo, mk.photo!!.preview, 256)?.let { photoIcon(it.asAndroidBitmap()) }
+                if (bmp != null) ensureImage(s, iconId) { bmp } else ensureImage(s, "kind-photo") { kindIcon("photo") }
+            } else ensureImage(s, iconId) { kindIcon(mk.kind) }
+            val usedIcon = if (mk.photo != null && iconId !in addedImages) "kind-photo" else iconId
+            Feature.fromGeometry(Point.fromLngLat(mk.lon, mk.lat)).apply {
+                addStringProperty("kind", "marker"); addStringProperty("id", mk.id)
+                addStringProperty("icon", usedIcon); addStringProperty("name", mk.name)
+            }
+        }
+        ensureImage(s, "task") { taskIcon() }
+        val tasks = state.tasks.values.filter { it.kind == TaskKind.COMMUNITY && it.lat != null && it.lon != null && it.status != TaskStatus.DONE }.map { t ->
+            Feature.fromGeometry(Point.fromLngLat(t.lon!!, t.lat!!)).apply {
+                addStringProperty("kind", "task"); addStringProperty("id", t.id)
+                addStringProperty("icon", "task"); addStringProperty("label", t.title.take(28))
+            }
+        }
+        val now = System.currentTimeMillis()
+        val members = locations.filter { state.isMember(it.member) }.map { r ->
+            val stale = r.paused || now - r.time > staleMinutes * 60_000L
+            val name = state.memberName(r.member).substringBefore(' ')
+            Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat)).apply {
+                addStringProperty("kind", "member"); addStringProperty("id", r.member)
+                addStringProperty("color", if (r.member == repo.me) "#1565C0" else if (stale) "#9E9E9E" else "#2E7D32")
+                addNumberProperty("opacity", if (stale) 0.55 else 1.0)
+                addStringProperty("textColor", if (stale) "#757575" else "#1B5E20")
+                addStringProperty("label", if (stale) "$name · ${ageShort(now - r.time)}" else name)
+            }
+        }
+        s.getSourceAs<GeoJsonSource>(SRC_HOUSES)?.setGeoJson(FeatureCollection.fromFeatures(houses))
+        s.getSourceAs<GeoJsonSource>(SRC_MARKERS)?.setGeoJson(FeatureCollection.fromFeatures(markers))
+        s.getSourceAs<GeoJsonSource>(SRC_TASKS)?.setGeoJson(FeatureCollection.fromFeatures(tasks))
+        s.getSourceAs<GeoJsonSource>(SRC_MEMBERS)?.setGeoJson(FeatureCollection.fromFeatures(members))
+        nav.focus?.let { (lat, lon) -> nav.focus = null; flyTo(lat, lon, 17.0) }
+    }
+
+    private fun ageShort(ms: Long): String {
+        val min = ms / 60_000
+        return if (min < 60) "$min min" else "${min / 60} u ${min % 60} min"
+    }
+
+    private fun onClick(m: MapLibreMap, ll: LatLng): Boolean {
+        val p = m.projection.toScreenLocation(ll)
+        val box = RectF(p.x - 24, p.y - 24, p.x + 24, p.y + 24)
+        val f = m.queryRenderedFeatures(box, *CLICKABLE).firstOrNull() ?: return false
+        val id = f.getStringProperty("id") ?: return false
+        when (f.getStringProperty("kind")) {
+            "house" -> nav.go(Screen.HouseDetail(id))
+            "marker" -> nav.go(Screen.MarkerDetail(id))
+            "task" -> nav.go(Screen.TaskDetail(id))
+            "member" -> lastData?.first?.let { st ->
+                st.activeTasksOf(id).firstOrNull()?.let { nav.go(Screen.TaskDetail(it.id)) } ?: nav.go(Screen.MemberDetail(id))
+            }
+        }
+        return true
+    }
+
+    private fun initialCamera() {
+        val m = map ?: return
+        val (state, locations, _) = lastData ?: return
+        nav.focus?.let { (lat, lon) -> nav.focus = null; cameraSet = true; m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(17.0).build(); return }
+        val pkg = state.activeMapPackages.maxByOrNull { it.event.createdAt }
+        val mine = locations.firstOrNull { it.member == repo.me }
+        when {
+            mine != null -> m.cameraPosition = CameraPosition.Builder().target(LatLng(mine.lat, mine.lon)).zoom(15.0).build()
+            pkg != null -> m.moveCamera(
+                CameraUpdateFactory.newLatLngBounds(
+                    LatLngBounds.Builder().include(LatLng(pkg.bbox.south, pkg.bbox.west)).include(LatLng(pkg.bbox.north, pkg.bbox.east)).build(), 40,
+                ),
+            )
+            state.houses.isNotEmpty() -> state.houses.values.first().let { m.cameraPosition = CameraPosition.Builder().target(LatLng(it.lat, it.lon)).zoom(15.0).build() }
+            else -> m.cameraPosition = CameraPosition.Builder().target(LatLng(52.1, 5.1)).zoom(7.0).build()
+        }
+        cameraSet = true
+    }
+
+    fun flyTo(lat: Double, lon: Double, zoom: Double) {
+        cameraSet = true
+        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), zoom))
+    }
+
+    fun centerOnMe() {
+        val mine = repo.locations.all().firstOrNull { it.member == repo.me }
+        if (mine != null) flyTo(mine.lat, mine.lon, 16.0)
+    }
+
+    private fun hex(c: Color) = String.format("#%06X", 0xFFFFFF and c.toArgb())
+
+    private fun categoryColor(category: String) = when (category) {
+        "Gevaar" -> 0xFFD32F2F.toInt(); "Bereikbaarheid" -> 0xFFEF6C00.toInt(); "Voorzieningen" -> 0xFF2E7D32.toInt()
+        "Organisatie" -> 0xFF1565C0.toInt(); else -> 0xFF616161.toInt()
+    }
+
+    private fun kindIcon(kind: String): Bitmap {
+        val k = MarkerKinds.byId(kind)
+        val size = 72
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = android.graphics.Color.WHITE
+        c.drawCircle(size / 2f, size / 2f, size / 2f, p)
+        p.color = categoryColor(k.category)
+        c.drawCircle(size / 2f, size / 2f, size / 2f - 5, p)
+        p.textSize = 38f
+        p.textAlign = Paint.Align.CENTER
+        val fm = p.fontMetrics
+        c.drawText(MarkerGlyphs.of(kind), size / 2f, size / 2f - (fm.ascent + fm.descent) / 2, p)
+        return bmp
+    }
+
+    private fun taskIcon(): Bitmap {
+        val size = 64
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF6A1B9A.toInt() }
+        c.drawRoundRect(RectF(4f, 4f, size - 4f, size - 4f), 12f, 12f, p)
+        p.color = android.graphics.Color.WHITE; p.textSize = 34f; p.textAlign = Paint.Align.CENTER
+        c.drawText("T", size / 2f, size / 2f + 12, p)
+        return bmp
+    }
+
+    private fun photoIcon(src: Bitmap): Bitmap {
+        val size = 96
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = android.graphics.Color.WHITE
+        c.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), 14f, 14f, p)
+        val inner = RectF(5f, 5f, size - 5f, size - 5f)
+        val layer = c.saveLayer(inner, null)
+        c.drawRoundRect(inner, 10f, 10f, p)
+        p.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+        val s = minOf(src.width, src.height)
+        c.drawBitmap(src, android.graphics.Rect((src.width - s) / 2, (src.height - s) / 2, (src.width + s) / 2, (src.height + s) / 2), inner, p)
+        c.restoreToCount(layer)
+        return out
+    }
+}
+
+/** Symbolen voor de vaste markeringstypen (design D13). */
+object MarkerGlyphs {
+    fun of(kind: String) = when (kind) {
+        "fire" -> "🔥"; "gas" -> "💨"; "collapse_risk" -> "⚠"; "power_lines" -> "⚡"; "chemical" -> "☣"; "flood" -> "🌊"
+        "road_closed" -> "⛔"; "road_difficult" -> "🚧"; "bridge_collapsed" -> "🌉"; "bridge_ok" -> "🌉"; "tree_down" -> "🌳"; "debris" -> "🪨"
+        "charging" -> "🔋"; "water" -> "💧"; "food" -> "🍞"; "shelter" -> "🏠"; "first_aid" -> "➕"; "toilet" -> "🚻"; "wifi" -> "📶"
+        "coordination" -> "⭐"; "checkpoint" -> "🚩"; "assembly" -> "👥"; "emergency_services" -> "🚑"; "photo" -> "📷"
+        else -> "❓"
+    }
+}

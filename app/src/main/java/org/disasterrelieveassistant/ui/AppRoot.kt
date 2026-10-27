@@ -1,0 +1,170 @@
+package org.disasterrelieveassistant.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import org.disasterrelieveassistant.core.domain.Labels
+import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.sync.DeploymentService
+import org.disasterrelieveassistant.ui.map.MapTab
+import org.disasterrelieveassistant.ui.map.MapPackagesScreen
+import org.disasterrelieveassistant.ui.map.MarkerDetailScreen
+import org.disasterrelieveassistant.ui.map.MarkerNewScreen
+
+@Composable
+fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
+    when (val s = nav.current) {
+        Screen.Main -> MainScaffold(repo, nav)
+        Screen.Members -> MembersScreen(repo, nav)
+        is Screen.MemberDetail -> MemberDetailScreen(repo, nav, s.id)
+        Screen.Admit -> AdmitScreen(repo, nav)
+        is Screen.HouseDetail -> HouseDetailScreen(repo, nav, s.id)
+        is Screen.HouseNew -> HouseNewScreen(repo, nav, s.lat, s.lon, org.disasterrelieveassistant.map.AddressIndex.nearestLabel(repo, s.lat, s.lon))
+        is Screen.TaskDetail -> TaskDetailScreen(repo, nav, s.id)
+        is Screen.TaskNew -> TaskNewScreen(repo, nav, s.lat, s.lon)
+        is Screen.MarkerNew -> MarkerNewScreen(repo, nav, s.lat, s.lon, s.photo)
+        is Screen.MarkerDetail -> MarkerDetailScreen(repo, nav, s.id)
+        is Screen.PhotoView -> PhotoViewScreen(repo, nav, s.photo, s.title)
+        Screen.Weather -> WeatherScreen(repo, nav)
+        Screen.Sync -> SyncScreen(repo, nav, requestPermissions)
+        Screen.MapPackages -> MapPackagesScreen(repo, nav)
+        Screen.ShareApp -> ShareAppScreen(nav)
+        Screen.Settings -> SettingsScreen(repo, nav)
+        Screen.Help -> HelpScreen(nav)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainScaffold(repo: Repository, nav: Nav) {
+    var tab by rememberSaveable { mutableStateOf(Tab.MAP) }
+    SideEffect { nav.tab = { tab = it } }
+    val state by repo.state.collectAsState()
+    val engine by DeploymentService.engine.collectAsState()
+    val engineState = engine?.state?.collectAsState()?.value
+    val me = repo.me
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(state.name ?: repo.pendingCommunityName ?: "Rampenhulp", maxLines = 1)
+                        val sub = when {
+                            engineState == null -> "Inzet gestopt"
+                            engineState.sessions.isNotEmpty() -> "Synchroniseert met ${engineState.sessions.size}…"
+                            engineState.lastSuccess != null -> "Laatste sync ${ago(engineState.lastSuccess!!.at)}"
+                            else -> "Zoekt naar andere toestellen…"
+                        }
+                        Text(
+                            (me?.let { Labels.role(state.members[it]?.role ?: org.disasterrelieveassistant.core.event.Role.RESCUER) + " · " } ?: "") + sub,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                },
+                actions = { IconButton(onClick = { nav.go(Screen.Sync) }) { Icon(Icons.Default.Sync, "Synchronisatie") } },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                Tab.entries.forEach { t ->
+                    NavigationBarItem(
+                        selected = tab == t,
+                        onClick = { tab = t },
+                        icon = {
+                            Icon(
+                                when (t) {
+                                    Tab.MAP -> Icons.Default.Map
+                                    Tab.TASKS -> Icons.AutoMirrored.Filled.List
+                                    Tab.HOUSES -> Icons.Default.Home
+                                    Tab.MORE -> Icons.Default.Menu
+                                },
+                                t.label,
+                            )
+                        },
+                        label = { Text(t.label) },
+                    )
+                }
+            }
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            if (state.communityId == null) {
+                Card(Modifier.fillMaxWidth().padding(8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Text(
+                        "Je bent toegelaten. De gegevens van de community komen binnen zodra je toestel synchroniseert met een ander lid (zelfde wifi of dichtbij).",
+                        Modifier.padding(12.dp),
+                    )
+                }
+            }
+            when (tab) {
+                Tab.MAP -> MapTab(repo, nav)
+                Tab.TASKS -> TasksTab(repo, nav)
+                Tab.HOUSES -> HousesTab(repo, nav)
+                Tab.MORE -> MoreTab(nav)
+            }
+        }
+    }
+}
+
+private data class MoreItem(val label: String, val sub: String, val icon: ImageVector, val screen: Screen)
+
+@Composable
+private fun MoreTab(nav: Nav) {
+    val items = listOf(
+        MoreItem("Leden", "Toelaten, rollen, uitnodigingstak", Icons.Default.Groups, Screen.Members),
+        MoreItem("Weer", "Verwachting, waarschuwingen, zon", Icons.Default.Cloud, Screen.Weather),
+        MoreItem("Synchronisatie", "Status, peers, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
+        MoreItem("Kaartpakketten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
+        MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
+        MoreItem("Instellingen", "Locatie, verbindingen, vergrendeling", Icons.Default.Settings, Screen.Settings),
+        MoreItem("Hulp en voorbereiding", "Checklist kerkrouter, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
+    )
+    LazyColumn {
+        items(items) { i ->
+            ListItem(
+                leadingContent = { Icon(i.icon, null) },
+                headlineContent = { Text(i.label) },
+                supportingContent = { Text(i.sub) },
+                modifier = Modifier.clickable { nav.go(i.screen) },
+            )
+        }
+    }
+}

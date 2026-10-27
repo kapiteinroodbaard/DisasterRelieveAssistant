@@ -1,0 +1,131 @@
+package org.disasterrelieveassistant.ui.map
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import org.disasterrelieveassistant.core.domain.MarkerKinds
+import org.disasterrelieveassistant.core.event.MarkerAdded
+import org.disasterrelieveassistant.core.event.MarkerRemoved
+import org.disasterrelieveassistant.core.event.MarkerTextSet
+import org.disasterrelieveassistant.core.event.PhotoRef
+import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.ui.BlobImage
+import org.disasterrelieveassistant.ui.Hint
+import org.disasterrelieveassistant.ui.InfoRow
+import org.disasterrelieveassistant.ui.Nav
+import org.disasterrelieveassistant.ui.Screen
+import org.disasterrelieveassistant.ui.SectionTitle
+import org.disasterrelieveassistant.ui.SubScreenBar
+import org.disasterrelieveassistant.ui.newId
+import org.disasterrelieveassistant.ui.rememberPhotoPicker
+import org.disasterrelieveassistant.ui.timeText
+import org.disasterrelieveassistant.ui.verticalScrollable
+
+/** Markering plaatsen of foto pinnen (spec map-markers). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MarkerNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, photoMode: Boolean) {
+    var kind by rememberSaveable { mutableStateOf(if (photoMode) "photo" else "") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
+    var photo by remember { mutableStateOf<PhotoRef?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val pick = rememberPhotoPicker(repo, onPhoto = { photo = it }, onError = { error = it })
+    LaunchedEffect(Unit) { if (photoMode) pick() }
+    Column(Modifier.fillMaxSize()) {
+        SubScreenBar(if (photoMode) "Foto pinnen" else "Markering plaatsen", nav::back)
+        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!photoMode) {
+                MarkerKinds.all.groupBy { it.category }.forEach { (cat, kinds) ->
+                    Text(cat, style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        kinds.forEach { k ->
+                            FilterChip(kind == k.id, {
+                                if (name.isBlank() || MarkerKinds.all.any { it.label == name }) name = k.label
+                                kind = k.id
+                            }, { Text("${MarkerGlyphs.of(k.id)} ${k.label}") })
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(name, { name = it }, label = { Text("Naam (onder het icoon)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(text, { text = it }, label = { Text("Toelichting") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = pick, label = { Text(if (photo == null) "+ Foto" else "Andere foto") })
+            }
+            photo?.let { BlobImage(repo, it.preview, Modifier.fillMaxWidth().height(180.dp)) }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Hint("Locatie: %.5f, %.5f".format(lat, lon))
+            Button(
+                onClick = {
+                    repo.emit(MarkerAdded(newId(), kind.ifBlank { "other" }, name.trim(), text.trim(), lat, lon, photo))
+                    nav.back()
+                },
+                enabled = name.isNotBlank() && (kind.isNotBlank() || photo != null) && (!photoMode || photo != null),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Plaatsen") }
+        }
+    }
+}
+
+@Composable
+fun MarkerDetailScreen(repo: Repository, nav: Nav, id: String) {
+    val state by repo.state.collectAsState()
+    val m = state.markers[id]
+    if (m == null) {
+        Column { SubScreenBar("Markering", nav::back); Hint("Deze markering is verwijderd.", Modifier.padding(16.dp)) }
+        return
+    }
+    val me = repo.me
+    var text by rememberSaveable(id) { mutableStateOf(m.text) }
+    Column(Modifier.fillMaxSize()) {
+        SubScreenBar("${MarkerGlyphs.of(m.kind)} ${m.name}", nav::back) {
+            IconButton(onClick = { nav.showOnMap(m.lat, m.lon) }) { Icon(Icons.Default.Map, "Toon op kaart") }
+        }
+        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            InfoRow("Type", MarkerKinds.byId(m.kind).label)
+            InfoRow("Geplaatst", "${timeText(m.at)} door ${state.memberName(m.author)}")
+            m.photo?.let { p ->
+                BlobImage(repo, p.full, Modifier.fillMaxWidth().height(260.dp).clickable { nav.go(Screen.PhotoView(p, m.name)) }, ContentScale.Crop)
+                Hint("Tik op de foto om te vergroten.")
+            }
+            SectionTitle("Toelichting")
+            OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { repo.emit(MarkerTextSet(m.id, text.trim())) }, enabled = text.trim() != m.text) { Text("Opslaan") }
+                if (me != null && (me == m.author || state.isAdmin(me))) {
+                    OutlinedButton(onClick = { repo.emit(MarkerRemoved(m.id)); nav.back() }) { Text("Verwijderen") }
+                }
+            }
+        }
+    }
+}

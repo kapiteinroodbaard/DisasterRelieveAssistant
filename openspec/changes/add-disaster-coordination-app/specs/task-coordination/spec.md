@@ -1,0 +1,92 @@
+# Spec Delta
+
+## Purpose
+
+Geeft de coordinator overzicht en regie: taken uit huizen, hulpvragen en communitywerk prioriteren, zien wie waaraan werkt, en hulpverleners gefocust houden met een WIP-limiet.
+
+## ADDED Requirements
+
+### Requirement: Taakbronnen
+Er SHALL drie soorten taken zijn: "status opnemen" voor een huis met onbekende veiligheidsstatus (automatisch aangemaakt), hulpvraag (bij een hulpvraag van een huis) en communitytaak (door een beheerder aangemaakt met titel, omschrijving en optioneel een locatie).
+
+#### Scenario: Nieuw huis zonder status
+- **WHEN** er een huis met veiligheidsstatus onbekend wordt toegevoegd
+- **THEN** ontstaat er automatisch een taak "status opnemen" voor dat huis
+
+#### Scenario: Coordinator maakt communitytaak
+- **WHEN** een beheerder een communitytaak "Water en gereedschap naar graafploeg" aanmaakt
+- **THEN** is die taak na synchronisatie voor hulpverleners zichtbaar
+
+### Requirement: Takenlevenscyclus
+Een taak SHALL de statussen nieuw, open, in uitvoering en afgerond kennen. Een nieuwe taak SHALL open worden zodra een beheerder er een prioriteit aan geeft. Een taak SHALL in uitvoering zijn zolang er minstens één hulpverlener is aangemeld.
+
+#### Scenario: Taak wordt opgepakt
+- **WHEN** een hulpverlener zich aanmeldt op een open taak
+- **THEN** krijgt de taak status in uitvoering
+
+#### Scenario: Laatste hulpverlener meldt af
+- **WHEN** de enige aangemelde hulpverlener zich afmeldt zonder af te ronden
+- **THEN** wordt de taak weer open
+
+### Requirement: Nieuwe meldingen voor de coordinator
+Beheerders SHALL een overzicht hebben van nieuwe, nog niet geprioriteerde taken.
+
+#### Scenario: Nieuwe hulpvraag komt binnen
+- **WHEN** na synchronisatie een nieuwe hulpvraag binnenkomt
+- **THEN** staat die bovenaan in het overzicht "nieuw" van de coordinator
+
+### Requirement: Prioriteit en maximum aantal hulpverleners
+Een beheerder SHALL per taak een prioriteit en een maximum aantal hulpverleners instellen en wijzigen. Open taken SHALL voor hulpverleners op prioriteit gesorteerd zijn.
+
+#### Scenario: Herprioriteren
+- **WHEN** de coordinator de taak bij het ingestorte huis de hoogste prioriteit en maximaal 6 hulpverleners geeft
+- **THEN** staat die taak na synchronisatie bovenaan bij hulpverleners met 6 plaatsen
+
+### Requirement: Aanmelden en afmelden
+Een hulpverlener SHALL zich op een open of lopende taak kunnen aanmelden zolang het maximum lokaal niet bereikt is, en zich kunnen afmelden. Voor iedereen SHALL zichtbaar zijn wie op een taak is aangemeld.
+
+#### Scenario: Twee hulpverleners op één taak
+- **WHEN** twee hulpverleners zich op dezelfde taak aanmelden
+- **THEN** ziet zowel de coordinator als iedere hulpverlener beide namen bij de taak
+
+### Requirement: Overboeking
+Als na synchronisatie meer hulpverleners op een taak zijn aangemeld dan het maximum, SHALL iedereen aangemeld blijven en SHALL de taak als overboekt gemarkeerd worden voor de coordinator en de aangemelde hulpverleners.
+
+#### Scenario: Offline gelijktijdig aangemeld
+- **WHEN** op een taak met maximum 3 twee groepen los van elkaar in totaal 4 aanmeldingen doen en daarna synchroniseren
+- **THEN** blijven alle 4 aangemeld en toont de taak "4/3 – overboekt"
+
+### Requirement: WIP-limiet
+Een hulpverlener SHALL op maximaal 2 taken tegelijk zijn aangemeld. Bij 2 lopende taken SHALL hij geen andere taken te zien krijgen, alleen zijn eigen taken, totdat hij een taak afrondt of zich afmeldt.
+
+#### Scenario: Derde taak oppakken
+- **WHEN** een hulpverlener met 2 lopende taken de takenlijst opent
+- **THEN** ziet hij alleen zijn 2 taken met de opties afronden of afmelden
+
+### Requirement: Toewijzing door coordinator
+Een beheerder SHALL een taak aan een hulpverlener kunnen toewijzen, ook als die daarmee boven de WIP-limiet komt. De hulpverlener SHALL dan gevraagd worden een taak terug te geven of de overschrijding te accepteren.
+
+#### Scenario: Toewijzing boven de limiet
+- **WHEN** de coordinator een taak toewijst aan een hulpverlener met al 2 lopende taken
+- **THEN** krijgt de hulpverlener bij synchronisatie een melding en kiest hij een taak om terug te geven of accepteert hij 3 taken
+
+### Requirement: Taakupdates
+Aangemelde hulpverleners en beheerders SHALL updateberichten aan een taak kunnen toevoegen, eventueel met foto. Updates SHALL in tijdsvolgorde met auteur getoond worden.
+
+#### Scenario: Voortgang graafwerk
+- **WHEN** een hulpverlener bij de graaftaak de update "Nodig: water en een koevoet" plaatst
+- **THEN** ziet de coordinator die update na synchronisatie bij de taak
+
+### Requirement: Statusupdate opvragen
+Een beheerder SHALL bij een taak een statusupdate kunnen opvragen van de aangemelde hulpverleners. Die SHALL bij ontvangst een notificatie krijgen. De beheerder SHALL per hulpverlener zien of het verzoek nog niet ontvangen, ontvangen of beantwoord is.
+
+#### Scenario: Verzoek bereikt hulpverlener later
+- **WHEN** de coordinator een statusupdate opvraagt en een hulpverlener pas een half uur later synchroniseert
+- **THEN** krijgt die hulpverlener dan een notificatie en ziet de coordinator na volgende synchronisatie dat het verzoek ontvangen is
+
+### Requirement: Taak afronden
+Een aangemelde hulpverlener of beheerder SHALL een taak kunnen afronden met een optionele afsluitende opmerking.
+
+#### Scenario: Status opgenomen
+- **WHEN** een hulpverlener na een bezoek de huisstatus bijwerkt en de taak "status opnemen" afrondt
+- **THEN** krijgt de taak status afgerond en telt hij niet meer mee voor zijn WIP-limiet

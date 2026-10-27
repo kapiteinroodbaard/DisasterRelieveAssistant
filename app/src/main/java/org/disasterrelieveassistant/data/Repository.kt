@@ -1,0 +1,187 @@
+package org.disasterrelieveassistant.data
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import org.disasterrelieveassistant.core.crypto.Crypto
+import org.disasterrelieveassistant.core.crypto.Identity
+import org.disasterrelieveassistant.core.crypto.fromB64
+import org.disasterrelieveassistant.core.crypto.toB64
+import org.disasterrelieveassistant.core.domain.CommunityState
+import org.disasterrelieveassistant.core.domain.Projector
+import org.disasterrelieveassistant.core.event.CommunityCreated
+import org.disasterrelieveassistant.core.event.Event
+import org.disasterrelieveassistant.core.event.EventBody
+import org.disasterrelieveassistant.core.event.HlcClock
+import org.disasterrelieveassistant.core.event.MemberAdded
+import org.disasterrelieveassistant.core.location.LocationRecord
+import org.disasterrelieveassistant.sync.blob.FileBlobStore
+import org.disasterrelieveassistant.sync.net.CommunityCredentials
+import java.io.File
+import java.util.UUID
+
+/**
+ * Centrale toegang tot de lokale data: identiteit, community, eventlog, blobs en locaties.
+ * De zichtbare toestand ([state]) is de projectie over het eventlog en wordt opnieuw berekend na elke wijziging.
+ */
+class Repository(private val context: Context) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val settings = AppSettings(context)
+    private val vault = KeyVault(context)
+    private val prefs = context.getSharedPreferences("identity", Context.MODE_PRIVATE)
+
+    private val db by lazy { AppDatabase(context, vault.getOrCreate("db_password", 32)) }
+    val events by lazy { SqlEventStore(db) }
+    val locations by lazy { SqlLocationStore(db) }
+    val blobs by lazy { FileBlobStore(File(context.filesDir, "blobs")) }
+    val clock = HlcClock()
+
+    private val _identity = MutableStateFlow(loadIdentity())
+    val identity: StateFlow<Identity?> = _identity
+    val profileName: String get() = prefs.getString("name", "") ?: ""
+
+    private val _credentials = MutableStateFlow(loadCredentials())
+    val credentials: StateFlow<CommunityCredentials?> = _credentials
+
+    private val _state = MutableStateFlow(CommunityState.EMPTY)
+    val state: StateFlow<CommunityState> = _state
+
+    private val _locations = MutableStateFlow<List<LocationRecord>>(emptyList())
+    val locationFlow: StateFlow<List<LocationRecord>> = _locations
+
+    /** Telt op zodra er een blob compleet binnen is (kaart herladen, foto tonen). */
+    private val _blobVersion = MutableStateFlow(0)
+    val blobVersion: StateFlow<Int> = _blobVersion
+
+    fun blobCompleted(@Suppress("UNUSED_PARAMETER") ref: org.disasterrelieveassistant.core.event.BlobRef) {
+        _blobVersion.value = _blobVersion.value + 1
+    }
+
+    /** Gaat af bij elke lokale wijziging, zodat de sync-engine direct een ronde kan starten. */
+    val localChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    private val reproject = Channel<Unit>(Channel.CONFLATED)
+
+    init {
+        scope.launch {
+            events.all().maxOfOrNull { it.hlc }?.let { clock.observe(it) }
+            _locations.value = locations.all()
+            reprojectNow()
+            for (u in reproject) reprojectNow()
+        }
+    }
+
+    private fun reprojectNow() {
+        _state.value = Projector.project(events.all())
+    }
+
+    fun requestReproject() {
+        reproject.trySend(Unit)
+    }
+
+    fun refreshLocations() {
+        _locations.value = locations.all()
+    }
+
+    val me: String? get() = _identity.value?.id
+
+    // --- Identiteit ---
+
+    private fun loadIdentity(): Identity? {
+        val pub = prefs.getString("public", null) ?: return null
+        val priv = runCatching { vault.get("identity_private") }.getOrNull() ?: return null
+        return Identity(priv, pub.fromB64())
+    }
+
+    fun createIdentity(name: String): Identity {
+        val id = Identity.generate()
+        vault.put("identity_private", id.privateKey)
+        prefs.edit().putString("public", id.publicKey.toB64()).putString("name", name.trim()).apply()
+        _identity.value = id
+        return id
+    }
+
+    // --- Community ---
+
+    private fun loadCredentials(): CommunityCredentials? {
+        val cid = prefs.getString("community_id", null) ?: return null
+        val key = runCatching { vault.get("community_key") }.getOrNull() ?: return null
+        return CommunityCredentials(cid, key)
+    }
+
+    private fun saveCredentials(communityId: String, key: ByteArray) {
+        vault.put("community_key", key)
+        prefs.edit().putString("community_id", communityId).apply()
+        _credentials.value = CommunityCredentials(communityId, key)
+    }
+
+    /** Spec community-identity "Community aanmaken": de aanmaker wordt beheerder. */
+    fun createCommunity(name: String) {
+        val id = _identity.value ?: error("geen identiteit")
+        val communityId = UUID.randomUUID().toString()
+        saveCredentials(communityId, Crypto.randomBytes(32))
+        emit(CommunityCreated(communityId, name.trim(), profileName))
+    }
+
+    /** Laat een nieuwe gebruiker toe en geeft de uitnodigings-QR terug die de nieuwe gebruiker moet scannen. */
+    fun admit(newMember: Invites.IdentityCode): String {
+        val creds = _credentials.value ?: error("geen community")
+        val added = emit(MemberAdded(newMember.memberId, newMember.name))
+        return Invites.joinCode(
+            Invites.JoinCode(creds.communityId, _state.value.name ?: "", creds.key.toB64(), added),
+        )
+    }
+
+    /** Verwerkt de uitnodiging van een lid; de rest van de data komt binnen via synchronisatie. */
+    fun join(code: Invites.JoinCode): Result<Unit> = runCatching {
+        val me = _identity.value ?: error("geen identiteit")
+        val body = code.memberAdded.decode() as? MemberAdded ?: error("ongeldige uitnodiging")
+        require(body.member == me.id) { "Deze uitnodiging is voor iemand anders" }
+        require(code.memberAdded.isAuthentic()) { "Uitnodiging is niet echt" }
+        saveCredentials(code.communityId, code.key.fromB64())
+        clock.observe(code.memberAdded.hlc)
+        events.add(code.memberAdded)
+        prefs.edit().putString("pending_community_name", code.communityName).apply()
+        requestReproject()
+        localChanges.tryEmit(Unit)
+    }
+
+    val pendingCommunityName: String? get() = prefs.getString("pending_community_name", null)
+
+    // --- Wijzigingen ---
+
+    fun emit(body: EventBody): Event {
+        val id = _identity.value ?: error("geen identiteit")
+        val e = Event.create(id, clock.tick(), body)
+        events.add(e)
+        reprojectNow()
+        localChanges.tryEmit(Unit)
+        return e
+    }
+
+    fun emitAll(bodies: List<EventBody>): List<Event> {
+        val id = _identity.value ?: error("geen identiteit")
+        val list = bodies.map { Event.create(id, clock.tick(), it) }
+        events.addAll(list)
+        reprojectNow()
+        localChanges.tryEmit(Unit)
+        return list
+    }
+
+    fun offerOwnLocation(r: LocationRecord) {
+        if (locations.offer(r)) refreshLocations()
+        localChanges.tryEmit(Unit)
+    }
+
+    companion object {
+        @Volatile private var instance: Repository? = null
+        fun get(context: Context): Repository =
+            instance ?: synchronized(this) { instance ?: Repository(context.applicationContext).also { instance = it } }
+    }
+}

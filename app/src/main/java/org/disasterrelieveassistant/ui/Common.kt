@@ -1,0 +1,147 @@
+package org.disasterrelieveassistant.ui
+
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import org.disasterrelieveassistant.core.domain.Severity
+import org.disasterrelieveassistant.core.event.Health
+import org.disasterrelieveassistant.core.event.Safety
+import java.text.DateFormat
+import java.util.Date
+
+fun qrBitmap(text: String, size: Int = 720): Bitmap {
+    val matrix = QRCodeWriter().encode(
+        text, BarcodeFormat.QR_CODE, size, size,
+        mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.MARGIN to 2),
+    )
+    val bmp = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.RGB_565)
+    for (x in 0 until matrix.width) for (y in 0 until matrix.height) {
+        bmp.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+    }
+    return bmp
+}
+
+@Composable
+fun QrCode(text: String, modifier: Modifier = Modifier, size: Dp = 280.dp) {
+    val bmp = remember(text) { qrBitmap(text) }
+    Image(bmp.asImageBitmap(), contentDescription = "QR-code", modifier = modifier.size(size), filterQuality = FilterQuality.None)
+}
+
+/** Start de camera-scanner; [onResult] krijgt de gescande tekst. */
+@Composable
+fun rememberQrScanner(prompt: String, onResult: (String) -> Unit): () -> Unit {
+    val launcher = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let(onResult) }
+    return {
+        launcher.launch(
+            ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt(prompt).setBeepEnabled(false).setOrientationLocked(false),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SubScreenBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
+    TopAppBar(
+        title = { Text(title, maxLines = 1) },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Terug") } },
+        actions = { actions() },
+    )
+}
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = modifier.padding(top = 16.dp, bottom = 4.dp))
+}
+
+@Composable
+fun InfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(130.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+fun Hint(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
+@Composable
+fun CenteredColumn(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        content()
+    }
+}
+
+@Composable
+fun VSpace(h: Dp = 8.dp) = Spacer(Modifier.padding(top = h))
+
+/** "zojuist", "12 min geleden", "3 u geleden", of datum. */
+fun ago(t: Long, now: Long = System.currentTimeMillis()): String {
+    val d = (now - t).coerceAtLeast(0) / 1000
+    return when {
+        d < 60 -> "zojuist"
+        d < 3600 -> "${d / 60} min geleden"
+        d < 86400 -> "${d / 3600} u ${(d % 3600) / 60} min geleden"
+        else -> DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(t))
+    }
+}
+
+fun timeText(t: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(t))
+
+fun severityColor(s: Severity): Color = when (s) {
+    Severity.CRITICAL -> Color(0xFFD32F2F)
+    Severity.DECEASED -> Color(0xFF212121)
+    Severity.WARNING -> Color(0xFFF57C00)
+    Severity.UNKNOWN -> Color(0xFF7E57C2)
+    Severity.EVACUATED -> Color(0xFF1976D2)
+    Severity.OK -> Color(0xFF388E3C)
+}
+
+fun healthColor(h: Health): Color = when (h) {
+    Health.SERIOUSLY_INJURED, Health.MISSING -> Color(0xFFD32F2F)
+    Health.DECEASED -> Color(0xFF212121)
+    Health.LIGHTLY_INJURED -> Color(0xFFF57C00)
+    Health.UNKNOWN -> Color(0xFF7E57C2)
+    Health.HEALTHY -> Color(0xFF388E3C)
+}
+
+fun safetyColor(s: Safety): Color = when (s) {
+    Safety.UNSAFE -> Color(0xFFD32F2F)
+    Safety.UNKNOWN -> Color(0xFF7E57C2)
+    Safety.EVACUATED -> Color(0xFF1976D2)
+    Safety.SAFE -> Color(0xFF388E3C)
+}
+
+fun newId(): String = java.util.UUID.randomUUID().toString()

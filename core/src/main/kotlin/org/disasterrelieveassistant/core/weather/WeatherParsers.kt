@@ -1,0 +1,154 @@
+package org.disasterrelieveassistant.core.weather
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import org.disasterrelieveassistant.core.event.WeatherDay
+import org.disasterrelieveassistant.core.event.WeatherHour
+import org.disasterrelieveassistant.core.event.WeatherWarning
+import org.w3c.dom.Element
+import java.io.InputStream
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import javax.xml.parsers.DocumentBuilderFactory
+
+/** Open-Meteo (KNMI-modellen) en MeteoAlarm, zonder API-key (design D10). */
+object WeatherParsers {
+
+    fun openMeteoUrl(base: String, lat: Double, lon: Double) =
+        "$base?latitude=%.4f&longitude=%.4f".format(java.util.Locale.ROOT, lat, lon) +
+            "&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code" +
+            "&daily=temperature_2m_min,temperature_2m_max,precipitation_sum,wind_speed_10m_max,weather_code,sunrise,sunset" +
+            "&models=knmi_seamless&timezone=auto&forecast_days=4&timeformat=unixtime"
+
+    data class Forecast(val hours: List<WeatherHour>, val days: List<WeatherDay>, val utcOffsetSeconds: Int)
+
+    fun parseOpenMeteo(text: String): Forecast {
+        val root = Json.parseToJsonElement(text).jsonObject
+        val offset = root["utc_offset_seconds"]?.jsonPrimitive?.intOrNull ?: 0
+        val hourly = root["hourly"]?.jsonObject
+        val hours = hourly?.let { h ->
+            val times = h.arr("time")
+            times.indices.map { i ->
+                WeatherHour(
+                    time = times[i].jsonPrimitive.longOrNull?.times(1000) ?: 0,
+                    temperature = h.num("temperature_2m", i),
+                    precipitation = h.num("precipitation", i),
+                    windSpeed = h.num("wind_speed_10m", i),
+                    windGusts = h.num("wind_gusts_10m", i),
+                    weatherCode = h.num("weather_code", i)?.toInt(),
+                )
+            }
+        }.orEmpty()
+        val daily = root["daily"]?.jsonObject
+        val zone = ZoneOffset.ofTotalSeconds(offset)
+        fun clock(v: Double?) = v?.let { Instant.ofEpochSecond(it.toLong()).atOffset(zone).toLocalTime().toString().take(5) }
+        val days = daily?.let { d ->
+            val times = d.arr("time")
+            times.indices.map { i ->
+                WeatherDay(
+                    date = Instant.ofEpochSecond(times[i].jsonPrimitive.longOrNull ?: 0).atOffset(zone).toLocalDate().toString(),
+                    tempMin = d.num("temperature_2m_min", i),
+                    tempMax = d.num("temperature_2m_max", i),
+                    precipitationSum = d.num("precipitation_sum", i),
+                    windMax = d.num("wind_speed_10m_max", i),
+                    weatherCode = d.num("weather_code", i)?.toInt(),
+                    sunrise = clock(d.num("sunrise", i)),
+                    sunset = clock(d.num("sunset", i)),
+                )
+            }
+        }.orEmpty()
+        return Forecast(hours, days, offset)
+    }
+
+    private fun JsonObject.arr(key: String): JsonArray = this[key]?.jsonArray ?: JsonArray(emptyList())
+    private fun JsonObject.num(key: String, i: Int): Double? = this[key]?.jsonArray?.getOrNull(i)?.jsonPrimitive?.doubleOrNull
+
+    /** Parseert een MeteoAlarm Atom-feed met CAP-velden; verlopen waarschuwingen worden weggelaten. */
+    fun parseMeteoAlarm(input: InputStream, now: Long = System.currentTimeMillis()): List<WeatherWarning> {
+        val f = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val doc = f.newDocumentBuilder().parse(input)
+        val entries = doc.getElementsByTagNameNS("http://www.w3.org/2005/Atom", "entry")
+        val cap = "urn:oasis:names:tc:emergency:cap:1.2"
+        val out = ArrayList<WeatherWarning>()
+        for (i in 0 until entries.length) {
+            val e = entries.item(i) as Element
+            fun capText(name: String) = e.getElementsByTagNameNS(cap, name).item(0)?.textContent?.trim().orEmpty()
+            fun atom(name: String) = e.getElementsByTagNameNS("http://www.w3.org/2005/Atom", name).item(0)?.textContent?.trim().orEmpty()
+            val geocode = e.getElementsByTagNameNS(cap, "geocode").item(0) as? Element
+            val code = geocode?.getElementsByTagName("value")?.item(0)?.textContent?.trim().orEmpty()
+            val expires = parseTime(capText("expires"))
+            if (expires != null && expires < now) continue
+            if (capText("status").isNotEmpty() && capText("status") != "Actual") continue
+            out += WeatherWarning(
+                id = capText("identifier").ifEmpty { atom("id") },
+                event = capText("event"),
+                severity = capText("severity"),
+                areaName = capText("areaDesc"),
+                areaCode = code,
+                onset = parseTime(capText("onset")),
+                expires = expires,
+                title = atom("title"),
+                polygon = capText("polygon"),
+            )
+        }
+        return out
+    }
+
+    /** Valt het punt binnen het CAP-polygoon (ray casting)? */
+    fun polygonContains(polygon: String, lat: Double, lon: Double): Boolean {
+        val pts = polygon.trim().split(Regex("\\s+")).mapNotNull { p ->
+            val c = p.split(','); if (c.size != 2) null else c[0].toDoubleOrNull()?.let { a -> c[1].toDoubleOrNull()?.let { b -> a to b } }
+        }
+        if (pts.size < 3) return false
+        var inside = false
+        var j = pts.size - 1
+        for (i in pts.indices) {
+            val (yi, xi) = pts[i]; val (yj, xj) = pts[j]
+            if ((yi > lat) != (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside
+            j = i
+        }
+        return inside
+    }
+
+    /** Waarschuwingen voor de plek van de community: polygoon bevat het punt, of de gekozen regiocode komt overeen. */
+    fun relevant(warnings: List<WeatherWarning>, lat: Double?, lon: Double?, regionCode: String?): List<WeatherWarning> =
+        warnings.filter { w ->
+            when {
+                w.polygon.isNotBlank() && lat != null && lon != null -> polygonContains(w.polygon, lat, lon)
+                !regionCode.isNullOrBlank() -> w.areaCode == regionCode
+                else -> false
+            }
+        }
+
+    private fun parseTime(s: String): Long? = runCatching { OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()
+
+    /** Kleur en Nederlandse naam bij een CAP-ernst (MeteoAlarm-codes geel/oranje/rood). */
+    fun severityLabel(severity: String) = when (severity) {
+        "Minor" -> "Groen/geel (minder ernstig)"
+        "Moderate" -> "Code geel"
+        "Severe" -> "Code oranje"
+        "Extreme" -> "Code rood"
+        else -> severity
+    }
+
+    /** WMO-weercode in het Nederlands. */
+    fun weatherCode(code: Int?): String = when (code) {
+        null -> "–"
+        0 -> "Onbewolkt"; 1 -> "Licht bewolkt"; 2 -> "Half bewolkt"; 3 -> "Bewolkt"
+        45, 48 -> "Mist"
+        51, 53, 55 -> "Motregen"; 56, 57 -> "Ijzel (motregen)"
+        61 -> "Lichte regen"; 63 -> "Regen"; 65 -> "Zware regen"; 66, 67 -> "Ijzel"
+        71 -> "Lichte sneeuw"; 73 -> "Sneeuw"; 75 -> "Zware sneeuw"; 77 -> "Korrelsneeuw"
+        80 -> "Lichte buien"; 81 -> "Buien"; 82 -> "Zware buien"; 85, 86 -> "Sneeuwbuien"
+        95 -> "Onweer"; 96, 99 -> "Onweer met hagel"
+        else -> "Code $code"
+    }
+}
