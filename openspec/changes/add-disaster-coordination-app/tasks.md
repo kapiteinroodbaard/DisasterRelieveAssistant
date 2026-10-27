@@ -49,7 +49,6 @@
 
 - [x] 7.1 Implementeer BLE-advertentie met community-tag, node-tag en logdigest, en scannen; verificatie op echte toestellen: zie 17.4
 - [x] 7.2 Implementeer de datalink via L2CAP-CoC; verificatie op echte toestellen: zie 17.5
-- [ ] 7.3 Voeg RFCOMM toe als terugvaloptie naast L2CAP-CoC (nog niet gebouwd); verifieer op een toestel waar L2CAP-CoC niet werkt
 
 ## 8. Wi-Fi Aware-transport (D4)
 

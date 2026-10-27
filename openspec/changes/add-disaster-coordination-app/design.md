@@ -47,7 +47,8 @@ Lidmaatschap en rollen zijn events: `community_aangemaakt` (oprichter = beheerde
 Eén interface "verbind met peer, verplaats frames en blobs". Implementaties in volgorde van voorkeur:
 1. **LAN**: ontdekken via NSD/mDNS, data via TCP. Uitwijkpad bij client-isolatie of geblokkeerde multicast: QR-code met IP:poort.
 2. **Wi-Fi Aware (NAN)**: ontdekken en een directe datalink zonder router; TCP over de link-local IPv6-verbinding. Alleen op toestellen met `FEATURE_WIFI_AWARE`.
-3. **Bluetooth**: BLE voor ontdekken (advertentie bevat community-ID-hash en een digest van het eigen log), RFCOMM of L2CAP-CoC voor data.
+3. **Bluetooth**: BLE voor ontdekken (advertentie bevat community-tag, node-tag, digest van het eigen log en de L2CAP-PSM), L2CAP-CoC voor data.
+   - Geen RFCOMM-terugval: L2CAP-CoC is beschikbaar op elk ondersteund toestel (Android 10+), en RFCOMM zou het vaste Bluetooth-adres van de peer vereisen terwijl BLE alleen een tijdelijk adres geeft. Werkt Bluetooth op een toestel slecht, dan lopen gegevens via LAN, Wi-Fi Aware of andere peers. Herzien als de toestelverificatie (taak 17.5) problemen op specifieke toestellen laat zien.
 - Knit (F-Droid) gebruikt dezelfde combinatie Wi-Fi Aware + BLE achter één transportseam en dient alleen als inspiratie; alle code wordt zelf geschreven.
 - Wi-Fi Direct en LocalOnlyHotspot alleen voor app-distributie (spec app-distribution), niet voor sync, vanwege wisselend gedrag per fabrikant.
 
