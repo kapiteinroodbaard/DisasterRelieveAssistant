@@ -85,7 +85,7 @@ fun ShareAppScreen(nav: Nav) {
                 } ?: Hint("Wifi-netwerk wordt gestart…")
             }
             if (mode != 0 && port != 0) {
-                val addr = if (mode == 2) LanTransport.localAddresses().firstOrNull { it.startsWith("192.168.") || it.startsWith("10.") } else LanTransport.localAddresses().firstOrNull()
+                val addr = if (mode == 2) LanTransport.hotspotAddress() else LanTransport.localAddresses().firstOrNull()
                 if (addr == null) {
                     Hint(if (mode == 1) "Geen wifi-adres gevonden. Ben je met een wifi-netwerk verbonden?" else "Wachten op het wifi-netwerk…")
                 } else {

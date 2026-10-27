@@ -214,6 +214,18 @@ class LanTransport(
         const val BEACON_INTERVAL_MS = 3_000L
         const val SERVICE_TYPE = "_dra._tcp."
 
+        /**
+         * Adres van de eigen hotspot (LocalOnlyHotspot): de interface heet per fabrikant anders (ap0, swlan0, softap0,
+         * wlan1) en het toestel is daar meestal de gateway (adres eindigt op .1).
+         */
+        fun hotspotAddress(): String? =
+            runCatching {
+                val ifaces = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+                fun v4(i: NetworkInterface) = i.inetAddresses.toList().filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }
+                val named = ifaces.filter { i -> listOf("ap", "swlan", "softap", "wlan1", "wigig").any { i.name.startsWith(it) } }.flatMap(::v4)
+                named.firstOrNull() ?: ifaces.flatMap(::v4).firstOrNull { it.endsWith(".1") }
+            }.getOrNull()
+
         /** IPv4-adressen van dit toestel op lokale netwerken, voor de netwerk-QR. */
         fun localAddresses(): List<String> =
             runCatching {

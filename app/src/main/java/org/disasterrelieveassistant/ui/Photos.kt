@@ -21,7 +21,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -141,15 +142,15 @@ fun rememberPhotoPicker(repo: Repository, onPhoto: (PhotoRef) -> Unit, onError: 
     val context = LocalContext.current
     var ask by remember { mutableStateOf(false) }
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
-    var toProcess by remember { mutableStateOf<Uri?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) toProcess = pendingUri }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) toProcess = uri }
-    LaunchedEffect(toProcess) {
-        val uri = toProcess ?: return@LaunchedEffect
-        toProcess = null
-        runCatching { withContext(Dispatchers.Default) { PhotoProcessor.process(context, uri, repo.blobs) } }
-            .onSuccess(onPhoto).onFailure { onError(it.message ?: "Foto mislukt") }
+    val scope = rememberCoroutineScope()
+    fun process(uri: Uri) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.Default) { PhotoProcessor.process(context, uri, repo.blobs) } }
+                .onSuccess(onPhoto).onFailure { onError(it.message ?: "Foto mislukt") }
+        }
     }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) pendingUri?.let(::process) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(::process) }
     if (ask) {
         AlertDialog(
             onDismissRequest = { ask = false },

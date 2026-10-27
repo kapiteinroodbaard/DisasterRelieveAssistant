@@ -14,6 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,8 +69,10 @@ private fun SwitchRow(label: String, value: Boolean, onChange: (Boolean) -> Unit
 
 @Composable
 private fun NumberField(label: String, value: Int, onChange: (Int) -> Unit) {
+    // Eigen tekststatus, zodat het veld tijdelijk leeg mag zijn tijdens het typen.
+    var text by remember(value) { mutableStateOf(value.toString()) }
     OutlinedTextField(
-        value.toString(), { t -> t.filter(Char::isDigit).take(5).toIntOrNull()?.let(onChange) },
+        text, { t -> text = t.filter(Char::isDigit).take(5); text.toIntOrNull()?.let { if (it > 0) onChange(it) } },
         label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
     )

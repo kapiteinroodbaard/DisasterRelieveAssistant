@@ -343,10 +343,10 @@ private class MapController(private val context: Context, private val repo: Repo
             val name = state.memberName(r.member).substringBefore(' ')
             Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat)).apply {
                 addStringProperty("kind", "member"); addStringProperty("id", r.member)
-                addStringProperty("color", if (r.member == repo.me) "#1565C0" else if (stale) "#9E9E9E" else "#2E7D32")
+                addStringProperty("color", if (stale) "#9E9E9E" else if (r.member == repo.me) "#1565C0" else "#2E7D32")
                 addNumberProperty("opacity", if (stale) 0.55 else 1.0)
                 addStringProperty("textColor", if (stale) "#757575" else "#1B5E20")
-                addStringProperty("label", if (stale) "$name · ${ageShort(now - r.time)}" else name)
+                addStringProperty("label", when { r.paused -> "$name · gepauzeerd"; stale -> "$name · ${ageShort(now - r.time)}"; else -> name })
             }
         }
         s.getSourceAs<GeoJsonSource>(SRC_HOUSES)?.setGeoJson(FeatureCollection.fromFeatures(houses))
