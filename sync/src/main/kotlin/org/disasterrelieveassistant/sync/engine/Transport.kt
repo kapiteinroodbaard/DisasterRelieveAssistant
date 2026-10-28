@@ -33,6 +33,9 @@ interface Transport {
     val kind: TransportKind
     val isAvailable: Boolean
 
+    /** Draait het transport nog na [start]? Onwaar als het zelf is uitgevallen (bijv. Bluetooth uit en weer aan). */
+    val isRunning: Boolean get() = true
+
     /** Start adverteren en het accepteren van inkomende verbindingen. */
     fun start(listener: TransportListener)
     fun stop()

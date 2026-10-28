@@ -58,27 +58,46 @@ class BleTransport(
     private var scanning: ScanCallback? = null
     private val tagPrefix = communityTag.take(8)
 
+    override val isRunning: Boolean get() = running
+
     override fun start(listener: TransportListener) {
         if (running) return
         val a = adapter ?: return
-        this.listener = listener
-        running = true
+        // Eerst het kanaal openen: lukt dat niet (Bluetooth net uit), dan blijft running onwaar en probeert de
+        // engine het de volgende ronde opnieuw.
         val srv = a.listenUsingInsecureL2capChannel()
+        reset() // schone toestand: geen onthouden "zoeken aan" of advertentie van vóór de start
+        this.listener = listener
         server = srv
+        running = true
         thread(name = "ble-accept", isDaemon = true) {
             while (running) {
-                val s = runCatching { srv.accept() }.getOrNull() ?: break
+                val s = runCatching { srv.accept() }.getOrNull()
+                if (s == null) {
+                    // Kanaal dood (Bluetooth uit of herstart): opruimen; de engine start ons opnieuw.
+                    if (running && server === srv) { log("Bluetooth-kanaal gesloten"); reset() }
+                    break
+                }
                 listener.onIncoming(StreamConnection("Bluetooth", s.inputStream, s.outputStream) { s.close() }, kind)
             }
         }
     }
 
     override fun stop() {
+        reset()
+        listener = null
+    }
+
+    /** Alles terug naar beginstand, zodat een volgende [start] opnieuw adverteert en scant. */
+    private fun reset() {
         running = false
         runCatching { server?.close() }
+        server = null
         stopAdvertising()
         stopScan()
-        listener = null
+        discovering = false
+        advertisedPayload = null
+        lastAdvertRestart = 0L
     }
 
     override fun setDiscovery(enabled: Boolean) {

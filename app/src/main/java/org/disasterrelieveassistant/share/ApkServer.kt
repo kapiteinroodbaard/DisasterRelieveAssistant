@@ -2,6 +2,7 @@ package org.disasterrelieveassistant.share
 
 import android.content.Context
 import org.disasterrelieveassistant.BuildConfig
+import java.io.BufferedInputStream
 import java.io.File
 import java.net.ServerSocket
 import java.net.Socket
@@ -40,18 +41,29 @@ class ApkServer(context: Context) {
 
     private fun handle(c: Socket) {
         c.soTimeout = 30_000
-        val reader = c.getInputStream().bufferedReader()
+        val input = BufferedInputStream(c.getInputStream())
+        // Browsers met "alleen HTTPS" (Firefox, IronFox) proberen eerst TLS op deze poort. Zonder antwoord zou de
+        // pagina blijven laden; direct sluiten laat de browser terugvallen op http of de knop "doorgaan" tonen.
+        input.mark(1)
+        val first = input.read()
+        if (first < 0 || first == TLS_HANDSHAKE) return
+        input.reset()
+        val reader = input.bufferedReader()
         val requestLine = reader.readLine() ?: return
         while (true) { val l = reader.readLine() ?: break; if (l.isEmpty()) break }
-        val path = requestLine.split(" ").getOrNull(1) ?: "/"
+        val parts = requestLine.split(" ")
+        val head = parts.firstOrNull() == "HEAD" // alleen de kopregels, niet de hele APK
+        val path = parts.getOrNull(1) ?: "/"
         val out = c.getOutputStream()
         if (path.endsWith(".apk")) {
             out.write(
                 ("HTTP/1.1 200 OK\r\nContent-Type: application/vnd.android.package-archive\r\nContent-Length: ${apk.length()}\r\n" +
                     "Content-Disposition: attachment; filename=\"$fileName\"\r\nConnection: close\r\n\r\n").toByteArray(),
             )
-            apk.inputStream().use { it.copyTo(out) }
-            downloads++
+            if (!head) {
+                apk.inputStream().use { it.copyTo(out) }
+                downloads++
+            }
         } else {
             val html = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
                 <title>Rampenhulp</title></head><body style="font-family:sans-serif;padding:16px">
@@ -61,12 +73,13 @@ class ApkServer(context: Context) {
                 <li>Sta toe dat je browser of bestandsbeheer apps installeert ("Onbekende apps installeren").</li>
                 <li>Tik op Installeren en open de app.</li></ol></body></html>""".toByteArray()
             out.write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${html.size}\r\nConnection: close\r\n\r\n".toByteArray())
-            out.write(html)
+            if (!head) out.write(html)
         }
         out.flush()
     }
 
     companion object {
         const val PORT = 8080
+        private const val TLS_HANDSHAKE = 0x16
     }
 }

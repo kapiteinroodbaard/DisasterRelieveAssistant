@@ -214,16 +214,26 @@ class LanTransport(
         const val BEACON_INTERVAL_MS = 3_000L
         const val SERVICE_TYPE = "_dra._tcp."
 
+        /** Namen van de actieve netwerkinterfaces met een IPv4-adres; voor [hotspotAddress]. */
+        fun interfaceNames(): Set<String> =
+            runCatching {
+                NetworkInterface.getNetworkInterfaces().toList()
+                    .filter { i -> i.isUp && !i.isLoopback && i.inetAddresses.toList().any { it is Inet4Address } }
+                    .map { it.name }.toSet()
+            }.getOrDefault(emptySet())
+
         /**
-         * Adres van de eigen hotspot (LocalOnlyHotspot): de interface heet per fabrikant anders (ap0, swlan0, softap0,
-         * wlan1) en het toestel is daar meestal de gateway (adres eindigt op .1).
+         * Adres van de eigen hotspot (LocalOnlyHotspot). De interface heet per toestel anders (ap0, swlan0, softap0,
+         * wlan1, wlan2 op een Pixel 9) en het adres eindigt niet altijd op .1. Daarom eerst een interface die er
+         * vóór het starten ([before], leeg als er toen geen netwerk was) nog niet was, dan bekende namen, dan een adres op .1.
          */
-        fun hotspotAddress(): String? =
+        fun hotspotAddress(before: Set<String>? = null): String? =
             runCatching {
                 val ifaces = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
                 fun v4(i: NetworkInterface) = i.inetAddresses.toList().filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }
+                val added = if (before == null) emptyList() else ifaces.filter { it.name !in before }.flatMap(::v4)
                 val named = ifaces.filter { i -> listOf("ap", "swlan", "softap", "wlan1", "wigig").any { i.name.startsWith(it) } }.flatMap(::v4)
-                named.firstOrNull() ?: ifaces.flatMap(::v4).firstOrNull { it.endsWith(".1") }
+                added.firstOrNull() ?: named.firstOrNull() ?: ifaces.flatMap(::v4).firstOrNull { it.endsWith(".1") }
             }.getOrNull()
 
         /** IPv4-adressen van dit toestel op lokale netwerken, voor de netwerk-QR. */

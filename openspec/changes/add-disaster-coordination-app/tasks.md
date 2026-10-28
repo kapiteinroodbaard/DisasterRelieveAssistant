@@ -118,6 +118,8 @@
 - [x] 16.10 Instelling en knop om synchronisatie te pauzeren en te hervatten
 - [x] 16.11 Foto's: cameratoestemming vragen vóór de camera (crash), verwerking buiten de schermlevenscyclus ("coroutine scope left the composition"), gekozen foto overleeft een herstart van de activity
 - [x] 16.12 Opstartcontrole uitgebreid met batterijoptimalisatie en achtergrondbeperking, met per probleem een knop
+- [x] 16.13 App delen getest Pixel 9 Pro XL → Pixel Tablet via bestaand wifi en eigen wifi-netwerk (download + SHA-256 gelijk): hotspot-adres op wlan2 gevonden, HTTPS-poging van de browser direct afgewezen, duidelijke melding bij DFS-kanaal, HEAD zonder body, adres live bijgewerkt
+- [x] 16.14 Sync-engine start transports die pas na de start beschikbaar komen (Bluetooth/wifi later aangezet) en herstart uitgevallen transports (Bluetooth uit/aan); advertentie/zoeken alleen naar gestarte transports; melding "Controleer je telefoon" werkt zichzelf bij. Getest Pixel Tablet ↔ Pixel 9 Pro XL via Bluetooth: 63 events en bestandsdelen ontvangen (±30 KB/s)
 - [x] 16.8 Weertabellen met kolomkoppen en eenheden; huizen als huisicoon in ernstkleur op de kaart
 
 - [ ] 16.3 Bereid de F-Droid-metadata voor en verifieer een reproduceerbare build met `fdroid build` lokaal

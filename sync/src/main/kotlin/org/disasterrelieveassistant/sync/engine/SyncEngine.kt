@@ -86,11 +86,35 @@ class SyncEngine(
 
     val ownTag: String get() = nodeTagOf(node.identity.id)
 
+    /** Gestarte transports; [syncTransports] houdt dit gelijk met wat beschikbaar is. */
+    private val started = HashSet<Transport>()
+
+    /**
+     * Start transports die beschikbaar werden (Bluetooth of wifi pas na de start aangezet) en stopt wat wegviel of
+     * zelf uitviel, zodat het daarna opnieuw start. Draait bij de start en elke ronde.
+     */
+    private fun syncTransports() = synchronized(started) {
+        transports.forEach { t ->
+            val available = runCatching { t.isAvailable }.getOrDefault(false)
+            val running = t in started && runCatching { t.isRunning }.getOrDefault(false)
+            if (t in started && (!available || !running)) {
+                runCatching { t.stop() }
+                started -= t
+                log("${t.kind.label} gestopt" + if (available) " (uitgevallen)" else "")
+            }
+            if (available && t !in started) {
+                runCatching { t.start(this) }
+                    .onSuccess { started += t; log("${t.kind.label} gestart") }
+                    .onFailure { e -> log("${t.kind.label} start mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    private fun activeTransports(): List<Transport> = synchronized(started) { started.toList() }
+
     fun start() {
         if (loop != null) return
-        transports.filter { it.isAvailable }.forEach {
-            runCatching { it.start(this) }.onFailure { e -> log("${it.kind.label} start mislukt: ${e.message}") }
-        }
+        syncTransports()
         _state.update { it.copy(running = true) }
         loop = scope.launch {
             while (isActive) {
@@ -103,7 +127,10 @@ class SyncEngine(
     fun stop() {
         loop?.cancel()
         loop = null
-        transports.forEach { runCatching { it.stop() } }
+        synchronized(started) {
+            transports.forEach { runCatching { it.stop() } }
+            started.clear()
+        }
         _state.update { it.copy(running = false, discovering = false) }
     }
 
@@ -131,14 +158,17 @@ class SyncEngine(
     private suspend fun tick() = tickLock.withLock { tickLocked() }
 
     private suspend fun tickLocked() {
+        syncTransports()
+        // Alleen gestarte transports: een niet-gestart transport zou "zoeken aan" onthouden zonder te scannen.
+        val active = activeTransports()
         val t = now()
         val digest = digest()
-        transports.forEach { runCatching { it.updateAdvert(ownTag, digest) } }
+        active.forEach { runCatching { it.updateAdvert(ownTag, digest) } }
         val canSearch = openCount() < maxConnections
-        transports.forEach { runCatching { it.setDiscovery(canSearch) } }
+        active.forEach { runCatching { it.setDiscovery(canSearch) } }
         _state.update { it.copy(discovering = canSearch, visiblePeers = selector.visiblePeers(t)) }
         if (!canSearch) return
-        val usable = transports.filter { it.isAvailable }.map { it.kind }.toSet()
+        val usable = active.map { it.kind }.toSet()
         val candidate = selector.next(ownTag, digest, t, busyTags()) { it in usable } ?: return
         val transport = transports.firstOrNull { it.kind == candidate.kind } ?: return
         val id = register(candidate.nodeTag, null, candidate.kind, outgoing = true, description = candidate.address)
@@ -194,7 +224,7 @@ class SyncEngine(
                 it.copy(sessions = sessions.values.toList(), maxOutgoingObserved = maxOf(it.maxOutgoingObserved, outgoingNow))
             }
         }
-        if (openCount() >= maxConnections) transports.forEach { runCatching { it.setDiscovery(false) } }
+        if (openCount() >= maxConnections) activeTransports().forEach { runCatching { it.setDiscovery(false) } }
         return id
     }
 

@@ -21,6 +21,32 @@ import org.junit.Test
 class EngineTest {
 
     @Test
+    fun `transport dat pas na de start beschikbaar komt of uitvalt wordt (opnieuw) gestart`() = runBlocking {
+        val (a, b) = community(2)
+        a.emit(MarkerAdded("m", "fire", "x", "", 52.0, 5.0))
+        val net = MemoryNetwork()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val ta = MemoryTransport(net)
+        val tb = MemoryTransport(net).apply { isAvailable = false } // bijv. Bluetooth nog uit bij het starten
+        val engines = listOf(SyncEngine(a, listOf(ta), scope, tickMs = 20), SyncEngine(b, listOf(tb), scope, tickMs = 20))
+        val beacon = scope.launch { while (true) { net.broadcast(System.currentTimeMillis()); delay(20) } }
+        engines.forEach { it.start() }
+        try {
+            delay(200)
+            assertEquals(0, tb.starts)
+            assertFalse(b.events.ids().containsAll(a.events.ids()))
+            tb.isAvailable = true // Bluetooth aangezet
+            withTimeout(10_000) { while (!b.events.ids().containsAll(a.events.ids())) delay(20) }
+            assertEquals(1, tb.starts)
+            tb.isRunning = false // kanaal uitgevallen (Bluetooth uit en weer aan)
+            withTimeout(5_000) { while (tb.starts < 2) delay(20) }
+            assertTrue(tb.isRunning)
+        } finally {
+            beacon.cancel(); engines.forEach { it.stop() }; scope.cancel()
+        }
+    }
+
+    @Test
     fun `dertig nodes convergeren zonder meer dan K uitgaande verbindingen`() = runBlocking {
         val k = 4
         val nodes = community(30)

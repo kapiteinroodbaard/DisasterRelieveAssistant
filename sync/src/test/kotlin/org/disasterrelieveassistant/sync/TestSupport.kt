@@ -79,14 +79,17 @@ class MemoryNetwork {
 
 class MemoryTransport(private val net: MemoryNetwork) : Transport {
     override val kind = TransportKind.MEMORY
-    override val isAvailable = true
+    /** Uit te zetten om een radio te simuleren die pas later aangaat. */
+    @Volatile override var isAvailable = true
+    @Volatile override var isRunning = false
+    @Volatile var starts = 0
     var listener: TransportListener? = null
     @Volatile var discovering = false
     @Volatile var tag: String? = null
     @Volatile var digest: String = ""
 
-    override fun start(listener: TransportListener) { this.listener = listener }
-    override fun stop() { listener = null; tag?.let { net.transports.remove(it) } }
+    override fun start(listener: TransportListener) { this.listener = listener; isRunning = true; starts++ }
+    override fun stop() { listener = null; isRunning = false; tag?.let { net.transports.remove(it) } }
     override fun setDiscovery(enabled: Boolean) { discovering = enabled }
     override fun updateAdvert(nodeTag: String, digest: String) {
         tag = nodeTag; this.digest = digest; net.transports[nodeTag] = this

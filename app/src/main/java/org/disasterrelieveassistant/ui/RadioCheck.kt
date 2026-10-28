@@ -24,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -94,6 +96,13 @@ fun RadioCheckDialog() {
     LifecycleResumeEffect(Unit) {
         issues = RadioCheck.issues(context)
         onPauseOrDispose { }
+    }
+    // Ook bijwerken terwijl de melding openstaat (bijv. Bluetooth aangezet via het snelmenu).
+    LaunchedEffect(issues.isNotEmpty() && !dismissed) {
+        while (issues.isNotEmpty() && !dismissed) {
+            delay(2_000)
+            issues = RadioCheck.issues(context)
+        }
     }
     if (dismissed || issues.isEmpty()) return
     AlertDialog(
