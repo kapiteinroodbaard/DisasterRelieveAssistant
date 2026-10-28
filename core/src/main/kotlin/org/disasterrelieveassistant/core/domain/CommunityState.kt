@@ -18,6 +18,8 @@ data class CommunityState(
     val houses: Map<String, House>,
     val markers: Map<String, Marker>,
     val tasks: Map<String, Task>,
+    /** Logboek voor de coordinator: alle doorgevoerde wijzigingen, oudste eerst. */
+    val activity: List<Activity>,
     val weather: WeatherFetched?,
     val weatherFetchedBy: String?,
     val mapPackages: List<MapPackage>,
@@ -42,7 +44,7 @@ data class CommunityState(
     val activeMapPackages: List<MapPackage> get() = mapPackages.filter { !it.superseded }
 
     companion object {
-        val EMPTY = CommunityState(null, null, emptyMap(), emptyMap(), emptyMap(), emptyMap(), null, null, emptyList(), Settings())
+        val EMPTY = CommunityState(null, null, emptyMap(), emptyMap(), emptyMap(), emptyMap(), emptyList(), null, null, emptyList(), Settings())
     }
 }
 
@@ -180,6 +182,23 @@ data class Task(
     val isOverbooked get() = status != TaskStatus.DONE && helpers.size > maxHelpers
     val isFull get() = helpers.size >= maxHelpers
 }
+
+enum class ActivityCategory { TASK, MAP, HOUSE, MEMBERS }
+
+/**
+ * Regel in het logboek. [text] volgt op de naam van [author] ("Jan" + "plaatste een markering ..."); de verwijzingen
+ * maken de regel aanklikbaar. Alleen events die de projectie werkelijk doorvoert komen erin, dus geen geweigerde of
+ * dubbele wijzigingen.
+ */
+data class Activity(
+    val at: Hlc,
+    val author: String,
+    val category: ActivityCategory,
+    val text: String,
+    val taskId: String? = null,
+    val houseId: String? = null,
+    val markerId: String? = null,
+)
 
 data class MapPackage(val event: MapPackagePublished, val publishedBy: String, val superseded: Boolean) {
     val id get() = event.packageId

@@ -29,8 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,15 +88,22 @@ fun TasksTab(repo: Repository, nav: Nav) {
     val newTasks = state.tasks.values.filter { it.status == TaskStatus.NEW }.sortedBy { it.createdAt }
     val active = state.tasks.values.filter { it.status == TaskStatus.OPEN || it.status == TaskStatus.IN_PROGRESS }.sortedWith(taskOrder)
     val done = state.tasks.values.filter { it.status == TaskStatus.DONE }.sortedByDescending { it.completedAt }
+    val seen = repo.settings.flow.collectAsState().value.activitySeen
+    val unseen = state.activity.count { it.at.wall > seen && it.author != me }
     Scaffold(floatingActionButton = {
-        FloatingActionButton(onClick = { nav.go(Screen.TaskNew()) }) { Icon(Icons.Default.Add, "Communitytaak") }
+        if (tab != 4) FloatingActionButton(onClick = { nav.go(Screen.TaskNew()) }) { Icon(Icons.Default.Add, "Communitytaak") }
     }) { pad ->
         Column(Modifier.padding(pad)) {
-            TabRow(tab) {
+            ScrollableTabRow(tab, edgePadding = 0.dp) {
                 Tab(tab == 0, { tab = 0 }, text = { Text("Nieuw (${newTasks.size})") })
                 Tab(tab == 1, { tab = 1 }, text = { Text("Lopend (${active.size})") })
                 Tab(tab == 2, { tab = 2 }, text = { Text("Mijn (${mine.size})") })
                 Tab(tab == 3, { tab = 3 }, text = { Text("Klaar") })
+                Tab(tab == 4, { tab = 4 }, text = { Text(if (unseen > 0) "Logboek ($unseen nieuw)" else "Logboek") })
+            }
+            if (tab == 4) {
+                ActivityLog(repo, nav, state, me)
+                return@Column
             }
             val list = when (tab) { 0 -> newTasks; 1 -> active; 2 -> mine; else -> done }
             LazyColumn(Modifier.fillMaxSize()) {

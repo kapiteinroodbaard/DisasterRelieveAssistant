@@ -35,6 +35,21 @@ Beheerders SHALL een overzicht hebben van nieuwe, nog niet geprioriteerde taken.
 - **WHEN** na synchronisatie een nieuwe hulpvraag binnenkomt
 - **THEN** staat die bovenaan in het overzicht "nieuw" van de coordinator
 
+### Requirement: Logboek voor de coordinator
+Beheerders SHALL een logboek hebben met de wijzigingen in de gemeenschap, nieuwste eerst: taken (aangemaakt, geprioriteerd, opgepakt, toegewezen, afgemeld, update, afgerond, statusupdate gevraagd), hulpvragen, kaartmarkeringen en kaartpakketten, huiswijzigingen en ledenbeheer. Elke regel SHALL de naam van de auteur en het tijdstip tonen, filterbaar zijn per categorie (taken, kaart, huizen, gemeenschap) en naar het betrokken item leiden. Het logboek SHALL uit het eventlog worden afgeleid en alleen wijzigingen bevatten die de projectie werkelijk doorvoert. Regels van anderen die sinds het vorige bezoek binnenkwamen SHALL als nieuw gemarkeerd worden.
+
+#### Scenario: Hulpverlener neemt een taak op zich
+- **WHEN** Pieter zich aanmeldt voor taak "Water halen" en zijn toestel synchroniseert met dat van de coordinator
+- **THEN** staat in het logboek van de coordinator "Pieter nam taak op zich: Water halen", gemarkeerd als nieuw
+
+#### Scenario: Markering geplaatst
+- **WHEN** Jan een markering "Brand" op de kaart plaatst
+- **THEN** staat "Jan plaatste een markering op de kaart: Brand" in het logboek en opent een tik de markering
+
+#### Scenario: Geweigerde wijziging
+- **WHEN** een niet-beheerder een communitytaak probeert aan te maken
+- **THEN** verschijnt die niet in het logboek
+
 ### Requirement: Prioriteit en maximum aantal hulpverleners
 Een beheerder SHALL per taak een prioriteit en een maximum aantal hulpverleners instellen en wijzigen. Open taken SHALL voor hulpverleners op prioriteit gesorteerd zijn. De vijf prioriteiten SHALL heten: P1 – Levensbedreigend, P2 – Hoog, P3 – Gemiddeld, P4 – Laag, P5 – Zeer laag.
 

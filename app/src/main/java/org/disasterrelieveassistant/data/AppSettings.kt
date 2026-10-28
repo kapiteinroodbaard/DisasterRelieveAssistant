@@ -18,6 +18,8 @@ data class Settings(
     val lastGroup: Int = 1,
     val weatherStaleHours: Int = 12,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** HLC-wandtijd van de nieuwste logboekregel die de coordinator gezien heeft. */
+    val activitySeen: Long = 0,
     val protomapsBuildsUrl: String = "https://build-metadata.protomaps.dev/builds.json",
     val protomapsBaseUrl: String = "https://build.protomaps.com/",
     val overpassUrl: String = "https://overpass-api.de/api/interpreter",
@@ -44,6 +46,7 @@ class AppSettings(context: Context) {
             lastGroup = prefs.getInt("lastGroup", d.lastGroup),
             weatherStaleHours = prefs.getInt("weatherStaleHours", d.weatherStaleHours),
             theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: d.theme,
+            activitySeen = prefs.getLong("activitySeen", d.activitySeen),
             protomapsBuildsUrl = prefs.getString("protomapsBuildsUrl", null) ?: d.protomapsBuildsUrl,
             protomapsBaseUrl = prefs.getString("protomapsBaseUrl", null) ?: d.protomapsBaseUrl,
             overpassUrl = prefs.getString("overpassUrl", null) ?: d.overpassUrl,
@@ -65,6 +68,7 @@ class AppSettings(context: Context) {
             .putInt("lastGroup", s.lastGroup)
             .putInt("weatherStaleHours", s.weatherStaleHours.coerceIn(1, 72))
             .putString("theme", s.theme.name)
+            .putLong("activitySeen", s.activitySeen)
             .putString("protomapsBuildsUrl", s.protomapsBuildsUrl)
             .putString("protomapsBaseUrl", s.protomapsBaseUrl)
             .putString("overpassUrl", s.overpassUrl)

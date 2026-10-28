@@ -87,6 +87,7 @@
 - [x] 12.4 Bouw het coordinatorscherm "nieuw" (taken zonder prioriteit) en het formulier voor communitytaken; verifieer met een UI-test
 - [x] 12.5 Implementeer taakupdates (tekst en optioneel foto) en afronden; verifieer met een UI-test
 - [x] 12.6 Implementeer statusupdate-verzoeken met een lokale notificatie bij ontvangst en een afleverstatus (niet ontvangen/ontvangen/beantwoord) per hulpverlener; afleverstatus geverifieerd met unit-tests; verificatie op echte toestellen: zie 17.8
+- [x] 12.7 Logboek voor de coordinator: afgeleid in de projectie (`CommunityState.activity`), tabblad "Logboek" bij taken met filter per categorie, nieuw-markering en doorklikken; verifieer met unit-tests (volgorde-onafhankelijk, geweigerde wijzigingen niet gelogd)
 
 ## 13. Locatie delen (spec location-sharing, D7)
 
