@@ -10,7 +10,7 @@ Nieuwe, greenfield Android-app (FOSS, publiceerbaar op F-Droid, zonder Google Pl
 
 - Cryptografische identiteit per gebruiker; een community met beheerders en reddingswerkers; toetreden via uitnodiging in persoon (QR) door elk lid.
 - Peer-to-peer synchronisatie van alle communitydata via lokaal wifi (bv. de router op een centrale locatie), Wi-Fi Aware en Bluetooth, met een begrensd aantal gelijktijdige verbindingen en store-and-forward (een telefoon die tussen locaties reist neemt data mee).
-- De app zelf (APK) delen met toestellen zonder internet via Bluetooth of lokaal wifi.
+- De app zelf (APK) delen met toestellen zonder internet via lokaal wifi (bestaand netwerk of een eigen wifi-netwerk van de telefoon).
 - Offline OpenStreetMap-kaart en adreszoekfunctie als "kaartpakket" dat vóór de ramp door één persoon gedownload wordt en daarna tussen peers synct (ook via Bluetooth).
 - Huizen van leden op de kaart met velddienstgroep, veiligheidsstatus, laatste contact, hulpvragen en hulpaanbod; personen per huis met gezondheidsstatus.
 - Gedeelde kaartmarkeringen (weg afgesloten, brand, brug ingestort, ...) en foto's gepind op de kaart.

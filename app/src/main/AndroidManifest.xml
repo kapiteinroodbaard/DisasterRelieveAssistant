@@ -53,7 +53,7 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice|location" />
         <provider
-            android:name=".share.ShareFileProvider"
+            android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
             android:exported="false"
             android:grantUriPermissions="true">
@@ -62,12 +62,4 @@
                 android:resource="@xml/file_paths" />
         </provider>
     </application>
-
-    <!-- Om de Bluetooth-app als deeldoel te vinden (pakketzichtbaarheid, API 30+). -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.SEND" />
-            <data android:mimeType="application/zip" />
-        </intent>
-    </queries>
 </manifest>

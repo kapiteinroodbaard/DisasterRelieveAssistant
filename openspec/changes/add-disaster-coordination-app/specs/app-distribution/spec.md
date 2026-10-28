@@ -17,13 +17,6 @@ De app SHALL zijn eigen installatiebestand kunnen aanbieden via een lokaal wifi-
 - **WHEN** een lid "App delen" kiest zonder wifi-netwerk
 - **THEN** zet de app een lokaal wifi-netwerk op en toont QR-codes om daarmee te verbinden en het installatiebestand te downloaden
 
-### Requirement: App delen via Bluetooth
-De app SHALL zijn installatiebestand via Bluetooth naar een ander toestel kunnen versturen.
-
-#### Scenario: Versturen via Bluetooth
-- **WHEN** een lid "App delen via Bluetooth" kiest en een toestel in de buurt selecteert
-- **THEN** wordt het installatiebestand naar dat toestel verstuurd
-
 ### Requirement: Installatie-instructie
 Bij het delen SHALL de app een korte instructie tonen voor het installeren van een app buiten een app-winkel om.
 

@@ -36,7 +36,7 @@ fun HelpScreen(nav: Nav) {
             Text("Wijs minstens twee of drie beheerders aan. Zonder beheerder kan niemand taken prioriteren of leden intrekken.")
 
             SectionTitle("App installeren bij nieuwe hulpverleners")
-            Text("Meer → App delen. Via wifi (QR met downloadlink), een eigen wifi-netwerk van je telefoon, of Bluetooth. De ontvanger moet \"installeren uit onbekende bronnen\" toestaan.")
+            Text("Meer → App delen. Via wifi (QR met downloadlink) of een eigen wifi-netwerk van je telefoon; een router of internet is niet nodig. Bluetooth kan niet: Android weigert app-bestanden via Bluetooth. De ontvanger moet \"installeren uit onbekende bronnen\" toestaan.")
 
             SectionTitle("Synchronisatie onderweg")
             Text("Telefoons wisselen automatisch gegevens uit zodra ze bij elkaar in de buurt zijn (Bluetooth of Wi-Fi Aware) of op hetzelfde wifi-netwerk zitten. Wie heen en weer reist, neemt alle updates mee.")

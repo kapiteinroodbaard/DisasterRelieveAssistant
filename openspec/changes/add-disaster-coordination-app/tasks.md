@@ -106,7 +106,7 @@
 
 - [x] 15.1 Implementeer de HTTP-server die de eigen APK serveert op het huidige wifi-netwerk, met QR-code van de URL; verifieer door de APK op een tweede toestel via de browser te installeren
 - [x] 15.2 Implementeer LocalOnlyHotspot met QR-codes voor netwerk en URL; hotspot-start geverifieerd op de emulator; verificatie op echte toestellen: zie 17.9
-- [x] 15.3 Implementeer delen via Bluetooth met de Android-deelfunctie, plus het scherm met installatie-instructie; verificatie op echte toestellen: zie 17.10
+- [x] 15.3 ~~Delen via Bluetooth met de Android-deelfunctie~~ — vervallen in 1.7.0: Android weigert `.apk` bij ontvangst via Bluetooth (zie D11); het scherm met installatie-instructie blijft
 
 ## 16. Integratie
 
@@ -135,6 +135,6 @@ Deze controles vragen twee of meer echte telefoons en zijn bewust uitgesteld; de
 - [ ] 17.7 Een nieuw toestel ontvangt het kaartpakket via Bluetooth en toont het overzicht voordat het detail binnen is
 - [ ] 17.8 Statusupdate-verzoek: de hulpverlener krijgt bij ontvangst een notificatie; de coordinator ziet ontvangen/beantwoord
 - [ ] 17.9 Eigen wifi-netwerk: een tweede toestel verbindt via de QR, opent de link en installeert de APK
-- [ ] 17.10 Bluetooth: de APK wordt via de deelfunctie naar een tweede toestel verstuurd en geïnstalleerd
+- [x] 17.10 ~~Bluetooth: de APK wordt via de deelfunctie naar een tweede toestel verstuurd en geïnstalleerd~~ — getest Pixel 9 Pro XL → Pixel Tablet (Android 17): ontvanger weigert `.apk`; functie vervallen
 - [ ] 17.11 Speel het aardbevingsscenario uit de proposal na met minstens 4 toestellen (centrum op router, fietser, graafploeg zonder router, nieuw toestel dat de app en de kaart ontvangt) en verifieer dat alle data convergeert
 - [ ] 17.12 Meet het batterijverbruik over 2 uur actieve inzet (locatie 1 min, sync aan) en leg het resultaat vast

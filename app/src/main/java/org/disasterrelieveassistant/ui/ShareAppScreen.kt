@@ -1,7 +1,6 @@
 package org.disasterrelieveassistant.ui
 
 import android.annotation.SuppressLint
-import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -28,11 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import org.disasterrelieveassistant.share.ApkServer
-import org.disasterrelieveassistant.share.ShareFileProvider
 import org.disasterrelieveassistant.transport.LanTransport
-import java.io.File
 
 /** App delen met toestellen zonder internet (spec app-distribution). */
 @SuppressLint("MissingPermission")
@@ -74,9 +69,7 @@ fun ShareAppScreen(nav: Nav) {
                     }, Handler(Looper.getMainLooper()))
                 }.onFailure { error = it.message }
             }, modifier = Modifier.fillMaxWidth()) { Text("Eigen wifi-netwerk opzetten (geen router)") }
-            OutlinedButton(onClick = { shareViaBluetooth(context, server.fileName) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Via Bluetooth versturen")
-            }
+            // Geen Bluetooth: Android weigert bij ontvangst elk .apk-bestand via Bluetooth (OBEX), ongeacht het type.
 
             if (mode == 2) {
                 hotspot?.let { (ssid, pass) ->
@@ -100,33 +93,12 @@ fun ShareAppScreen(nav: Nav) {
 
             SectionTitle("Installatie-instructie voor de ontvanger")
             Text(
-                "1. Open de link (of het ontvangen bestand) en download ${server.fileName}.\n" +
+                "1. Open de link en download ${server.fileName}.\n" +
                     "2. Android vraagt om toestemming om apps uit deze bron te installeren: kies Instellingen en zet \"Toestaan vanuit deze bron\" aan.\n" +
                     "3. Ga terug en tik op Installeren.\n" +
                     "4. Open Rampenhulp, vul je naam in en kies \"Lid worden\".\n" +
                     "5. Laat een lid je QR-code scannen en scan daarna de uitnodiging.",
             )
         }
-    }
-}
-
-private fun shareViaBluetooth(context: android.content.Context, fileName: String) {
-    val dir = File(context.cacheDir, "share").apply { mkdirs() }
-    val out = File(dir, fileName)
-    File(context.applicationInfo.sourceDir).copyTo(out, overwrite = true)
-    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", out)
-    // Als zip: Bluetooth staat niet tussen de deeldoelen voor het APK-type (zie ShareFileProvider).
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = ShareFileProvider.APK_AS_ZIP
-        putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    // Meteen de Bluetooth-app openen (pakketnaam verschilt per toestel); anders de gewone keuzelijst.
-    val bluetooth = context.packageManager.queryIntentActivities(send, 0)
-        .firstOrNull { it.activityInfo.packageName.contains("bluetooth") }?.activityInfo
-    if (bluetooth != null) {
-        context.startActivity(Intent(send).setClassName(bluetooth.packageName, bluetooth.name))
-    } else {
-        context.startActivity(Intent.createChooser(send, "Rampenhulp delen via Bluetooth").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
