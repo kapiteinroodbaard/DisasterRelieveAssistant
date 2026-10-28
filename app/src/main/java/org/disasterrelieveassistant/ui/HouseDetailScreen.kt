@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -70,7 +69,7 @@ fun HouseDetailScreen(repo: Repository, nav: Nav, houseId: String) {
 
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(h.address.ifBlank { "Huis" }, nav::back) {
-            IconButton(onClick = { nav.showOnMap(h.lat, h.lon) }) { Icon(Icons.Default.Map, "Toon op kaart") }
+            LocationActions(nav, h.lat, h.lon, h.address.ifBlank { h.familyName })
         }
         Column(Modifier.padding(horizontal = 16.dp).verticalScrollable()) {
             InfoRow("Velddienstgroep", "Groep ${h.group}")
@@ -96,7 +95,7 @@ fun HouseDetailScreen(repo: Repository, nav: Nav, houseId: String) {
                     Column(Modifier.padding(10.dp)) {
                         Row {
                             Text(p.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).clickable { editPerson = p })
-                            Text(Labels.health(p.health), color = healthColor(p.health))
+                            Text(Labels.health(p.health), color = onBackground(healthColor(p.health)))
                         }
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Health.entries.forEach { hs ->

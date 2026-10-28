@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.BuildConfig
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.data.ThemeMode
 
 @Composable
 fun SettingsScreen(repo: Repository, nav: Nav) {
@@ -30,6 +32,14 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Instellingen", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionTitle("Weergave")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(ThemeMode.SYSTEM to "Zoals toestel", ThemeMode.LIGHT to "Licht", ThemeMode.DARK to "Donker").forEach { (mode, label) ->
+                    FilterChip(s.theme == mode, onClick = { repo.settings.update { it.copy(theme = mode) } }, label = { Text(label) })
+                }
+            }
+            Hint("Donker spaart batterij op OLED-schermen en verblindt minder 's nachts. De kaart wisselt mee.")
+
             SectionTitle("Locatie delen")
             SwitchRow("Locatie delen gepauzeerd", s.locationPaused) { v -> repo.settings.update { it.copy(locationPaused = v) } }
             NumberField("Interval (seconden)", s.locationIntervalSec) { v -> repo.settings.update { it.copy(locationIntervalSec = v) } }

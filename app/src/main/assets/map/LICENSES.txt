@@ -1,5 +1,5 @@
 Kaartassets (gebundeld voor offline gebruik):
 - fonts/: Noto Sans glyphs via protomaps/basemaps-assets, SIL Open Font License 1.1 (zie fonts/OFL.txt).
 - sprites/: protomaps/basemaps-assets, afgeleid van tangrams/icons, MIT-licentie.
-- style.json: gegenereerd met @protomaps/basemaps (BSD-3-Clause), flavor "light", labels in het Nederlands.
+- style.json / style-dark.json: gegenereerd met @protomaps/basemaps 5.7.2 (BSD-3-Clause), flavor "light" resp. "dark", labels in het Nederlands.
 Kaartdata: © OpenStreetMap-bijdragers, ODbL (via Protomaps-builds). Adressen: © OpenStreetMap-bijdragers via Overpass API.

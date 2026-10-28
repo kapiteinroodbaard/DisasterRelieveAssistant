@@ -4,6 +4,9 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/** Weergave: volgt het toestel, of vast licht/donker. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 /** Instellingen per toestel (niet gesynchroniseerd). */
 data class Settings(
     val locationIntervalSec: Int = 60,
@@ -14,6 +17,7 @@ data class Settings(
     val appLock: Boolean = false,
     val lastGroup: Int = 1,
     val weatherStaleHours: Int = 12,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
     val protomapsBuildsUrl: String = "https://build-metadata.protomaps.dev/builds.json",
     val protomapsBaseUrl: String = "https://build.protomaps.com/",
     val overpassUrl: String = "https://overpass-api.de/api/interpreter",
@@ -39,6 +43,7 @@ class AppSettings(context: Context) {
             appLock = prefs.getBoolean("appLock", d.appLock),
             lastGroup = prefs.getInt("lastGroup", d.lastGroup),
             weatherStaleHours = prefs.getInt("weatherStaleHours", d.weatherStaleHours),
+            theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: d.theme,
             protomapsBuildsUrl = prefs.getString("protomapsBuildsUrl", null) ?: d.protomapsBuildsUrl,
             protomapsBaseUrl = prefs.getString("protomapsBaseUrl", null) ?: d.protomapsBaseUrl,
             overpassUrl = prefs.getString("overpassUrl", null) ?: d.overpassUrl,
@@ -59,6 +64,7 @@ class AppSettings(context: Context) {
             .putBoolean("appLock", s.appLock)
             .putInt("lastGroup", s.lastGroup)
             .putInt("weatherStaleHours", s.weatherStaleHours.coerceIn(1, 72))
+            .putString("theme", s.theme.name)
             .putString("protomapsBuildsUrl", s.protomapsBuildsUrl)
             .putString("protomapsBaseUrl", s.protomapsBaseUrl)
             .putString("overpassUrl", s.overpassUrl)

@@ -10,13 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -44,6 +40,7 @@ import org.disasterrelieveassistant.ui.InfoRow
 import org.disasterrelieveassistant.ui.Nav
 import org.disasterrelieveassistant.ui.Screen
 import org.disasterrelieveassistant.ui.SectionTitle
+import org.disasterrelieveassistant.ui.LocationActions
 import org.disasterrelieveassistant.ui.SubScreenBar
 import org.disasterrelieveassistant.ui.newId
 import org.disasterrelieveassistant.ui.rememberPhotoPicker
@@ -111,7 +108,7 @@ fun MarkerDetailScreen(repo: Repository, nav: Nav, id: String) {
     var text by rememberSaveable(id) { mutableStateOf(m.text) }
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("${MarkerGlyphs.of(m.kind)} ${m.name}", nav::back) {
-            IconButton(onClick = { nav.showOnMap(m.lat, m.lon) }) { Icon(Icons.Default.Map, "Toon op kaart") }
+            LocationActions(nav, m.lat, m.lon, m.name)
         }
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             InfoRow("Type", MarkerKinds.byId(m.kind).label)

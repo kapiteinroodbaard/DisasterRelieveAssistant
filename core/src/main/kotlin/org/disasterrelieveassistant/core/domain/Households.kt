@@ -32,6 +32,22 @@ object NameParser {
         if (given.isEmpty()) return listOf(family).filter { it.isNotEmpty() }
         return given.map { if (family.isEmpty()) it else "$it $family" }
     }
+
+    private val PREFIXES = setOf(
+        "van", "de", "der", "den", "het", "'t", "te", "ter", "ten", "in", "op", "aan", "bij", "uit", "d'", "l'",
+        "la", "le", "du", "da", "di", "del", "dos", "von", "zu", "vd", "v.d.", "el", "al",
+    )
+
+    /**
+     * Familienaam uit een volledige naam: "Piet Jansen" → "Jansen", "Jan van der Berg" → "van der Berg",
+     * "De Vries" (alleen familienaam ingevoerd) → "De Vries". Eén woord is de naam zelf.
+     */
+    fun familyName(fullName: String): String {
+        val words = fullName.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.size <= 1) return words.firstOrNull() ?: ""
+        val prefix = words.dropLast(1).indexOfFirst { it.lowercase() in PREFIXES }
+        return if (prefix >= 0) words.drop(prefix).joinToString(" ") else words.last()
+    }
 }
 
 /** Mogelijke dubbele huizen: zelfde velddienstgroep en binnen [maxMeters] van elkaar (spec households). */

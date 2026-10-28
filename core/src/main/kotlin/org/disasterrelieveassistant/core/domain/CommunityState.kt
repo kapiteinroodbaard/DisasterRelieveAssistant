@@ -109,7 +109,10 @@ data class House(
             }
         }
 
-    val familyName: String get() = persons.firstOrNull()?.name?.substringAfterLast(' ') ?: ""
+    /** Familienamen van de bewoners (meerdere gezinnen gescheiden door " / "), leeg als er geen bewoners zijn. */
+    val familyName: String
+        get() = persons.map { NameParser.familyName(it.name) }.filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }.joinToString(" / ")
 }
 
 data class Marker(

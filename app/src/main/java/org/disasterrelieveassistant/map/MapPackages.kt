@@ -122,13 +122,13 @@ object MapPackages {
         return out
     }
 
-    /** Stijl-JSON met het lokale kaartbestand als bron. */
-    fun styleJson(context: Context, archive: File?): String {
-        val template = context.assets.open("map/style.json").use { it.readBytes().decodeToString() }
+    /** Stijl-JSON met het lokale kaartbestand als bron; [dark] kiest de donkere Protomaps-flavor. */
+    fun styleJson(context: Context, archive: File?, dark: Boolean = false): String {
+        val template = context.assets.open(if (dark) "map/style-dark.json" else "map/style.json").use { it.readBytes().decodeToString() }
         return if (archive != null) {
             template.replace("\"PMTILES_URL\"", "\"pmtiles://file://${archive.absolutePath}\"")
         } else {
-            """{"version":8,"glyphs":"asset://map/fonts/{fontstack}/{range}.pbf","sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"#e8e4dc"}}]}"""
+            """{"version":8,"glyphs":"asset://map/fonts/{fontstack}/{range}.pbf","sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"${if (dark) "#34373d" else "#e8e4dc"}"}}]}"""
         }
     }
 }

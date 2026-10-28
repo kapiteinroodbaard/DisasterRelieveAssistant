@@ -309,22 +309,25 @@ object Projector {
                 }
                 MapPackage(pkg, by, superseded)
             }
+            val frozenHouses = houses.mapValues { (_, h) ->
+                House(
+                    h.id, h.lat, h.lon, h.address, h.group, h.safety, h.lastContact,
+                    h.persons.values.map { Person(it.id, h.id, it.name, it.health, it.notes) },
+                    h.requests.toList(), h.offers.values.toList(), h.photos.toList(), h.history.toList(),
+                    h.createdBy, h.createdAt,
+                )
+            }
             return CommunityState(
                 communityId = communityId,
                 name = name,
                 members = members.mapValues { (_, m) -> Member(m.id, m.name, m.role, m.invitedBy, m.addedAt, m.revokedAt, m.revokedBy) },
-                houses = houses.mapValues { (_, h) ->
-                    House(
-                        h.id, h.lat, h.lon, h.address, h.group, h.safety, h.lastContact,
-                        h.persons.values.map { Person(it.id, h.id, it.name, it.health, it.notes) },
-                        h.requests.toList(), h.offers.values.toList(), h.photos.toList(), h.history.toList(),
-                        h.createdBy, h.createdAt,
-                    )
-                },
+                houses = frozenHouses,
                 markers = markers.toMap(),
                 tasks = tasks.mapValues { (_, t) ->
+                    // Titel van een statustaak volgt de actuele bewoners/het adres van het huis.
+                    val title = if (t.kind == TaskKind.STATUS_CHECK) t.houseId?.let { frozenHouses[it] }?.let(::statusTitle) ?: t.title else t.title
                     Task(
-                        t.id, t.kind, t.title, t.description, t.houseId, t.lat, t.lon, t.createdAt, t.createdBy,
+                        t.id, t.kind, title, t.description, t.houseId, t.lat, t.lon, t.createdAt, t.createdBy,
                         t.priority, t.maxHelpers, t.helpers.toList(), t.updates.toList(), t.completedAt, t.completedBy,
                         t.completionNote,
                         t.statusRequests.values.map { StatusRequest(it.id, it.at, it.by, it.recipients, it.received.toSet(), it.answered.toSet()) },
@@ -347,6 +350,10 @@ object Projector {
     }
 
     fun statusTaskId(houseId: String) = "status:$houseId"
+
+    /** "Status opnemen: familie Jansen"; zonder bewoners het adres. */
+    fun statusTitle(h: House) =
+        "Status opnemen: " + if (h.familyName.isNotEmpty()) "familie ${h.familyName}" else h.address.ifBlank { "huis" }
     fun helpTaskId(requestId: String) = "help:$requestId"
 
     @Suppress("unused")

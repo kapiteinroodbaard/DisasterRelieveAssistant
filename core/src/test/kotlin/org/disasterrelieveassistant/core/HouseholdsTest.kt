@@ -15,6 +15,7 @@ import org.disasterrelieveassistant.core.event.HouseCreated
 import org.disasterrelieveassistant.core.event.HouseSafetySet
 import org.disasterrelieveassistant.core.event.HousesMerged
 import org.disasterrelieveassistant.core.event.MemberAdded
+import org.disasterrelieveassistant.core.event.PersonAdded
 import org.disasterrelieveassistant.core.event.PersonHealthSet
 import org.disasterrelieveassistant.core.event.PersonInit
 import org.disasterrelieveassistant.core.event.Safety
@@ -44,6 +45,27 @@ class HouseholdsTest {
         assertEquals(listOf("Ali", "Fatima"), NameParser.parse("Ali, Fatima"))
         assertEquals(listOf("De Vries"), NameParser.parse("De Vries:"))
         assertEquals(emptyList<String>(), NameParser.parse("  "))
+    }
+
+    @Test
+    fun `familienaam uit volledige naam`() {
+        assertEquals("Jansen", NameParser.familyName("Piet Jansen"))
+        assertEquals("van der Berg", NameParser.familyName("Jan van der Berg"))
+        assertEquals("De Vries", NameParser.familyName("De Vries"))
+        assertEquals("Ali", NameParser.familyName("Ali"))
+        assertEquals("", NameParser.familyName("  "))
+    }
+
+    @Test
+    fun `statustaak heet naar de familie, anders naar het adres`() {
+        emit(r1, HouseCreated("h1", 52.0, 5.0, "Dorpstraat 12", 3, listOf(PersonInit("p1", "Piet Jansen"), PersonInit("p2", "Ria Jansen"))))
+        emit(r1, HouseCreated("h2", 52.1, 5.0, "Kerkstraat 1", 3, emptyList()))
+        val s = Projector.project(events)
+        assertEquals("Status opnemen: familie Jansen", s.tasks[Projector.statusTaskId("h1")]!!.title)
+        assertEquals("Status opnemen: Kerkstraat 1", s.tasks[Projector.statusTaskId("h2")]!!.title)
+
+        emit(r2, PersonAdded("h2", "p3", "Fatima el Amrani"))
+        assertEquals("Status opnemen: familie el Amrani", Projector.project(events).tasks[Projector.statusTaskId("h2")]!!.title)
     }
 
     @Test

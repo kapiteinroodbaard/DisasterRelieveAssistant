@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -63,6 +65,7 @@ import org.disasterrelieveassistant.map.Address
 import org.disasterrelieveassistant.map.AddressIndex
 import org.disasterrelieveassistant.map.MapPackages
 import org.disasterrelieveassistant.ui.HouseFilterBar
+import org.disasterrelieveassistant.ui.LocalDarkTheme
 import org.disasterrelieveassistant.ui.HouseFilterHolder
 import org.disasterrelieveassistant.ui.Nav
 import org.disasterrelieveassistant.ui.Screen
@@ -126,9 +129,10 @@ fun MapTab(repo: Repository, nav: Nav) {
     ctl.onLongPress = { longPress = it }
 
     val archiveKey = state.activeMapPackages.joinToString { it.id } + "|" + blobVersion
-    LaunchedEffect(archiveKey) {
+    val dark = LocalDarkTheme.current
+    LaunchedEffect(archiveKey, dark) {
         val archive = withContext(Dispatchers.IO) { runCatching { MapPackages.activeArchive(repo) }.getOrNull() }
-        ctl.setArchive(archive)
+        ctl.setStyle(archive, dark)
     }
     LaunchedEffect(state, locations, settings.staleMinutes, filter, blobVersion) { ctl.update(state, locations, settings.staleMinutes) }
     LaunchedEffect(search) {
@@ -162,8 +166,13 @@ fun MapTab(repo: Repository, nav: Nav) {
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     modifier = Modifier.weight(1f).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
                 )
-                SmallFloatingActionButton(onClick = { showFilters = !showFilters }, modifier = Modifier.padding(start = 6.dp)) {
-                    Icon(Icons.Default.FilterList, "Filters")
+                // Klein trechtericoon; gevuld zodra er een filter actief is.
+                SmallFloatingActionButton(
+                    onClick = { showFilters = !showFilters },
+                    modifier = Modifier.padding(start = 6.dp).size(36.dp),
+                    containerColor = if (filter.active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                ) {
+                    Icon(if (filter.active) Icons.Default.FilterAlt else Icons.Outlined.FilterAlt, "Filters", Modifier.size(18.dp))
                 }
             }
             if (results.isNotEmpty()) {
@@ -226,6 +235,7 @@ private class MapController(private val context: Context, private val repo: Repo
     private var map: MapLibreMap? = null
     private var style: Style? = null
     private var archivePath: String? = "init"
+    private var dark = false
     private var lastData: Triple<CommunityState, List<LocationRecord>, Int>? = null
     private var cameraSet = false
     var onLongPress: (LatLng) -> Unit = {}
@@ -244,17 +254,22 @@ private class MapController(private val context: Context, private val repo: Repo
         }
     }
 
-    fun setArchive(file: java.io.File?) {
+    fun setStyle(file: java.io.File?, dark: Boolean) {
         val path = file?.absolutePath
-        if (path == archivePath) return
+        if (path == archivePath && dark == this.dark) return
         archivePath = path
+        this.dark = dark
         applyStyle()
     }
+
+    // Labels van de eigen lagen: donkere halo op de donkere kaart.
+    private val halo get() = if (dark) "#202124" else "#ffffff"
+    private val labelColor get() = if (dark) "#e8eaed" else "#000000"
 
     private fun applyStyle() {
         val m = map ?: return
         if (archivePath == "init") return
-        val json = MapPackages.styleJson(context, archivePath?.let { java.io.File(it) })
+        val json = MapPackages.styleJson(context, archivePath?.let { java.io.File(it) }, dark)
         addedImages.clear()
         m.setStyle(Style.Builder().fromJson(json)) { s ->
             style = s
@@ -270,7 +285,7 @@ private class MapController(private val context: Context, private val repo: Repo
         s.addLayer(
             SymbolLayer("dra-tasks", SRC_TASKS).withProperties(
                 iconImage(get("icon")), iconAllowOverlap(true), textField(get("label")), font, textSize(11f),
-                textAnchor("top"), textOffset(arrayOf(0f, 1.2f)), textOptional(true), textHaloColor("#ffffff"), textHaloWidth(1.5f),
+                textAnchor("top"), textOffset(arrayOf(0f, 1.2f)), textOptional(true), textColor(labelColor), textHaloColor(halo), textHaloWidth(1.5f),
             ),
         )
         // Huizen: klein huisicoon in de kleur van de ernst.
@@ -280,13 +295,13 @@ private class MapController(private val context: Context, private val repo: Repo
         s.addLayer(
             SymbolLayer("dra-houses-label", SRC_HOUSES).withProperties(
                 textField(get("label")), font, textSize(10f), textAnchor("top"), textOffset(arrayOf(0f, 0.9f)),
-                textOptional(true), textHaloColor("#ffffff"), textHaloWidth(1.2f),
+                textOptional(true), textColor(labelColor), textHaloColor(halo), textHaloWidth(1.2f),
             ).also { it.minZoom = 15.5f },
         )
         s.addLayer(
             SymbolLayer("dra-markers", SRC_MARKERS).withProperties(
                 iconImage(get("icon")), iconAllowOverlap(true), textAllowOverlap(false), textField(get("name")), font, textSize(11f),
-                textAnchor("top"), textOffset(arrayOf(0f, 1.6f)), textOptional(true), textHaloColor("#ffffff"), textHaloWidth(1.5f),
+                textAnchor("top"), textOffset(arrayOf(0f, 1.6f)), textOptional(true), textColor(labelColor), textHaloColor(halo), textHaloWidth(1.5f),
             ),
         )
         s.addLayer(
@@ -297,7 +312,7 @@ private class MapController(private val context: Context, private val repo: Repo
         s.addLayer(
             SymbolLayer("dra-members-label", SRC_MEMBERS).withProperties(
                 textField(get("label")), font, textSize(10f), textAnchor("bottom"), textOffset(arrayOf(0f, -0.9f)),
-                textColor(get("textColor")), textHaloColor("#ffffff"), textHaloWidth(1.5f), textOptional(true), iconOpacity(1f),
+                textColor(get("textColor")), textHaloColor(halo), textHaloWidth(1.5f), textOptional(true), iconOpacity(1f),
             ),
         )
     }
@@ -348,7 +363,7 @@ private class MapController(private val context: Context, private val repo: Repo
                 addStringProperty("kind", "member"); addStringProperty("id", r.member)
                 addStringProperty("color", if (stale) "#9E9E9E" else if (r.member == repo.me) "#1565C0" else "#2E7D32")
                 addNumberProperty("opacity", if (stale) 0.55 else 1.0)
-                addStringProperty("textColor", if (stale) "#757575" else "#1B5E20")
+                addStringProperty("textColor", if (dark) { if (stale) "#BDBDBD" else "#A5D6A7" } else { if (stale) "#757575" else "#1B5E20" })
                 addStringProperty("label", when { r.paused -> "$name · gepauzeerd"; stale -> "$name · ${ageShort(now - r.time)}"; else -> name })
             }
         }

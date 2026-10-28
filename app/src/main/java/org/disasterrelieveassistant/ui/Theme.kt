@@ -1,20 +1,52 @@
 package org.disasterrelieveassistant.ui
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import org.disasterrelieveassistant.data.ThemeMode
 
 private val Red = Color(0xFFC62828)
 
+private val LightColors = lightColorScheme(
+    primary = Red, onPrimary = Color.White, primaryContainer = Color(0xFFFFCDD2), onPrimaryContainer = Color(0xFF410002),
+    secondary = Color(0xFFEF6C00), secondaryContainer = Color(0xFFFFDCC2), onSecondaryContainer = Color(0xFF2E1500),
+)
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFEF9A9A), onPrimary = Color(0xFF5F1412), primaryContainer = Color(0xFF8E1F1C), onPrimaryContainer = Color(0xFFFFDAD6),
+    secondary = Color(0xFFFFCC80), onSecondary = Color(0xFF4A2800), secondaryContainer = Color(0xFF6A3C00), onSecondaryContainer = Color(0xFFFFDCC2),
+    background = Color(0xFF151313), surface = Color(0xFF151313),
+    surfaceVariant = Color(0xFF3A3434), onSurfaceVariant = Color(0xFFD8C2C0),
+)
+
+/** Of de app in donkere modus staat (ook voor de kaartstijl). */
+val LocalDarkTheme = staticCompositionLocalOf { false }
+
 @Composable
-fun DraTheme(content: @Composable () -> Unit) {
-    val scheme = if (isSystemInDarkTheme()) {
-        darkColorScheme(primary = Color(0xFFEF9A9A), secondary = Color(0xFFFFCC80))
-    } else {
-        lightColorScheme(primary = Red, secondary = Color(0xFFEF6C00), primaryContainer = Color(0xFFFFCDD2))
+fun DraTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+    val dark = when (mode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    val view = LocalView.current
+    if (!view.isInEditMode) SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+    CompositionLocalProvider(LocalDarkTheme provides dark) {
+        MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
+    }
 }

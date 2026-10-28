@@ -131,7 +131,7 @@ fun HousesTab(repo: Repository, nav: Nav) {
 @Composable
 fun HouseRow(h: House, onClick: () -> Unit) {
     ListItem(
-        leadingContent = { Box(Modifier.size(18.dp).background(severityColor(h.severity), CircleShape)) },
+        leadingContent = { Box(Modifier.size(18.dp).background(onBackground(severityColor(h.severity)), CircleShape)) },
         headlineContent = { Text(h.address.ifBlank { "Huis zonder adres" }) },
         supportingContent = {
             Text(

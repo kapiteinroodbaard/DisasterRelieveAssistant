@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -25,7 +24,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -204,9 +202,10 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
 
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(Labels.taskKind(t.kind), nav::back) {
-            val lat = t.lat ?: house?.lat
-            val lon = t.lon ?: house?.lon
-            if (lat != null && lon != null) IconButton(onClick = { nav.showOnMap(lat, lon) }) { Icon(Icons.Default.Map, "Toon op kaart") }
+            // Het huis kan verplaatst zijn; de taak bewaart de locatie van het moment van aanmaken.
+            val lat = house?.lat ?: t.lat
+            val lon = house?.lon ?: t.lon
+            if (lat != null && lon != null) LocationActions(nav, lat, lon, house?.address?.ifBlank { null } ?: t.title)
         }
         Column(Modifier.padding(horizontal = 16.dp).verticalScrollable()) {
             Text(t.title, style = MaterialTheme.typography.titleLarge)

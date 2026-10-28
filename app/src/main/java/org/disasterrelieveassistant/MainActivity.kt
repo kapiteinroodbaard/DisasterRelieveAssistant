@@ -46,7 +46,8 @@ class MainActivity : ComponentActivity() {
         repo = Repository.get(this)
         DeploymentService.createChannels(this)
         setContent {
-            DraTheme {
+            val settings by repo.settings.flow.collectAsState()
+            DraTheme(settings.theme) {
                 Surface(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val identity by repo.identity.collectAsState()
                     val creds by repo.credentials.collectAsState()

@@ -1,6 +1,11 @@
 package org.disasterrelieveassistant.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
@@ -79,6 +88,28 @@ fun SubScreenBar(title: String, onBack: () -> Unit, actions: @Composable () -> U
     )
 }
 
+/** Knoppen voor een locatie: tonen op de eigen kaart en navigeren met een aparte (offline) navigatie-app via een geo:-link. */
+@Composable
+fun LocationActions(nav: Nav, lat: Double, lon: Double, label: String) {
+    val context = LocalContext.current
+    IconButton(onClick = { nav.showOnMap(lat, lon) }) { Icon(Icons.Default.Map, "Toon op kaart") }
+    IconButton(onClick = { openGeo(context, lat, lon, label) }) { Icon(Icons.Default.Directions, "Navigeren met andere app") }
+}
+
+fun geoUri(lat: Double, lon: Double, label: String): Uri {
+    val q = "$lat,$lon" + if (label.isNotBlank()) "(${Uri.encode(label)})" else ""
+    return Uri.parse("geo:$lat,$lon?q=$q")
+}
+
+fun openGeo(context: Context, lat: Double, lon: Double, label: String) {
+    val intent = Intent(Intent.ACTION_VIEW, geoUri(lat, lon, label)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "Geen navigatie-app gevonden (bijv. OsmAnd of Organic Maps)", Toast.LENGTH_LONG).show()
+    }
+}
+
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = modifier.padding(top = 16.dp, bottom = 4.dp))
@@ -128,6 +159,10 @@ fun severityColor(s: Severity): Color = when (s) {
     Severity.EVACUATED -> Color(0xFF1976D2)
     Severity.OK -> Color(0xFF388E3C)
 }
+
+/** Statuskleur op de achtergrond: (bijna) zwart wordt in donkere modus de gewone tekstkleur. */
+@Composable
+fun onBackground(c: Color): Color = if (LocalDarkTheme.current && c.luminance() < 0.05f) MaterialTheme.colorScheme.onSurface else c
 
 fun healthColor(h: Health): Color = when (h) {
     Health.SERIOUSLY_INJURED, Health.MISSING -> Color(0xFFD32F2F)
