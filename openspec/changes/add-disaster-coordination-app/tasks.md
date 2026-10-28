@@ -116,6 +116,7 @@
 - [x] 16.9 Navigatie: tabblad, kaartpositie en scrollposities blijven bewaard bij detailschermen; terug na "toon op kaart" keert terug naar het vorige scherm; terug op een ander tabblad gaat eerst naar de kaart; navigatie overleeft een herstart van de activity
 - [x] 16.10 Instelling en knop om synchronisatie te pauzeren en te hervatten
 - [x] 16.11 Foto's: cameratoestemming vragen vóór de camera (crash), verwerking buiten de schermlevenscyclus ("coroutine scope left the composition"), gekozen foto overleeft een herstart van de activity
+- [x] 16.12 Opstartcontrole uitgebreid met batterijoptimalisatie en achtergrondbeperking, met per probleem een knop
 - [x] 16.8 Weertabellen met kolomkoppen en eenheden; huizen als huisicoon in ernstkleur op de kaart
 
 - [ ] 16.3 Bereid de F-Droid-metadata voor en verifieer een reproduceerbare build met `fdroid build` lokaal

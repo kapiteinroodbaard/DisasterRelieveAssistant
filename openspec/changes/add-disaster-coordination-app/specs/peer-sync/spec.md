@@ -88,12 +88,16 @@ Foto's en kaartpakketten SHALL in delen overgedragen worden. Een onderbroken ove
 - **WHEN** de verbinding wegvalt nadat 60% van een kaartpakket is ontvangen
 - **THEN** gaat de overdracht bij de volgende verbinding, met dezelfde of een andere peer, verder vanaf de ontbrekende delen
 
-### Requirement: Controle van Bluetooth en wifi
-Bij het openen van de app SHALL de app controleren of Bluetooth en wifi aanstaan, en of het toestel een herkenbare instelling heeft die Bluetooth of wifi na een aantal minuten automatisch uitzet. Is dat zo, dan SHALL de app een melding tonen met een knop naar de juiste instellingen.
+### Requirement: Controle van Bluetooth, wifi en achtergrondgebruik
+Bij het openen van de app SHALL de app controleren of Bluetooth en wifi aanstaan, of het toestel een herkenbare instelling heeft die Bluetooth of wifi na een aantal minuten automatisch uitzet, en of de app op de achtergrond mag blijven draaien (geen batterijoptimalisatie, geen achtergrondbeperking). Bij een probleem SHALL de app een melding tonen met per probleem een knop naar de juiste instelling.
 
 #### Scenario: Bluetooth staat uit
 - **WHEN** een gebruiker de app opent terwijl Bluetooth uitstaat
 - **THEN** toont de app een melding dat Bluetooth aan moet voor synchronisatie, met een knop om het aan te zetten
+
+#### Scenario: Batterijoptimalisatie staat aan
+- **WHEN** een gebruiker de app opent terwijl batterijoptimalisatie voor de app aanstaat
+- **THEN** toont de app een melding dat synchronisatie op de achtergrond kan stoppen, met een knop om de app vrij te stellen
 
 #### Scenario: Bluetooth gaat automatisch uit
 - **WHEN** het toestel ingesteld is om Bluetooth na een aantal minuten automatisch uit te zetten

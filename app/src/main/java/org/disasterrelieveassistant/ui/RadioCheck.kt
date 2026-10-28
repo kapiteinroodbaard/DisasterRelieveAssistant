@@ -6,11 +6,17 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.app.ActivityManager
+import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.PowerManager
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,8 +32,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /**
- * Controle bij het openen van de app: staan Bluetooth en wifi aan, en zet het toestel Bluetooth of wifi niet
- * automatisch uit na een aantal minuten (zoals GrapheneOS/CalyxOS kunnen)? Zonder die radio's werkt sync niet.
+ * Controle bij het openen van de app: staan Bluetooth en wifi aan, zet het toestel Bluetooth of wifi niet
+ * automatisch uit na een aantal minuten (zoals GrapheneOS/CalyxOS kunnen), en mag de app op de achtergrond blijven
+ * draaien (batterijoptimalisatie en achtergrondbeperking)? Anders stopt de sync zonder dat de gebruiker het merkt.
  */
 object RadioCheck {
     enum class Issue(val text: String) {
@@ -35,6 +42,8 @@ object RadioCheck {
         WIFI_OFF("Wifi staat uit. Zet het aan (een netwerk is niet nodig), anders werken wifi-sync en Wi-Fi Aware niet."),
         BLUETOOTH_TIMEOUT("Je toestel zet Bluetooth automatisch uit na een aantal minuten. Zet die optie uit (vaak onder Beveiliging of Bluetooth-instellingen), anders stopt de sync vanzelf."),
         WIFI_TIMEOUT("Je toestel zet wifi automatisch uit na een aantal minuten. Zet die optie uit, anders stopt de sync vanzelf."),
+        BATTERY_OPTIMIZED("Batterijoptimalisatie staat aan voor deze app. Android kan de synchronisatie op de achtergrond dan stilleggen. Sta toe dat de app op de achtergrond blijft draaien."),
+        BACKGROUND_RESTRICTED("Achtergrondgebruik is beperkt voor deze app. Dan kan de inzet niet op de achtergrond draaien. Zet bij Batterij het achtergrondgebruik op \"Onbeperkt\"."),
     }
 
     fun issues(context: Context): List<Issue> {
@@ -45,6 +54,9 @@ object RadioCheck {
         if (wifi != null && !wifi.isWifiEnabled) out += Issue.WIFI_OFF
         if (bt != null && timeout(context, "bluetooth_off_timeout") > 0) out += Issue.BLUETOOTH_TIMEOUT
         if (wifi != null && timeout(context, "wifi_off_timeout") > 0) out += Issue.WIFI_TIMEOUT
+        val pm = context.getSystemService(PowerManager::class.java)
+        if (pm != null && !pm.isIgnoringBatteryOptimizations(context.packageName)) out += Issue.BATTERY_OPTIMIZED
+        if (context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true) out += Issue.BACKGROUND_RESTRICTED
         return out
     }
 
@@ -68,6 +80,8 @@ object RadioCheck {
             else Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
         Issue.WIFI_OFF -> Intent(Settings.Panel.ACTION_WIFI)
         Issue.BLUETOOTH_TIMEOUT, Issue.WIFI_TIMEOUT -> Intent(Settings.ACTION_SETTINGS)
+        Issue.BATTERY_OPTIMIZED -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
+        Issue.BACKGROUND_RESTRICTED -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
     }
 }
 
@@ -84,17 +98,19 @@ fun RadioCheckDialog() {
     if (dismissed || issues.isEmpty()) return
     AlertDialog(
         onDismissRequest = { dismissed = true },
-        title = { Text("Controleer Bluetooth en wifi") },
+        title = { Text("Controleer je telefoon") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                issues.forEach { Text("• " + it.text) }
+            // Per probleem een eigen knop; opgeloste problemen verdwijnen bij terugkeer in de app.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                issues.forEach { issue ->
+                    Text(issue.text)
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(RadioCheck.fixIntent(context, issue)) }
+                            .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+                    }) { Text(if (issue == RadioCheck.Issue.BLUETOOTH_OFF) "Bluetooth aanzetten" else "Instellingen openen") }
+                }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                runCatching { context.startActivity(RadioCheck.fixIntent(context, issues.first())) }
-            }) { Text("Instellingen openen") }
-        },
-        dismissButton = { TextButton(onClick = { dismissed = true }) { Text("Later") } },
+        confirmButton = { TextButton(onClick = { dismissed = true }) { Text("Later") } },
     )
 }
