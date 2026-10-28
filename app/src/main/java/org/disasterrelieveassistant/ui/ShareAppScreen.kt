@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import org.disasterrelieveassistant.share.ApkServer
+import org.disasterrelieveassistant.share.ShareFileProvider
 import org.disasterrelieveassistant.transport.LanTransport
 import java.io.File
 
@@ -114,10 +115,18 @@ private fun shareViaBluetooth(context: android.content.Context, fileName: String
     val out = File(dir, fileName)
     File(context.applicationInfo.sourceDir).copyTo(out, overwrite = true)
     val uri = FileProvider.getUriForFile(context, context.packageName + ".files", out)
+    // Als zip: Bluetooth staat niet tussen de deeldoelen voor het APK-type (zie ShareFileProvider).
     val send = Intent(Intent.ACTION_SEND).apply {
-        type = "application/vnd.android.package-archive"
+        type = ShareFileProvider.APK_AS_ZIP
         putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    context.startActivity(Intent.createChooser(send, "Rampenhulp delen via Bluetooth").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    // Meteen de Bluetooth-app openen (pakketnaam verschilt per toestel); anders de gewone keuzelijst.
+    val bluetooth = context.packageManager.queryIntentActivities(send, 0)
+        .firstOrNull { it.activityInfo.packageName.contains("bluetooth") }?.activityInfo
+    if (bluetooth != null) {
+        context.startActivity(Intent(send).setClassName(bluetooth.packageName, bluetooth.name))
+    } else {
+        context.startActivity(Intent.createChooser(send, "Rampenhulp delen via Bluetooth").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 }
