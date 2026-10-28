@@ -271,6 +271,8 @@ private class MapController(private val context: Context, private val repo: Repo
         if (archivePath == "init") return
         val json = MapPackages.styleJson(context, archivePath?.let { java.io.File(it) }, dark)
         addedImages.clear()
+        // De oude stijl is vanaf nu ongeldig (addImage erop gooit een IllegalStateException).
+        style = null
         m.setStyle(Style.Builder().fromJson(json)) { s ->
             style = s
             addLayers(s)
@@ -324,6 +326,10 @@ private class MapController(private val context: Context, private val repo: Repo
 
     suspend fun update(state: CommunityState, locations: List<LocationRecord>, staleMinutes: Int) {
         lastData = Triple(state, locations, staleMinutes)
+        // Eerst al het wachten (foto's laden); daarna de stijl pakken en zonder onderbreking bijwerken. Anders kan er
+        // tijdens het wachten een nieuwe stijl laden en schrijven we in de oude (crash bij de eerste start).
+        val photos = state.markers.values.mapNotNull { it.photo?.preview }.distinctBy { it.hash }
+            .associate { ref -> ref.hash to loadBlobBitmap(repo, ref, 256)?.let { photoIcon(it.asAndroidBitmap()) } }
         val s = style ?: return
         val filter = HouseFilterHolder.filter
         val houses = state.houses.values.filter { filter.matches(it) }.map { h ->
@@ -339,7 +345,7 @@ private class MapController(private val context: Context, private val repo: Repo
         val markers = state.markers.values.map { mk ->
             val iconId = if (mk.photo != null) "photo-${mk.photo!!.preview.hash}" else "kind-${mk.kind}"
             if (mk.photo != null) {
-                val bmp = loadBlobBitmap(repo, mk.photo!!.preview, 256)?.let { photoIcon(it.asAndroidBitmap()) }
+                val bmp = photos[mk.photo!!.preview.hash]
                 if (bmp != null) ensureImage(s, iconId) { bmp } else ensureImage(s, "kind-photo") { kindIcon("photo") }
             } else ensureImage(s, iconId) { kindIcon(mk.kind) }
             val usedIcon = if (mk.photo != null && iconId !in addedImages) "kind-photo" else iconId
