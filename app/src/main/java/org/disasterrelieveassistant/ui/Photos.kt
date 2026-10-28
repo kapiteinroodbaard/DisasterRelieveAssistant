@@ -1,6 +1,8 @@
 package org.disasterrelieveassistant.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -21,7 +23,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -136,21 +140,37 @@ fun BlobImage(repo: Repository, ref: BlobRef, modifier: Modifier = Modifier, con
     }
 }
 
-/** Kiezen tussen camera en galerij; [onPhoto] krijgt de verwerkte foto. */
+/**
+ * Kiezen tussen camera en galerij; [onPhoto] krijgt de verwerkte foto. Het verwerken loopt in de scope van de
+ * repository, zodat het niet afbreekt als het scherm tijdens het kiezen uit de compositie verdwijnt.
+ */
 @Composable
 fun rememberPhotoPicker(repo: Repository, onPhoto: (PhotoRef) -> Unit, onError: (String) -> Unit = {}): () -> Unit {
     val context = LocalContext.current
     var ask by remember { mutableStateOf(false) }
-    var pendingUri by remember { mutableStateOf<Uri?>(null) }
-    val scope = rememberCoroutineScope()
+    var pendingUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val photoCallback by rememberUpdatedState(onPhoto)
+    val errorCallback by rememberUpdatedState(onError)
     fun process(uri: Uri) {
-        scope.launch {
-            runCatching { withContext(Dispatchers.Default) { PhotoProcessor.process(context, uri, repo.blobs) } }
-                .onSuccess(onPhoto).onFailure { onError(it.message ?: "Foto mislukt") }
+        repo.scope.launch {
+            val result = runCatching { PhotoProcessor.process(context.applicationContext, uri, repo.blobs) }
+            withContext(Dispatchers.Main) {
+                result.onSuccess { photoCallback(it) }.onFailure { errorCallback(it.message ?: "Foto mislukt") }
+            }
         }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) pendingUri?.let(::process) }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(::process) }
+    fun launchCamera() {
+        val file = File(context.cacheDir, "camera-${System.currentTimeMillis()}.jpg")
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        pendingUri = uri
+        runCatching { camera.launch(uri) }.onFailure { errorCallback("Camera openen mislukt: ${it.message}") }
+    }
+    // Het manifest vraagt CAMERA (voor QR-scannen); dan eist Android die toestemming ook voor de camera-app.
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) launchCamera() else errorCallback("Zonder cameratoestemming kan geen foto gemaakt worden. Kies er een uit de galerij.")
+    }
     if (ask) {
         AlertDialog(
             onDismissRequest = { ask = false },
@@ -159,17 +179,24 @@ fun rememberPhotoPicker(repo: Repository, onPhoto: (PhotoRef) -> Unit, onError: 
             confirmButton = {
                 TextButton(onClick = {
                     ask = false
-                    val file = File(context.cacheDir, "camera-${System.currentTimeMillis()}.jpg")
-                    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-                    pendingUri = uri
-                    camera.launch(uri)
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCamera()
+                    else cameraPermission.launch(Manifest.permission.CAMERA)
                 }) { Text("Camera") }
             },
-            dismissButton = { TextButton(onClick = { ask = false; gallery.launch("image/*") }) { Text("Galerij") } },
+            dismissButton = { TextButton(onClick = { ask = false; runCatching { gallery.launch("image/*") } }) { Text("Galerij") } },
         )
     }
     return { ask = true }
 }
+
+/** Gekozen foto die een herstart van de activity overleeft (bijv. als Android de app opruimt tijdens de camera). */
+@Composable
+fun rememberSaveablePhoto() = rememberSaveable(
+    saver = androidx.compose.runtime.saveable.Saver<androidx.compose.runtime.MutableState<PhotoRef?>, String>(
+        save = { st -> st.value?.let { kotlinx.serialization.json.Json.encodeToString(PhotoRef.serializer(), it) } ?: "" },
+        restore = { str -> mutableStateOf(str.takeIf { it.isNotEmpty() }?.let { kotlinx.serialization.json.Json.decodeFromString(PhotoRef.serializer(), it) }) },
+    ),
+) { mutableStateOf<PhotoRef?>(null) }
 
 /** Foto op volledig scherm met knijpen om te zoomen (spec map-markers "Foto op de kaart pinnen"). */
 @Composable

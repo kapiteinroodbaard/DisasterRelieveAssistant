@@ -47,6 +47,7 @@ import org.disasterrelieveassistant.ui.SectionTitle
 import org.disasterrelieveassistant.ui.SubScreenBar
 import org.disasterrelieveassistant.ui.newId
 import org.disasterrelieveassistant.ui.rememberPhotoPicker
+import org.disasterrelieveassistant.ui.rememberSaveablePhoto
 import org.disasterrelieveassistant.ui.timeText
 import org.disasterrelieveassistant.ui.verticalScrollable
 
@@ -57,10 +58,11 @@ fun MarkerNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, photoM
     var kind by rememberSaveable { mutableStateOf(if (photoMode) "photo" else "") }
     var name by rememberSaveable { mutableStateOf("") }
     var text by rememberSaveable { mutableStateOf("") }
-    var photo by remember { mutableStateOf<PhotoRef?>(null) }
+    var photo by rememberSaveablePhoto()
     var error by remember { mutableStateOf<String?>(null) }
     val pick = rememberPhotoPicker(repo, onPhoto = { photo = it }, onError = { error = it })
-    LaunchedEffect(Unit) { if (photoMode) pick() }
+    var askedOnce by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (photoMode && !askedOnce) { askedOnce = true; pick() } }
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(if (photoMode) "Foto pinnen" else "Markering plaatsen", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -77,7 +79,7 @@ fun MarkerNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, photoM
                     }
                 }
             }
-            OutlinedTextField(name, { name = it }, label = { Text("Naam (onder het icoon)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it }, label = { Text(if (photoMode) "Naam (optioneel, onder de foto)" else "Naam (onder het icoon)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(text, { text = it }, label = { Text("Toelichting") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(onClick = pick, label = { Text(if (photo == null) "+ Foto" else "Andere foto") })
@@ -87,10 +89,10 @@ fun MarkerNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, photoM
             Hint("Locatie: %.5f, %.5f".format(lat, lon))
             Button(
                 onClick = {
-                    repo.emit(MarkerAdded(newId(), kind.ifBlank { "other" }, name.trim(), text.trim(), lat, lon, photo))
+                    repo.emit(MarkerAdded(newId(), kind.ifBlank { "other" }, name.trim().ifBlank { "Foto" }, text.trim(), lat, lon, photo))
                     nav.back()
                 },
-                enabled = name.isNotBlank() && (kind.isNotBlank() || photo != null) && (!photoMode || photo != null),
+                enabled = (name.isNotBlank() || photo != null) && (kind.isNotBlank() || photo != null) && (!photoMode || photo != null),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Plaatsen") }
         }

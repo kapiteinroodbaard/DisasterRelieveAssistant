@@ -99,6 +99,13 @@ Bij het openen van de app SHALL de app controleren of Bluetooth en wifi aanstaan
 - **WHEN** het toestel ingesteld is om Bluetooth na een aantal minuten automatisch uit te zetten
 - **THEN** toont de app een melding om die optie uit te zetten
 
+### Requirement: Synchronisatie pauzeren
+Een gebruiker SHALL synchronisatie kunnen pauzeren en hervatten (in de instellingen en op het synchronisatiescherm) zonder de inzet te stoppen. Tijdens een pauze SHALL het toestel niet zoeken, geen verbindingen opzetten of accepteren en lopende sessies afbreken; locatie, notificaties en lokale invoer SHALL blijven werken. De pauze SHALL zichtbaar zijn in de app en in de notificatie.
+
+#### Scenario: Pauzeren en hervatten
+- **WHEN** een gebruiker synchronisatie pauzeert, een huis toevoegt en daarna hervat
+- **THEN** wisselt het toestel tijdens de pauze niets uit en verstuurt het het huis na het hervatten
+
 ### Requirement: Synchronisatiestatus zichtbaar
 De app SHALL tonen wanneer en met wie het toestel laatst synchroniseerde en of er een overdracht loopt.
 

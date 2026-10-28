@@ -181,8 +181,7 @@ fun HouseNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, suggest
                     val id = newId()
                     repo.emit(HouseCreated(id, lat, lon, address.trim(), group, parsed.map { PersonInit(newId(), it) }))
                     repo.settings.update { it.copy(lastGroup = group) }
-                    nav.back()
-                    nav.go(Screen.HouseDetail(id))
+                    nav.replace(Screen.HouseDetail(id))
                 },
                 enabled = address.isNotBlank() || parsed.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),

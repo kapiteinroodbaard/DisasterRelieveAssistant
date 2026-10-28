@@ -197,7 +197,7 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
     val canJoin = joinable && !t.isFull && myLoad < WIP_LIMIT
     var dialog by remember { mutableStateOf<String?>(null) }
     var updateText by rememberSaveable { mutableStateOf("") }
-    var updatePhoto by remember { mutableStateOf<PhotoRef?>(null) }
+    var updatePhoto by rememberSaveablePhoto()
     val pick = rememberPhotoPicker(repo, onPhoto = { updatePhoto = it })
     val house = t.houseId?.let { state.houses[it] }
     val openRequest = t.statusRequests.lastOrNull { me in it.recipients && it.deliveryOf(me) != StatusRequest.Delivery.ANSWERED }
@@ -362,8 +362,7 @@ fun TaskNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?) {
             val id = newId()
             repo.emitAll(listOf(TaskCreated(id, title.trim(), description.trim(), lat, lon), TaskTriaged(id, p, max)))
             triage = false
-            nav.back()
-            nav.go(Screen.TaskDetail(id))
+            nav.replace(Screen.TaskDetail(id))
         }
     }
 }

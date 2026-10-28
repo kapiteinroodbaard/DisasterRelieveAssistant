@@ -36,6 +36,8 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
             NumberField("Locatie grijs na (minuten)", s.staleMinutes) { v -> repo.settings.update { it.copy(staleMinutes = v) } }
 
             SectionTitle("Synchronisatie")
+            SwitchRow("Synchronisatie gepauzeerd", s.syncPaused) { v -> repo.settings.update { it.copy(syncPaused = v) } }
+            Hint("Gepauzeerd: dit toestel zoekt geen andere toestellen, accepteert geen verbindingen en wisselt niets uit. Je wijzigingen blijven bewaard en worden verstuurd zodra je hervat.")
             NumberField("Maximum open verbindingen", s.maxConnections) { v -> repo.settings.update { it.copy(maxConnections = v) } }
             Hint("Bij dit aantal stopt het toestel met zoeken. Inkomende verbindingen worden altijd geaccepteerd.")
 

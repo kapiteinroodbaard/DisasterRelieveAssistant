@@ -1,6 +1,9 @@
 package org.disasterrelieveassistant.ui
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.disasterrelieveassistant.core.event.PhotoRef
 
 sealed interface Screen {
@@ -25,26 +28,62 @@ sealed interface Screen {
 
 enum class Tab(val label: String) { MAP("Kaart"), TASKS("Taken"), HOUSES("Huizen"), MORE("Meer") }
 
-/** Eenvoudige back stack. */
+/**
+ * Navigatie met een eenvoudige back stack. Leeft zo lang als het proces (niet als de activity), zodat een herstart
+ * van de activity (camera, galerij, weinig geheugen) de gebruiker niet terug naar het begin stuurt.
+ *
+ * Terug-volgorde: detailscherm sluiten → terug naar het scherm vanwaar "toon op kaart" kwam → naar het kaarttabblad →
+ * app verlaten.
+ */
 class Nav {
     val stack = mutableStateListOf<Screen>(Screen.Main)
     val current: Screen get() = stack.last()
 
+    /** Actief tabblad van het hoofdscherm; blijft bewaard als je een detailscherm opent en terugkeert. */
+    var tab by mutableStateOf(Tab.MAP)
+
     /** Kaartfocus die het kaarttabblad oppakt (bijv. "toon op kaart"). */
     var focus: Pair<Double, Double>? = null
-    var tab: ((Tab) -> Unit)? = null
+
+    /** Laatste kaartpositie (lat, lon, zoom), zodat de kaart na terugkeer niet opnieuw begint. */
+    var mapCamera: Triple<Double, Double, Double>? = null
+
+    /** Waar "toon op kaart" vandaan kwam; terug brengt je daarheen. */
+    private var returnTo: Pair<List<Screen>, Tab>? by mutableStateOf(null)
+
+    val canGoBack: Boolean get() = stack.size > 1 || returnTo != null || tab != Tab.MAP
 
     fun go(s: Screen) {
         stack.add(s)
     }
 
+    /** Vervangt het huidige scherm (bijv. "nieuw huis" → het aangemaakte huis), zodat terug niet naar het formulier gaat. */
+    fun replace(s: Screen) {
+        if (stack.size > 1) stack[stack.lastIndex] = s else stack.add(s)
+    }
+
+    fun selectTab(t: Tab) {
+        returnTo = null
+        tab = t
+    }
+
     fun back() {
-        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+        val r = returnTo
+        when {
+            stack.size > 1 -> stack.removeAt(stack.lastIndex)
+            r != null -> {
+                returnTo = null
+                tab = r.second
+                stack.addAll(r.first.drop(1))
+            }
+            tab != Tab.MAP -> tab = Tab.MAP
+        }
     }
 
     fun showOnMap(lat: Double, lon: Double) {
         focus = lat to lon
+        if (stack.size > 1 || tab != Tab.MAP) returnTo = stack.toList() to tab
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
-        tab?.invoke(Tab.MAP)
+        tab = Tab.MAP
     }
 }

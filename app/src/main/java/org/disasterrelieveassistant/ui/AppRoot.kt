@@ -32,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +52,13 @@ import org.disasterrelieveassistant.ui.map.MarkerNewScreen
 
 @Composable
 fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
+    // Per scherm in de stack eigen bewaarde state (scrollpositie, invoer), ook als er een scherm bovenop komt.
+    val holder = rememberSaveableStateHolder()
+    holder.SaveableStateProvider("${nav.stack.lastIndex}:${nav.current}") { Screens(repo, nav, requestPermissions) }
+}
+
+@Composable
+private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     when (val s = nav.current) {
         Screen.Main -> MainScaffold(repo, nav)
         Screen.Members -> MembersScreen(repo, nav)
@@ -75,12 +83,14 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainScaffold(repo: Repository, nav: Nav) {
-    var tab by rememberSaveable { mutableStateOf(Tab.MAP) }
-    SideEffect { nav.tab = { tab = it } }
+    val tab = nav.tab
+    val tabStates = rememberSaveableStateHolder()
     val state by repo.state.collectAsState()
     val engine by DeploymentService.engine.collectAsState()
     val engineState = engine?.state?.collectAsState()?.value
     val me = repo.me
+    val syncPaused = repo.settings.flow.collectAsState().value.syncPaused
+    val serviceRunning by DeploymentService.running.collectAsState()
     RadioCheckDialog()
     Scaffold(
         topBar = {
@@ -89,6 +99,7 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                     Column {
                         Text(state.name ?: repo.pendingCommunityName ?: "Rampenhulp", maxLines = 1)
                         val sub = when {
+                            syncPaused && serviceRunning -> "Synchronisatie gepauzeerd"
                             engineState == null -> "Inzet gestopt"
                             engineState.sessions.isNotEmpty() -> "Synchroniseert met ${engineState.sessions.size}…"
                             engineState.lastSuccess != null -> "Laatste sync ${ago(engineState.lastSuccess!!.at)}"
@@ -108,7 +119,7 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
-                        onClick = { tab = t },
+                        onClick = { nav.selectTab(t) },
                         icon = {
                             Icon(
                                 when (t) {
@@ -135,11 +146,13 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                     )
                 }
             }
-            when (tab) {
-                Tab.MAP -> MapTab(repo, nav)
-                Tab.TASKS -> TasksTab(repo, nav)
-                Tab.HOUSES -> HousesTab(repo, nav)
-                Tab.MORE -> MoreTab(nav)
+            tabStates.SaveableStateProvider(tab.name) {
+                when (tab) {
+                    Tab.MAP -> MapTab(repo, nav)
+                    Tab.TASKS -> TasksTab(repo, nav)
+                    Tab.HOUSES -> HousesTab(repo, nav)
+                    Tab.MORE -> MoreTab(nav)
+                }
             }
         }
     }

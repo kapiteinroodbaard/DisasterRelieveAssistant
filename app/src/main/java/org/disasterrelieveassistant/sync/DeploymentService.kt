@@ -52,6 +52,8 @@ class DeploymentService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var repo: Repository
     private var engine: SyncEngine? = null
+    private var engineScope: CoroutineScope? = null
+    private var started = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var locationJob: Job? = null
     private var latestFix: Location? = null
@@ -83,7 +85,7 @@ class DeploymentService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (engine == null) startEngine()
+        if (!started) startService()
         restartLocation()
         return START_STICKY
     }
@@ -99,10 +101,41 @@ class DeploymentService : Service() {
         }.isSuccess
     }
 
+    /** Eenmalig per dienst: locatie, verzoeken, internet en het (her)starten van sync bij pauzeren/hervatten. */
+    private fun startService() {
+        started = true
+        _running.value = true
+        scope.launch {
+            repo.settings.flow.map { it.locationIntervalSec to it.locationPaused }.distinctUntilChanged().collect { restartLocation() }
+        }
+        scope.launch {
+            repo.settings.flow.map { it.syncPaused }.distinctUntilChanged().collect { paused ->
+                if (paused) stopEngine() else startEngine()
+                if (paused) getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification("Inzet actief · synchronisatie gepauzeerd"))
+            }
+        }
+        scope.launch { watchRequests() }
+        watchInternet()
+    }
+
+    private fun stopEngine() {
+        engine?.stop()
+        engineScope?.cancel()
+        engine = null; engineScope = null
+        _engine.value = null
+        _lan.value = null
+        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+        wakeLock = null
+    }
+
     @SuppressLint("WakelockTimeout")
     private fun startEngine() {
+        if (engine != null) return
         val identity = repo.identity.value ?: return
         val creds = repo.credentials.value ?: return
+        // Eigen scope per engine: pauzeren breekt ook lopende sessies af.
+        val es = CoroutineScope(SupervisorJob(scope.coroutineContext[Job]) + Dispatchers.Default)
+        engineScope = es
         val node = AppSyncNode(repo, identity, creds)
         val log: (String) -> Unit = { android.util.Log.i("DRA-sync", it) }
         val lanT = LanTransport(this, creds.tagHex, log).also { _lan.value = it }
@@ -111,25 +144,20 @@ class DeploymentService : Service() {
             WifiAwareTransport(this, creds.tagHex, awarePassphrase(creds.key), log),
             BleTransport(this, creds.tagHex, log),
         )
-        val e = SyncEngine(node, transports, scope, maxConnections = repo.settings.value.maxConnections, log = log)
+        val e = SyncEngine(node, transports, es, maxConnections = repo.settings.value.maxConnections, log = log)
         engine = e
         _engine.value = e
         e.start()
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dra:deployment").apply { acquire() }
 
-        scope.launch { repo.localChanges.collect { e.poke() } }
-        scope.launch { repo.settings.flow.collect { e.maxConnections = it.maxConnections } }
-        scope.launch {
-            repo.settings.flow.map { it.locationIntervalSec to it.locationPaused }.distinctUntilChanged().collect { restartLocation() }
-        }
-        scope.launch {
+        es.launch { repo.localChanges.collect { e.poke() } }
+        es.launch { repo.settings.flow.collect { e.maxConnections = it.maxConnections } }
+        es.launch {
             e.state.map { notificationText(it) }.distinctUntilChanged().collect { text ->
                 getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(text))
             }
         }
-        scope.launch { watchRequests() }
-        watchInternet()
     }
 
     private fun notificationText(s: EngineState): String {
@@ -239,10 +267,8 @@ class DeploymentService : Service() {
     override fun onDestroy() {
         runCatching { getSystemService(LocationManager::class.java).removeUpdates(locationListener) }
         internetCallback?.let { cb -> runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
-        engine?.stop()
-        _engine.value = null
-        _lan.value = null
-        runCatching { wakeLock?.release() }
+        stopEngine()
+        _running.value = false
         scope.cancel()
         super.onDestroy()
     }
@@ -284,6 +310,9 @@ class DeploymentService : Service() {
         const val CHANNEL_ALERTS = "alerts"
         const val ACTION_STOP = "stop"
 
+        private val _running = MutableStateFlow(false)
+        /** Draait de inzet-dienst (ook als synchronisatie gepauzeerd is). */
+        val running: StateFlow<Boolean> = _running
         private val _engine = MutableStateFlow<SyncEngine?>(null)
         val engine: StateFlow<SyncEngine?> = _engine
 

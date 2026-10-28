@@ -239,6 +239,7 @@ private class MapController(private val context: Context, private val repo: Repo
             m.uiSettings.isLogoEnabled = false
             m.addOnMapClickListener { ll -> onClick(m, ll) }
             m.addOnMapLongClickListener { ll -> onLongPress(ll); true }
+            m.addOnCameraIdleListener { m.cameraPosition.target?.let { t -> nav.mapCamera = Triple(t.latitude, t.longitude, m.cameraPosition.zoom) } }
             applyStyle()
         }
     }
@@ -383,6 +384,7 @@ private class MapController(private val context: Context, private val repo: Repo
         val m = map ?: return
         val (state, locations, _) = lastData ?: return
         nav.focus?.let { (lat, lon) -> nav.focus = null; cameraSet = true; m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(17.0).build(); return }
+        nav.mapCamera?.let { (lat, lon, zoom) -> cameraSet = true; m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build(); return }
         val pkg = state.activeMapPackages.maxByOrNull { it.event.createdAt }
         val mine = locations.firstOrNull { it.member == repo.me }
         when {

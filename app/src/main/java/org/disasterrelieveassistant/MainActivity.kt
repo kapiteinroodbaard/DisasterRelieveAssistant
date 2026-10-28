@@ -53,8 +53,7 @@ class MainActivity : ComponentActivity() {
                     if (identity == null || creds == null) {
                         OnboardingScreen(repo)
                     } else {
-                        val nav = remember { Nav() }
-                        BackHandler(enabled = nav.stack.size > 1) { nav.back() }
+                        BackHandler(enabled = nav.canGoBack) { nav.back() }
                         Box(Modifier.fillMaxSize()) { AppRoot(repo, nav, ::requestPermissions) }
                         androidx.compose.runtime.LaunchedEffect(Unit) { requestPermissions() }
                     }
@@ -111,12 +110,15 @@ class MainActivity : ComponentActivity() {
     private var askedBackground = false
 
     private fun startDeployment() {
-        if (repo.credentials.value != null && repo.identity.value != null && DeploymentService.engine.value == null) {
+        if (repo.credentials.value != null && repo.identity.value != null && !DeploymentService.running.value) {
             runCatching { DeploymentService.Control(this).start() }
         }
     }
 
     companion object {
         private const val LOCK_AFTER_MS = 2 * 60_000L
+
+        /** Navigatie overleeft een herstart van de activity (zie [Nav]). */
+        private val nav = Nav()
     }
 }

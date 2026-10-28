@@ -27,6 +27,10 @@ Elk lid SHALL een foto op een locatie kunnen pinnen met een naam en vrije tekst.
 - **WHEN** een hulpverlener een foto van een kapotte brug op de kaart pint
 - **THEN** zien andere leden na synchronisatie een miniatuur met naam op de kaart en kunnen ze de foto vergroten
 
+#### Scenario: Foto met de camera zonder eerdere toestemming
+- **WHEN** een lid voor het eerst "Camera" kiest en de app nog geen cameratoestemming heeft
+- **THEN** vraagt de app eerst om toestemming en opent daarna de camera, zonder af te sluiten
+
 ### Requirement: Compressie van foto's
 Foto's SHALL voor opslag en synchronisatie verkleind en gecomprimeerd worden zodat ze snel overgedragen worden, terwijl de inhoud bij vergroten herkenbaar blijft.
 
