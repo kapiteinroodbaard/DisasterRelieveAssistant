@@ -42,7 +42,15 @@ fun ShareAppScreen(nav: Nav) {
     var error by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { server.stop(); runCatching { hotspotReservation?.close() } } }
     var downloads by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { downloads = server.downloads; delay(1000) } }
+    var addr by remember { mutableStateOf<String?>(null) }
+    // Elke seconde opnieuw: het adres verschijnt of verandert als je pas na het kiezen met wifi verbindt.
+    LaunchedEffect(mode) {
+        while (true) {
+            downloads = server.downloads
+            addr = when (mode) { 1 -> LanTransport.localAddresses().firstOrNull(); 2 -> LanTransport.hotspotAddress(); else -> null }
+            delay(1000)
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("App delen", nav::back)
@@ -79,9 +87,8 @@ fun ShareAppScreen(nav: Nav) {
                 } ?: Hint("Wifi-netwerk wordt gestart…")
             }
             if (mode != 0 && port != 0) {
-                val addr = if (mode == 2) LanTransport.hotspotAddress() else LanTransport.localAddresses().firstOrNull()
                 if (addr == null) {
-                    Hint(if (mode == 1) "Geen wifi-adres gevonden. Ben je met een wifi-netwerk verbonden?" else "Wachten op het wifi-netwerk…")
+                    Hint(if (mode == 1) "Geen wifi-adres gevonden. Verbind met een wifi-netwerk; de code verschijnt dan vanzelf." else "Wachten op het wifi-netwerk…")
                 } else {
                     Text(if (mode == 2) "Stap 2: open deze link in de browser" else "Scan deze code met de camera van de ontvanger", fontWeight = FontWeight.Bold)
                     QrCode("http://$addr:$port/", size = 220.dp)
