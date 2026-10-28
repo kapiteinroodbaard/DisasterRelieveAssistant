@@ -39,7 +39,7 @@ Lidmaatschap en rollen zijn events: `community_aangemaakt` (oprichter = beheerde
 
 ### D3. Versleuteling
 - Bij toetreden geeft de uitnodiger via de lokale verbinding (na QR-scan) de community-sleutel door; synchronisatie gebeurt alleen tussen toestellen die elkaars lidmaatschap kunnen verifiëren (wederzijdse handshake met de identiteitssleutels).
-- Opslag op het toestel versleuteld (SQLCipher, sleutel in Android Keystore); app-vergrendeling via de schermvergrendeling van het toestel.
+- Opslag op het toestel versleuteld (SQLCipher, sleutel in Android Keystore). Geen aparte app-vergrendeling: de schermvergrendeling van het toestel volstaat (de app-vergrendeling is in 1.6.0 verwijderd).
 - Crypto: Ed25519 voor handtekeningen, X25519/AES-GCM voor de sessies, via Google Tink (Apache 2.0, pure Java, geen Play Services nodig).
 - Alternatief: libsodium via een JNI-binding. Afgewezen: native code maakt de reproduceerbare F-Droid-build complexer, zonder functioneel voordeel.
 

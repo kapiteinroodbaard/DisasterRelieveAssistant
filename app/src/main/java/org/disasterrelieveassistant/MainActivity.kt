@@ -1,12 +1,9 @@
 package org.disasterrelieveassistant
 
 import android.Manifest
-import android.app.KeyguardManager
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -29,17 +26,12 @@ import org.disasterrelieveassistant.ui.OnboardingScreen
 
 class MainActivity : ComponentActivity() {
     private lateinit var repo: Repository
-    private var unlockedAt = 0L
-    private var backgroundedAt = 0L
 
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         startDeployment()
         maybeAskBackgroundLocation()
     }
     private val backgroundLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) { startDeployment() }
-    private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == RESULT_OK) unlockedAt = SystemClock.elapsedRealtime() else finish()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,29 +53,6 @@ class MainActivity : ComponentActivity() {
                 } }
             }
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        maybeLock()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        backgroundedAt = SystemClock.elapsedRealtime()
-    }
-
-    /** App-vergrendeling via de schermvergrendeling van het toestel (taak 3.7). */
-    private fun maybeLock() {
-        if (!repo.settings.value.appLock) return
-        val now = SystemClock.elapsedRealtime()
-        val recentlyUnlocked = unlockedAt != 0L && (backgroundedAt == 0L || now - backgroundedAt < LOCK_AFTER_MS)
-        if (recentlyUnlocked) return
-        val km = getSystemService(KeyguardManager::class.java)
-        if (!km.isDeviceSecure) return
-        @Suppress("DEPRECATION")
-        val intent: Intent = km.createConfirmDeviceCredentialIntent("Rampenhulp ontgrendelen", "Bevestig je schermvergrendeling") ?: return
-        unlock.launch(intent)
     }
 
     private fun missing(perms: List<String>) = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
@@ -117,8 +86,6 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val LOCK_AFTER_MS = 2 * 60_000L
-
         /** Navigatie overleeft een herstart van de activity (zie [Nav]). */
         private val nav = Nav()
     }

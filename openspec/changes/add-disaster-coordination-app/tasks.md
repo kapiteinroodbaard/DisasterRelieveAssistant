@@ -22,7 +22,7 @@
 - [x] 3.4 Implementeer de geldigheidscontrole van de uitnodigingsketen op causaal tijdstip; verifieer met tests voor geldige ketens, ingetrokken uitnodigers en vervalste toelatingen
 - [x] 3.5 Implementeer rollen wijzigen (alleen beheerder) en het advies bij één beheerder; verifieer met tests dat een rolwijziging door een reddingswerker genegeerd wordt
 - [x] 3.6 Implementeer intrekken (alleen de persoon zelf, eerdere events gemarkeerd) en het beheerdersoverzicht van nieuwe leden met uitnodigingstak; verifieer met tests en een UI-test
-- [x] 3.7 Voeg app-vergrendeling via de schermvergrendeling van het toestel toe; verifieer handmatig op een toestel met pincode (geverifieerd op de emulator)
+- [x] 3.7 ~~App-vergrendeling via de schermvergrendeling van het toestel~~ — vervallen in 1.6.0: niet nodig, verwijderd
 
 ## 4. Sync-engine (spec peer-sync, D5)
 

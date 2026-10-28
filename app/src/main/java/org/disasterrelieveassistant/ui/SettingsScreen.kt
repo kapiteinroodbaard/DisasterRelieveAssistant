@@ -51,9 +51,6 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
             NumberField("Maximum open verbindingen", s.maxConnections) { v -> repo.settings.update { it.copy(maxConnections = v) } }
             Hint("Bij dit aantal stopt het toestel met zoeken. Inkomende verbindingen worden altijd geaccepteerd.")
 
-            SectionTitle("Beveiliging")
-            SwitchRow("App vergrendelen met schermvergrendeling", s.appLock) { v -> repo.settings.update { it.copy(appLock = v) } }
-
             SectionTitle("Weer")
             NumberField("Weerbericht verouderd na (uren)", s.weatherStaleHours) { v -> repo.settings.update { it.copy(weatherStaleHours = v) } }
 

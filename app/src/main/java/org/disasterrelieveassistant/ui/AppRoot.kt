@@ -168,7 +168,7 @@ private fun MoreTab(nav: Nav) {
         MoreItem("Synchronisatie", "Status, peers, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
         MoreItem("Kaartpakketten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
         MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
-        MoreItem("Instellingen", "Locatie, verbindingen, vergrendeling", Icons.Default.Settings, Screen.Settings),
+        MoreItem("Instellingen", "Locatie, verbindingen, weergave", Icons.Default.Settings, Screen.Settings),
         MoreItem("Hulp en voorbereiding", "Checklist router, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
     )
     LazyColumn {
