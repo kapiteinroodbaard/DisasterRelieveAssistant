@@ -2,14 +2,14 @@
 
 ## Why
 
-Bij een ramp vallen stroom, internet en telefonie vaak weg. Informatie over de toestand van gemeenteleden komt dan versnipperd en traag binnen bij losse personen, niemand houdt het overzicht en hulpverleners werken zonder prioriteiten langs elkaar heen. Dat kost tijd en mogelijk levens. Een gemeente (~150 leden, tot ~40 vrijwillige hulpverleners) heeft een app nodig die zonder internet en zonder server een gedeeld beeld opbouwt, zodat een coordinator prioriteiten kan stellen en werk kan verdelen.
+Bij een ramp vallen stroom, internet en telefonie vaak weg. Informatie over de toestand van leden van de gemeenschap komt dan versnipperd en traag binnen bij losse personen, niemand houdt het overzicht en hulpverleners werken zonder prioriteiten langs elkaar heen. Dat kost tijd en mogelijk levens. Een gemeenschap (~150 leden, tot ~40 vrijwillige hulpverleners) heeft een app nodig die zonder internet en zonder server een gedeeld beeld opbouwt, zodat een coordinator prioriteiten kan stellen en werk kan verdelen.
 
 ## What Changes
 
 Nieuwe, greenfield Android-app (FOSS, publiceerbaar op F-Droid, zonder Google Play Services en zonder eigen server/VPS):
 
 - Cryptografische identiteit per gebruiker; een community met beheerders en reddingswerkers; toetreden via uitnodiging in persoon (QR) door elk lid.
-- Peer-to-peer synchronisatie van alle communitydata via lokaal wifi (bv. de router van het kerkgebouw), Wi-Fi Aware en Bluetooth, met een begrensd aantal gelijktijdige verbindingen en store-and-forward (een telefoon die tussen locaties reist neemt data mee).
+- Peer-to-peer synchronisatie van alle communitydata via lokaal wifi (bv. de router op een centrale locatie), Wi-Fi Aware en Bluetooth, met een begrensd aantal gelijktijdige verbindingen en store-and-forward (een telefoon die tussen locaties reist neemt data mee).
 - De app zelf (APK) delen met toestellen zonder internet via Bluetooth of lokaal wifi.
 - Offline OpenStreetMap-kaart en adreszoekfunctie als "kaartpakket" dat vóór de ramp door één persoon gedownload wordt en daarna tussen peers synct (ook via Bluetooth).
 - Huizen van leden op de kaart met velddienstgroep, veiligheidsstatus, laatste contact, hulpvragen en hulpaanbod; personen per huis met gezondheidsstatus.
@@ -27,7 +27,7 @@ Buiten scope: privé- en groepschat; synchronisatie via internet; import uit de 
 - `peer-sync`: replicatie van alle communitydata tussen toestellen via LAN, Wi-Fi Aware en Bluetooth, met prioritering en hervatbare overdracht van grote bestanden.
 - `app-distribution`: de app-installatie offline doorgeven aan een ander toestel.
 - `offline-map`: kaartpakket (kaarttegels + adresindex) downloaden, synchroniseren, tonen en adressen zoeken.
-- `households`: huizen en personen van gemeenteleden met hun statussen, velddienstgroep en detectie van dubbele invoer.
+- `households`: huizen en personen van leden van de gemeenschap met hun statussen, velddienstgroep en detectie van dubbele invoer.
 - `map-markers`: gedeelde kaartmarkeringen en op de kaart gepinde foto's.
 - `task-coordination`: taken, prioritering, aanmelden, WIP-limiet, overboeking, statusupdate-verzoeken en taakupdates.
 - `location-sharing`: periodiek delen en tonen van de locatie van hulpverleners met indicatie van veroudering.

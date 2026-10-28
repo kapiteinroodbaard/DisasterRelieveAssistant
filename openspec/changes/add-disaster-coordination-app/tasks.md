@@ -43,7 +43,7 @@
 
 - [x] 6.1 Implementeer ontdekken via NSD/mDNS en een UDP-baken, en data via TCP; verificatie op echte toestellen: zie 17.2
 - [x] 6.2 Implementeer het uitwijkpad met netwerk-QR (IP:poort) en een "test verbinding"-functie; verificatie op echte toestellen: zie 17.3
-- [x] 6.3 Schrijf een voorbereidingschecklist voor de kerkrouter (isolatie uit, powerbank) in de app-help; verifieer dat die vanuit de instellingen te openen is
+- [x] 6.3 Schrijf een voorbereidingschecklist voor de router (isolatie uit, powerbank) in de app-help; verifieer dat die vanuit de instellingen te openen is
 
 ## 7. Bluetooth-transport (D4)
 
@@ -108,6 +108,12 @@
 - [x] 15.3 Implementeer delen via Bluetooth met de Android-deelfunctie, plus het scherm met installatie-instructie; verificatie op echte toestellen: zie 17.10
 
 ## 16. Integratie
+
+- [x] 16.4 Terminologie algemeen maken: "router" i.p.v. "kerkrouter", "gemeenschap" i.p.v. "gemeente"; prioriteiten P1–P5 met P3 "Gemiddeld"
+- [x] 16.5 Melding bij openen als Bluetooth of wifi uitstaat, of als het toestel ze automatisch uitzet (GrapheneOS-sleutels `bluetooth_off_timeout`/`wifi_off_timeout`)
+- [x] 16.6 Knop "Aanmelden" uitgeschakeld met uitleg bij volle WIP of volle taak, in plaats van verborgen
+- [x] 16.7 Locatie van de gemeenschap bij het aanmaken (Nominatim, huidige locatie of coördinaten); start meteen kaartdownload en weer; beheerder kan wijzigen onder Kaartpakketten
+- [x] 16.8 Weertabellen met kolomkoppen en eenheden; huizen als huisicoon in ernstkleur op de kaart
 
 - [ ] 16.3 Bereid de F-Droid-metadata voor en verifieer een reproduceerbare build met `fdroid build` lokaal
 

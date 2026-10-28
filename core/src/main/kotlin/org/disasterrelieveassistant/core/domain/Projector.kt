@@ -2,6 +2,7 @@ package org.disasterrelieveassistant.core.domain
 
 import org.disasterrelieveassistant.core.event.AssignmentResolved
 import org.disasterrelieveassistant.core.event.CommunityCreated
+import org.disasterrelieveassistant.core.event.CommunityLocationSet
 import org.disasterrelieveassistant.core.event.CommunitySettings
 import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
@@ -149,7 +150,8 @@ object Projector {
                     if (it.revokedAt == null) { it.revokedAt = e.hlc; it.revokedBy = e.author }
                 }
                 is RoleChanged -> if (admin(e.author)) members[b.member]?.let { if (it.revokedAt == null) it.role = b.role }
-                is CommunitySettings -> if (admin(e.author)) settings = Settings(b.meteoAlarmCountry, b.meteoAlarmRegion, b.meteoAlarmRegionName)
+                is CommunitySettings -> if (admin(e.author)) settings = settings.copy(meteoAlarmCountry = b.meteoAlarmCountry, meteoAlarmRegion = b.meteoAlarmRegion, meteoAlarmRegionName = b.meteoAlarmRegionName)
+                is CommunityLocationSet -> if (admin(e.author)) settings = settings.copy(location = CommunityLocation(b.lat, b.lon, b.label, b.radiusKm))
 
                 is HouseCreated -> if (b.houseId !in houses) {
                     val h = MHouse(b.houseId, b.lat, b.lon, b.address, b.group, e.author, wall)

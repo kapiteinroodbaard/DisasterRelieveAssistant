@@ -7,7 +7,7 @@ Greenfield Android-app; zie proposal.md voor de motivatie en de specs voor het g
 - Geen internet, stroom of telefonie tijdens de ramp; geen eigen server of VPS, ook niet als rendezvous.
 - Publicatie op F-Droid: alleen FOSS-afhankelijkheden, geen Google Play Services (dus geen Nearby Connections, Fused Location, Firebase).
 - Schaal: ~150 leden en maximaal ~40 hulpverleners met de app per community.
-- Het kerkgebouw heeft een wifi-router die mogelijk op een powerbank draait, zonder internet.
+- De gemeenschapslocatie (bv. een kerkgebouw of buurthuis) heeft een wifi-router die mogelijk op een powerbank draait, zonder internet.
 - De meeste hulpverleners installeren de app pas tijdens de ramp; minstens één persoon heeft vooraf een kaartpakket gedownload.
 
 ## Goals / Non-Goals
@@ -80,6 +80,7 @@ Langste zijde maximaal 1600 px, JPEG-kwaliteit ~75 (doel 200-500 KB per foto), E
 - Verwachting: Open-Meteo (KNMI HARMONIE-modellen voor NL, "seamless" daarbuiten), zonder key.
 - Waarschuwingen: MeteoAlarm Atom/CAP-feed per land, zonder key. Toewijzing aan de community via de regiocode (EMMA_ID) die een beheerder eenmalig kiest bij het aanmaken van de community, of later bij de weerinstellingen.
 - Zonsopgang/-ondergang: lokaal astronomisch berekend.
+- Plek: de locatie van de gemeenschap (`community_location_set`-event, alleen beheerders), gekozen bij het aanmaken via Nominatim (OpenStreetMap, alleen op verzoek van de gebruiker), de huidige locatie of coördinaten. Dezelfde locatie en straal bepalen het eerste kaartpakket, dat direct na het aanmaken wordt gedownload.
 - Resultaat wordt een `weer_opgehaald`-event (ophaaltijd, geldigheid, payload) dat via sync verspreidt.
 
 ### D11. App-distributie
@@ -106,7 +107,7 @@ De markeringstypen zijn data in de app (enum + icoon + label), niet hard in de U
 ## Risks / Trade-offs
 
 - [Wi-Fi Aware wordt niet door alle toestellen ondersteund en gedraagt zich per fabrikant anders] → Bluetooth is altijd beschikbaar als terugvaloptie; testen op een set toestellen van de leden.
-- [Router van de kerk heeft client-isolatie of blokkeert multicast] → QR-uitwijkpad met IP:poort; een voorbereidingschecklist en een "test verbinding"-functie.
+- [Router van de gemeenschapslocatie heeft client-isolatie of blokkeert multicast] → QR-uitwijkpad met IP:poort; een voorbereidingschecklist en een "test verbinding"-functie.
 - [Android beperkt achtergrondwerk (Doze, fabrikant-specifieke batterijbesparing)] → foreground service met permanente notificatie tijdens actieve inzet; instructie om batterij-optimalisatie uit te zetten.
 - [Batterijverbruik door locatie en radio's terwijl stroom schaars is] → digest-advertenties voorkomen onnodige verbindingen; locatie-interval instelbaar.
 - [Kaartpakket over BLE op oude toestellen kan 15+ minuten duren] → overzicht-eerst, hervatbare delen, meerdere bronnen tegelijk.

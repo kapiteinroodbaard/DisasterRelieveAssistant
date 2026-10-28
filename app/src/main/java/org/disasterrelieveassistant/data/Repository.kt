@@ -13,16 +13,20 @@ import org.disasterrelieveassistant.core.crypto.Crypto
 import org.disasterrelieveassistant.core.crypto.Identity
 import org.disasterrelieveassistant.core.crypto.fromB64
 import org.disasterrelieveassistant.core.crypto.toB64
+import org.disasterrelieveassistant.core.domain.CommunityLocation
 import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.core.domain.Projector
 import org.disasterrelieveassistant.core.event.CommunityCreated
+import org.disasterrelieveassistant.core.event.CommunityLocationSet
 import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
 import org.disasterrelieveassistant.core.event.HlcClock
 import org.disasterrelieveassistant.core.event.MemberAdded
 import org.disasterrelieveassistant.core.location.LocationRecord
+import org.disasterrelieveassistant.map.MapPackages
 import org.disasterrelieveassistant.sync.blob.FileBlobStore
 import org.disasterrelieveassistant.sync.net.CommunityCredentials
+import org.disasterrelieveassistant.weather.WeatherFetcher
 import java.io.File
 import java.util.UUID
 
@@ -122,11 +126,19 @@ class Repository(private val context: Context) {
     }
 
     /** Spec community-identity "Community aanmaken": de aanmaker wordt beheerder. */
-    fun createCommunity(name: String) {
+    fun createCommunity(name: String, location: CommunityLocation) {
         val id = _identity.value ?: error("geen identiteit")
         val communityId = UUID.randomUUID().toString()
         saveCredentials(communityId, Crypto.randomBytes(32))
         emit(CommunityCreated(communityId, name.trim(), profileName))
+        setCommunityLocation(location)
+    }
+
+    /** Legt de locatie van de gemeenschap vast en haalt meteen kaart en weer op (als er internet is). */
+    fun setCommunityLocation(location: CommunityLocation) {
+        emit(CommunityLocationSet(location.lat, location.lon, location.label, location.radiusKm))
+        MapPackages.startDownload(this, location.label.substringBefore(','), MapPackages.square(location.lat, location.lon, location.radiusKm))
+        scope.launch { WeatherFetcher.fetch(this@Repository) }
     }
 
     /** Laat een nieuwe gebruiker toe en geeft de uitnodigings-QR terug die de nieuwe gebruiker moet scannen. */

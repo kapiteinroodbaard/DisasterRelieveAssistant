@@ -36,7 +36,7 @@ Beheerders SHALL een overzicht hebben van nieuwe, nog niet geprioriteerde taken.
 - **THEN** staat die bovenaan in het overzicht "nieuw" van de coordinator
 
 ### Requirement: Prioriteit en maximum aantal hulpverleners
-Een beheerder SHALL per taak een prioriteit en een maximum aantal hulpverleners instellen en wijzigen. Open taken SHALL voor hulpverleners op prioriteit gesorteerd zijn.
+Een beheerder SHALL per taak een prioriteit en een maximum aantal hulpverleners instellen en wijzigen. Open taken SHALL voor hulpverleners op prioriteit gesorteerd zijn. De vijf prioriteiten SHALL heten: P1 – Levensbedreigend, P2 – Hoog, P3 – Gemiddeld, P4 – Laag, P5 – Zeer laag.
 
 #### Scenario: Herprioriteren
 - **WHEN** de coordinator de taak bij het ingestorte huis de hoogste prioriteit en maximaal 6 hulpverleners geeft
@@ -62,6 +62,10 @@ Een hulpverlener SHALL op maximaal 2 taken tegelijk zijn aangemeld. Bij 2 lopend
 #### Scenario: Derde taak oppakken
 - **WHEN** een hulpverlener met 2 lopende taken de takenlijst opent
 - **THEN** ziet hij alleen zijn 2 taken met de opties afronden of afmelden
+
+#### Scenario: Andere taak openen bij volle WIP
+- **WHEN** een hulpverlener met 2 lopende taken via de kaart of een huis een andere open taak opent
+- **THEN** is de knop "Aanmelden" zichtbaar maar uitgeschakeld, met de melding dat het maximum aantal taken al is toegewezen
 
 ### Requirement: Toewijzing door coordinator
 Een beheerder SHALL een taak aan een hulpverlener kunnen toewijzen, ook als die daarmee boven de WIP-limiet komt. De hulpverlener SHALL dan gevraagd worden een taak terug te geven of de overschrijding te accepteren.

@@ -193,7 +193,8 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
     val isAdmin = state.isAdmin(me)
     val joined = me in t.helpers
     val myLoad = state.activeTasksOf(me).size
-    val canJoin = !joined && (t.status == TaskStatus.OPEN || t.status == TaskStatus.IN_PROGRESS) && !t.isFull && myLoad < WIP_LIMIT
+    val joinable = !joined && (t.status == TaskStatus.OPEN || t.status == TaskStatus.IN_PROGRESS)
+    val canJoin = joinable && !t.isFull && myLoad < WIP_LIMIT
     var dialog by remember { mutableStateOf<String?>(null) }
     var updateText by rememberSaveable { mutableStateOf("") }
     var updatePhoto by remember { mutableStateOf<PhotoRef?>(null) }
@@ -233,7 +234,8 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             if (t.completionNote.isNotBlank()) InfoRow("Opmerking", t.completionNote)
 
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (canJoin) Button(onClick = { repo.emit(TaskJoined(t.id)) }) { Text("Aanmelden") }
+                // Bij WIP-limiet of volle taak grijs in plaats van verborgen, met uitleg eronder.
+                if (joinable) Button(onClick = { repo.emit(TaskJoined(t.id)) }, enabled = canJoin) { Text("Aanmelden") }
                 if (joined && t.status != TaskStatus.DONE) {
                     Button(onClick = { dialog = "complete" }) { Text("Afronden") }
                     OutlinedButton(onClick = { repo.emit(TaskLeft(t.id)) }) { Text("Afmelden") }
@@ -248,7 +250,7 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             if (!joined && !canJoin && t.status != TaskStatus.DONE && t.status != TaskStatus.NEW) {
                 Hint(
                     when {
-                        myLoad >= WIP_LIMIT -> "Je werkt al aan $WIP_LIMIT taken."
+                        myLoad >= WIP_LIMIT -> "Aanmelden kan niet: je hebt al het maximum van $WIP_LIMIT taken toegewezen. Rond eerst een taak af of meld je af."
                         t.isFull -> "Deze taak is vol."
                         else -> ""
                     },

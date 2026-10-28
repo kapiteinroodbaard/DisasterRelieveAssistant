@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Houdt bij waar gemeenteleden wonen en hoe het met hen gaat: huizen op de kaart met velddienstgroep, veiligheid, contact, hulpvragen en hulpaanbod, en per bewoner de gezondheidstoestand.
+Houdt bij waar leden van de gemeenschap wonen en hoe het met hen gaat: huizen op de kaart met velddienstgroep, veiligheid, contact, hulpvragen en hulpaanbod, en per bewoner de gezondheidstoestand.
 
 ## ADDED Requirements
 
@@ -46,7 +46,7 @@ Bij een huis SHALL foto's toegevoegd kunnen worden die gesynchroniseerd en op vo
 - **THEN** kunnen andere leden na synchronisatie de foto bij dat huis zien en vergroten
 
 ### Requirement: Huis op de kaart
-Huizen SHALL op de kaart worden getoond met een icoon dat de meest ernstige status van het huis en zijn bewoners weergeeft.
+Huizen SHALL op de kaart worden getoond met een klein huisicoon, in een kleur die de meest ernstige status van het huis en zijn bewoners weergeeft.
 
 #### Scenario: Huis met vermiste bewoner
 - **WHEN** een bewoner van een huis op vermist staat

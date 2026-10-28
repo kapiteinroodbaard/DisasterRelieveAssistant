@@ -21,8 +21,19 @@ Bij de eerste start SHALL de app op het toestel een unieke cryptografische ident
 Een gebruiker zonder community SHALL een nieuwe community kunnen aanmaken met een naam. De aanmaker SHALL automatisch de rol beheerder krijgen.
 
 #### Scenario: Nieuwe community
-- **WHEN** een gebruiker een community "Gemeente Stadje" aanmaakt
+- **WHEN** een gebruiker een community "Gemeenschap Stadje" aanmaakt
 - **THEN** bestaat de community met die gebruiker als enige lid en beheerder
+
+### Requirement: Locatie van de gemeenschap
+Bij het aanmaken van een community SHALL de app om de locatie van de gemeenschap vragen (plaats zoeken met internet, de huidige locatie of coördinaten) met een straal voor het kaartgebied. Die locatie SHALL meteen gebruikt worden om het kaartpakket van dat gebied en het weerbericht op te halen, en SHALL daarna als plek voor het weerbericht dienen. Alleen beheerders SHALL de locatie later kunnen wijzigen.
+
+#### Scenario: Community aanmaken met locatie
+- **WHEN** een gebruiker met internet een community aanmaakt en "Woerden" als locatie kiest met straal 3 km
+- **THEN** start de app meteen de download van het kaartpakket rond Woerden en haalt hij het weerbericht voor Woerden op
+
+#### Scenario: Reddingswerker wijzigt locatie
+- **WHEN** een reddingswerker een locatiewijziging probeert te maken
+- **THEN** negeren andere toestellen die wijziging
 
 ### Requirement: Rollen
 De app SHALL twee rollen kennen: beheerder en reddingswerker. Nieuwe leden SHALL de rol reddingswerker krijgen. Alleen beheerders SHALL de rol van een ander lid kunnen wijzigen. Beheerders vervullen de coordinatorfuncties.

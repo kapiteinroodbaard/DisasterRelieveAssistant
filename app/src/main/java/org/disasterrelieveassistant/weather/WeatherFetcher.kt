@@ -15,9 +15,13 @@ import java.net.URL
 object WeatherFetcher {
     const val DEFAULT_COUNTRY = "netherlands"
 
-    /** De plek waarvoor het weer geldt: midden van het nieuwste kaartpakket, anders eigen locatie of eerste huis. */
+    /**
+     * De plek waarvoor het weer geldt: de locatie van de gemeenschap, anders het midden van het nieuwste kaartpakket,
+     * de eigen locatie of het eerste huis.
+     */
     fun communityPoint(repo: Repository): Pair<Double, Double>? {
         val s = repo.state.value
+        s.settings.location?.let { return it.lat to it.lon }
         s.activeMapPackages.maxByOrNull { it.event.createdAt }?.bbox?.let { return (it.south + it.north) / 2 to (it.west + it.east) / 2 }
         repo.locations.all().firstOrNull { it.member == repo.me }?.let { return it.lat to it.lon }
         s.houses.values.firstOrNull()?.let { return it.lat to it.lon }

@@ -34,7 +34,7 @@ class ProjectionTest {
     private fun emit(who: Identity, body: EventBody) = Event.create(who, clock.tick(), body).also { events += it }
 
     private fun scenario() {
-        emit(admin, CommunityCreated("c1", "Gemeente Stadje", "Admin"))
+        emit(admin, CommunityCreated("c1", "Gemeenschap Stadje", "Admin"))
         emit(admin, MemberAdded(r1.id, "Jan"))
         emit(r1, MemberAdded(r2.id, "Kees"))
         emit(r1, HouseCreated("h1", 52.0, 5.0, "Kerkstraat 1", 3, listOf(PersonInit("p1", "Piet Jansen"), PersonInit("p2", "Ria Jansen"))))

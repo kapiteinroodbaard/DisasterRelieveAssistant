@@ -9,17 +9,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.disasterrelieveassistant.core.event.BBox
+import org.disasterrelieveassistant.core.domain.CommunityLocation
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.map.MapPackages
 import org.disasterrelieveassistant.ui.Hint
@@ -29,7 +31,7 @@ import org.disasterrelieveassistant.ui.SectionTitle
 import org.disasterrelieveassistant.ui.SubScreenBar
 import org.disasterrelieveassistant.ui.timeText
 import org.disasterrelieveassistant.ui.verticalScrollable
-import kotlin.math.cos
+import java.util.Locale
 
 /**
  * Kaartpakketten (spec offline-map): een gebied downloaden (met internet) en de status van de pakketten die via
@@ -40,9 +42,13 @@ fun MapPackagesScreen(repo: Repository, nav: Nav) {
     val state by repo.state.collectAsState()
     val dl by MapPackages.download.collectAsState()
     @Suppress("UNUSED_VARIABLE") val version by repo.blobVersion.collectAsState()
-    var name by rememberSaveable { mutableStateOf("") }
-    var center by rememberSaveable { mutableStateOf("") }
-    var radiusKm by rememberSaveable { mutableStateOf("3") }
+    val home = state.settings.location
+    val isAdmin = repo.me?.let { state.isAdmin(it) } == true
+    var name by rememberSaveable { mutableStateOf(home?.label?.substringBefore(',') ?: "") }
+    var center by rememberSaveable { mutableStateOf(home?.let { "%.5f, %.5f".format(Locale.ROOT, it.lat, it.lon) } ?: "") }
+    var radiusKm by rememberSaveable { mutableStateOf(home?.radiusKm?.let { "%.0f".format(Locale.ROOT, it) } ?: "3") }
+    var editLocation by rememberSaveable { mutableStateOf(false) }
+    var newLocation by remember { mutableStateOf<CommunityLocation?>(null) }
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Kaartpakketten", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -63,16 +69,30 @@ fun MapPackagesScreen(repo: Repository, nav: Nav) {
                 }
             }
 
+            SectionTitle("Locatie van de gemeenschap")
+            Text(home?.let { "${it.label} (straal ${"%.0f".format(Locale.ROOT, it.radiusKm)} km)" } ?: "Nog niet ingesteld.")
+            if (isAdmin) {
+                if (!editLocation) OutlinedButton(onClick = { editLocation = true }) { Text("Locatie wijzigen") }
+                else {
+                    CommunityLocationPicker(repo, home) { newLocation = it }
+                    Button(
+                        onClick = { newLocation?.let { repo.setCommunityLocation(it) }; editLocation = false },
+                        enabled = newLocation != null && !dl.running,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Opslaan en kaart + weer ophalen") }
+                }
+            }
+
             SectionTitle("Gebied downloaden (internet nodig)")
             Hint("Doe dit vóór een ramp. Het pakket wordt daarna via wifi of Bluetooth met alle leden gedeeld.")
             OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Woerden") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(center, { center = it }, label = { Text("Middelpunt: breedte, lengte (leeg = mijn locatie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(radiusKm, { radiusKm = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Straal in km") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            val bbox = parseCenter(center) ?: repo.locations.all().firstOrNull { it.member == repo.me }?.let { it.lat to it.lon }
+            val bbox = parseCoordinates(center) ?: repo.locations.all().firstOrNull { it.member == repo.me }?.let { it.lat to it.lon }
             val r = radiusKm.toDoubleOrNull()?.coerceIn(0.5, 30.0) ?: 3.0
             if (bbox == null) Hint("Geen locatie bekend: vul een middelpunt in (bijv. 52.0856, 4.8834).")
             Button(
-                onClick = { bbox?.let { (lat, lon) -> MapPackages.startDownload(repo, name.ifBlank { "Gebied" }, square(lat, lon, r)) } },
+                onClick = { bbox?.let { (lat, lon) -> MapPackages.startDownload(repo, name.ifBlank { "Gebied" }, MapPackages.square(lat, lon, r)) } },
                 enabled = bbox != null && !dl.running,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Downloaden") }
@@ -88,18 +108,4 @@ fun MapPackagesScreen(repo: Repository, nav: Nav) {
             Hint("Kaartdata © OpenStreetMap-bijdragers (ODbL), via Protomaps. Adressen via de Overpass API.")
         }
     }
-}
-
-private fun parseCenter(s: String): Pair<Double, Double>? {
-    val p = s.split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() }
-    if (p.size != 2) return null
-    val lat = p[0].toDoubleOrNull() ?: return null
-    val lon = p[1].toDoubleOrNull() ?: return null
-    return if (lat in -85.0..85.0 && lon in -180.0..180.0) lat to lon else null
-}
-
-private fun square(lat: Double, lon: Double, km: Double): BBox {
-    val dLat = km / 111.0
-    val dLon = km / (111.0 * cos(Math.toRadians(lat)))
-    return BBox(lat - dLat, lon - dLon, lat + dLat, lon + dLon)
 }

@@ -30,8 +30,8 @@ Alle functies SHALL zonder synchronisatie bruikbaar zijn; wijzigingen SHALL loka
 ### Requirement: Synchronisatie via lokaal wifi-netwerk
 Toestellen op hetzelfde wifi-netwerk SHALL elkaar automatisch vinden en synchroniseren, ook zonder internetverbinding op dat netwerk. Als automatisch vinden niet werkt SHALL een toestel handmatig verbinden via een QR-code met zijn netwerkadres.
 
-#### Scenario: Router in kerkgebouw zonder internet
-- **WHEN** meerdere leden verbonden zijn met de wifi van het kerkgebouw die geen internet heeft
+#### Scenario: Router op de gemeenschapslocatie zonder internet
+- **WHEN** meerdere leden verbonden zijn met de wifi van de gemeenschapslocatie die geen internet heeft
 - **THEN** synchroniseren hun toestellen met elkaar
 
 #### Scenario: Router blokkeert automatisch vinden
@@ -87,6 +87,17 @@ Foto's en kaartpakketten SHALL in delen overgedragen worden. Een onderbroken ove
 #### Scenario: Verbinding valt weg tijdens overdracht
 - **WHEN** de verbinding wegvalt nadat 60% van een kaartpakket is ontvangen
 - **THEN** gaat de overdracht bij de volgende verbinding, met dezelfde of een andere peer, verder vanaf de ontbrekende delen
+
+### Requirement: Controle van Bluetooth en wifi
+Bij het openen van de app SHALL de app controleren of Bluetooth en wifi aanstaan, en of het toestel een herkenbare instelling heeft die Bluetooth of wifi na een aantal minuten automatisch uitzet. Is dat zo, dan SHALL de app een melding tonen met een knop naar de juiste instellingen.
+
+#### Scenario: Bluetooth staat uit
+- **WHEN** een gebruiker de app opent terwijl Bluetooth uitstaat
+- **THEN** toont de app een melding dat Bluetooth aan moet voor synchronisatie, met een knop om het aan te zetten
+
+#### Scenario: Bluetooth gaat automatisch uit
+- **WHEN** het toestel ingesteld is om Bluetooth na een aantal minuten automatisch uit te zetten
+- **THEN** toont de app een melding om die optie uit te zetten
 
 ### Requirement: Synchronisatiestatus zichtbaar
 De app SHALL tonen wanneer en met wie het toestel laatst synchroniseerde en of er een overdracht loopt.

@@ -3,6 +3,8 @@ package org.disasterrelieveassistant.core
 import org.disasterrelieveassistant.core.crypto.Identity
 import org.disasterrelieveassistant.core.domain.Projector
 import org.disasterrelieveassistant.core.event.CommunityCreated
+import org.disasterrelieveassistant.core.event.CommunityLocationSet
+import org.disasterrelieveassistant.core.event.CommunitySettings
 import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
 import org.disasterrelieveassistant.core.event.HlcClock
@@ -101,5 +103,17 @@ class MembershipTest {
         assertFalse(store.offer(forged))
         assertEquals(1, store.all().size)
         assertEquals(1_099L, store.all().single().time)
+    }
+
+    @Test
+    fun `alleen beheerders zetten de locatie van de gemeenschap`() {
+        emit(founder, CommunityCreated("c", "C", "Oprichter"))
+        emit(founder, MemberAdded(jan.id, "Jan"))
+        emit(founder, CommunityLocationSet(52.08, 4.88, "Woerden", 3.0))
+        emit(jan, CommunityLocationSet(10.0, 10.0, "Elders", 1.0))
+        emit(founder, CommunitySettings("NL", "NL001", "Utrecht"))
+        val s = state()
+        assertEquals("Woerden", s.settings.location!!.label)
+        assertEquals("NL001", s.settings.meteoAlarmRegion)
     }
 }

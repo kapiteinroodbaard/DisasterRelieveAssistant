@@ -9,13 +9,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** Voorbereiding en hulp (taak 6.3): checklist voor de router van het kerkgebouw en het delen van de app. */
+/** Voorbereiding en hulp (taak 6.3): checklist voor de wifi-router en het delen van de app. */
 @Composable
 fun HelpScreen(nav: Nav) {
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Hulp en voorbereiding", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionTitle("Checklist wifi-router kerkgebouw (vóór een ramp)")
+            SectionTitle("Checklist wifi-router (vóór een ramp)")
             listOf(
                 "Zet \"client-isolatie\" / \"AP-isolatie\" / \"gastnetwerk-isolatie\" UIT. Anders kunnen telefoons elkaar niet bereiken.",
                 "Laat multicast/broadcast toe (vaak standaard aan). Nodig om elkaar automatisch te vinden.",
@@ -25,6 +25,9 @@ fun HelpScreen(nav: Nav) {
                 "Test met twee telefoons: start de inzet op beide, en controleer onder Synchronisatie dat ze elkaar zien.",
                 "Werkt automatisch vinden niet? Gebruik Synchronisatie → Mijn netwerk-QR / QR scannen en de knop voor het testen van de verbinding.",
             ).forEachIndexed { i, s -> Text("${i + 1}. $s") }
+
+            SectionTitle("Vóór een ramp: telefoon")
+            Text("Laat Bluetooth en wifi aanstaan en zet opties uit die Bluetooth of wifi na een aantal minuten automatisch uitschakelen. De app waarschuwt bij het openen als hij zo'n instelling herkent; niet elk merk is uit te lezen.")
 
             SectionTitle("Vóór een ramp: kaart")
             Text("Download minstens op één toestel het kaartpakket van jullie omgeving (Meer → Kaartpakketten). Het wordt automatisch met alle leden gedeeld.")

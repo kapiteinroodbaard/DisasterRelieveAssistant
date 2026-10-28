@@ -43,10 +43,10 @@ object Labels {
     fun priority(p: Int?) = when (p) {
         null -> "Geen prioriteit"
         1 -> "P1 – Levensbedreigend"
-        2 -> "P2 – Dringend"
-        3 -> "P3 – Hoog"
-        4 -> "P4 – Normaal"
-        else -> "P5 – Laag"
+        2 -> "P2 – Hoog"
+        3 -> "P3 – Gemiddeld"
+        4 -> "P4 – Laag"
+        else -> "P5 – Zeer laag"
     }
 }
 

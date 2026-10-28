@@ -18,6 +18,7 @@ data class Settings(
     val overpassUrl: String = "https://overpass-api.de/api/interpreter",
     val openMeteoUrl: String = "https://api.open-meteo.com/v1/forecast",
     val meteoAlarmUrl: String = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-",
+    val nominatimUrl: String = "https://nominatim.openstreetmap.org/search",
 )
 
 class AppSettings(context: Context) {
@@ -41,6 +42,7 @@ class AppSettings(context: Context) {
             overpassUrl = prefs.getString("overpassUrl", null) ?: d.overpassUrl,
             openMeteoUrl = prefs.getString("openMeteoUrl", null) ?: d.openMeteoUrl,
             meteoAlarmUrl = prefs.getString("meteoAlarmUrl", null) ?: d.meteoAlarmUrl,
+            nominatimUrl = prefs.getString("nominatimUrl", null) ?: d.nominatimUrl,
         )
     }
 
@@ -59,6 +61,7 @@ class AppSettings(context: Context) {
             .putString("overpassUrl", s.overpassUrl)
             .putString("openMeteoUrl", s.openMeteoUrl)
             .putString("meteoAlarmUrl", s.meteoAlarmUrl)
+            .putString("nominatimUrl", s.nominatimUrl)
             .apply()
         _flow.value = read()
     }

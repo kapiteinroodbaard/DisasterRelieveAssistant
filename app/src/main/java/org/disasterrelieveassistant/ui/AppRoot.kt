@@ -81,6 +81,7 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
     val engine by DeploymentService.engine.collectAsState()
     val engineState = engine?.state?.collectAsState()?.value
     val me = repo.me
+    RadioCheckDialog()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -155,7 +156,7 @@ private fun MoreTab(nav: Nav) {
         MoreItem("Kaartpakketten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
         MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
         MoreItem("Instellingen", "Locatie, verbindingen, vergrendeling", Icons.Default.Settings, Screen.Settings),
-        MoreItem("Hulp en voorbereiding", "Checklist kerkrouter, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
+        MoreItem("Hulp en voorbereiding", "Checklist router, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
     )
     LazyColumn {
         items(items) { i ->

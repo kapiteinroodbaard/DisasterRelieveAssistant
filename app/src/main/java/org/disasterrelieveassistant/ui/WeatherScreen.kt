@@ -14,6 +14,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -39,6 +40,7 @@ import org.disasterrelieveassistant.weather.WeatherFetcher
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -102,24 +104,32 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
                 Hint("Bron waarschuwingen: MeteoAlarm (EUMETNET), CC BY 4.0.")
 
                 SectionTitle("Komende uren")
-                val fmt = SimpleDateFormat("EEE HH:mm", Locale("nl"))
+                val hourFmt = SimpleDateFormat("EEE HH:mm", Locale("nl"))
+                WeatherRow("Tijd", "Temp.", "Neerslag", "Wind", "Weer", header = true)
                 w.hours.take(24).forEach { h ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(fmt.format(Date(h.time)), Modifier.width(84.dp))
-                        Text("${h.temperature?.let { "%.0f°".format(it) } ?: "–"}", Modifier.width(44.dp))
-                        Text("${h.precipitation?.let { "%.1f mm".format(it) } ?: ""}", Modifier.width(64.dp))
-                        Text("${h.windSpeed?.let { "%.0f".format(it) } ?: "–"}${h.windGusts?.let { "–%.0f".format(it) } ?: ""} km/u", Modifier.width(100.dp))
-                        Text(WeatherParsers.weatherCode(h.weatherCode), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                SectionTitle("Komende dagen")
-                w.days.forEach { d ->
-                    Text(
-                        "${d.date}: ${d.tempMin?.let { "%.0f".format(it) }}–${d.tempMax?.let { "%.0f°".format(it) }}, " +
-                            "${d.precipitationSum?.let { "%.1f mm".format(it) }}, wind max ${d.windMax?.let { "%.0f km/u".format(it) }}, " +
-                            WeatherParsers.weatherCode(d.weatherCode),
+                    WeatherRow(
+                        hourFmt.format(Date(h.time)),
+                        h.temperature?.let { "%.0f °C".format(it) } ?: "–",
+                        h.precipitation?.let { "%.1f mm".format(it) } ?: "–",
+                        (h.windSpeed?.let { "%.0f".format(it) } ?: "–") + (h.windGusts?.let { " (%.0f)".format(it) } ?: ""),
+                        WeatherParsers.weatherCode(h.weatherCode),
                     )
                 }
+                Hint("Neerslag in millimeter per uur. Wind in km/u: gemiddeld, met windstoten tussen haakjes.")
+
+                SectionTitle("Komende dagen")
+                val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale("nl"))
+                WeatherRow("Dag", "Min–max", "Neerslag", "Wind max", "Weer", header = true)
+                w.days.forEach { d ->
+                    WeatherRow(
+                        runCatching { LocalDate.parse(d.date).format(dayFmt) }.getOrDefault(d.date),
+                        "${d.tempMin?.let { "%.0f".format(it) } ?: "–"}–${d.tempMax?.let { "%.0f °C".format(it) } ?: "–"}",
+                        d.precipitationSum?.let { "%.1f mm".format(it) } ?: "–",
+                        d.windMax?.let { "%.0f".format(it) } ?: "–",
+                        WeatherParsers.weatherCode(d.weatherCode),
+                    )
+                }
+                Hint("Neerslag: totaal per dag. Wind max: hoogste gemiddelde windsnelheid in km/u.")
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
@@ -154,6 +164,20 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
             confirmButton = { TextButton(onClick = { regions = null }) { Text("Sluiten") } },
         )
     }
+}
+
+/** Eén regel van de weertabel; vaste kolombreedtes zodat koppen en waarden onder elkaar staan. */
+@Composable
+private fun WeatherRow(time: String, temp: String, rain: String, wind: String, sky: String, header: Boolean = false) {
+    val style = if (header) MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(time, Modifier.width(80.dp), style = style)
+        Text(temp, Modifier.width(64.dp), style = style)
+        Text(rain, Modifier.width(60.dp), style = style)
+        Text(wind, Modifier.width(56.dp), style = style)
+        Text(sky, Modifier.weight(1f), style = if (header) style else MaterialTheme.typography.bodySmall)
+    }
+    if (header) HorizontalDivider()
 }
 
 @Composable

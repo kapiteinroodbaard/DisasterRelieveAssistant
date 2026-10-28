@@ -49,6 +49,7 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
             UrlField("Protomaps-builds (lijst)", s.protomapsBuildsUrl) { v -> repo.settings.update { it.copy(protomapsBuildsUrl = v) } }
             UrlField("Protomaps-builds (basis-URL)", s.protomapsBaseUrl) { v -> repo.settings.update { it.copy(protomapsBaseUrl = v) } }
             UrlField("Overpass API", s.overpassUrl) { v -> repo.settings.update { it.copy(overpassUrl = v) } }
+            UrlField("Plaatsen zoeken (Nominatim)", s.nominatimUrl) { v -> repo.settings.update { it.copy(nominatimUrl = v) } }
             UrlField("Open-Meteo", s.openMeteoUrl) { v -> repo.settings.update { it.copy(openMeteoUrl = v) } }
             UrlField("MeteoAlarm (zonder land)", s.meteoAlarmUrl) { v -> repo.settings.update { it.copy(meteoAlarmUrl = v) } }
 

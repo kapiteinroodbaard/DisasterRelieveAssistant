@@ -50,7 +50,10 @@ data class Settings(
     val meteoAlarmCountry: String? = null,
     val meteoAlarmRegion: String? = null,
     val meteoAlarmRegionName: String? = null,
+    val location: CommunityLocation? = null,
 )
+
+data class CommunityLocation(val lat: Double, val lon: Double, val label: String, val radiusKm: Double)
 
 data class Member(
     val id: String,

@@ -135,7 +135,7 @@ fun SyncScreen(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
                     context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName)))
                 }) { Text("Batterijbesparing uitzetten voor deze app") }
             }
-            OutlinedButton(onClick = { nav.go(Screen.Help) }) { Text("Checklist kerkrouter") }
+            OutlinedButton(onClick = { nav.go(Screen.Help) }) { Text("Checklist router") }
         }
     }
 }

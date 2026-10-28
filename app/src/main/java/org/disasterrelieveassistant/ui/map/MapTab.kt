@@ -272,10 +272,9 @@ private class MapController(private val context: Context, private val repo: Repo
                 textAnchor("top"), textOffset(arrayOf(0f, 1.2f)), textOptional(true), textHaloColor("#ffffff"), textHaloWidth(1.5f),
             ),
         )
+        // Huizen: klein huisicoon in de kleur van de ernst.
         s.addLayer(
-            CircleLayer("dra-houses", SRC_HOUSES).withProperties(
-                circleColor(get("color")), circleRadius(7f), circleStrokeColor("#ffffff"), circleStrokeWidth(1.5f),
-            ),
+            SymbolLayer("dra-houses", SRC_HOUSES).withProperties(iconImage(get("icon")), iconAllowOverlap(true)),
         )
         s.addLayer(
             SymbolLayer("dra-houses-label", SRC_HOUSES).withProperties(
@@ -312,9 +311,12 @@ private class MapController(private val context: Context, private val repo: Repo
         val s = style ?: return
         val filter = HouseFilterHolder.filter
         val houses = state.houses.values.filter { filter.matches(it) }.map { h ->
+            val color = severityColor(h.severity)
+            val iconId = "house-${hex(color)}"
+            ensureImage(s, iconId) { houseIcon(color.toArgb()) }
             Feature.fromGeometry(Point.fromLngLat(h.lon, h.lat)).apply {
                 addStringProperty("kind", "house"); addStringProperty("id", h.id)
-                addStringProperty("color", hex(severityColor(h.severity)))
+                addStringProperty("icon", iconId)
                 addStringProperty("label", h.familyName.ifBlank { h.address })
             }
         }
@@ -427,6 +429,27 @@ private class MapController(private val context: Context, private val repo: Repo
         p.textAlign = Paint.Align.CENTER
         val fm = p.fontMetrics
         c.drawText(MarkerGlyphs.of(kind), size / 2f, size / 2f - (fm.ascent + fm.descent) / 2, p)
+        return bmp
+    }
+
+    /** Rond icoon in de ernstkleur met een wit huisje erin. */
+    private fun houseIcon(color: Int): Bitmap {
+        val size = 52
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = android.graphics.Color.WHITE
+        c.drawCircle(size / 2f, size / 2f, size / 2f, p)
+        p.color = color
+        c.drawCircle(size / 2f, size / 2f, size / 2f - 3, p)
+        p.color = android.graphics.Color.WHITE
+        val roof = android.graphics.Path().apply {
+            moveTo(size / 2f, 11f); lineTo(size - 11f, 26f); lineTo(11f, 26f); close()
+        }
+        c.drawPath(roof, p)
+        c.drawRect(16f, 25f, size - 16f, size - 12f, p)
+        p.color = color
+        c.drawRect(size / 2f - 4, 32f, size / 2f + 4, size - 12f, p) // deur
         return bmp
     }
 

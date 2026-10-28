@@ -4,7 +4,7 @@ Richtlijnen voor Claude Code in deze repository.
 
 ## Wat dit is
 
-**DisasterRelieveAssistant** ("Rampenhulp") is een Android-app voor kerkelijke gemeentes om tijdens een ramp, zonder internet,
+**DisasterRelieveAssistant** ("Rampenhulp") is een Android-app voor gemeenschappen (bijv. een kerkelijke gemeente, buurt of vereniging) om tijdens een ramp, zonder internet,
 stroom of server, een gedeeld beeld op te bouwen: huizen en statussen van leden, kaartmarkeringen, foto's, taken met een
 coordinator, locaties van hulpverleners en weer. Toestellen synchroniseren peer-to-peer via lokaal wifi, Wi-Fi Aware en
 Bluetooth.

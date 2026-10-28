@@ -55,6 +55,10 @@ data class CommunitySettings(
     val meteoAlarmRegionName: String? = null,
 ) : EventBody()
 
+/** Locatie van de gemeenschap: middelpunt voor kaartdownload en weerbericht (spec community-identity). */
+@Serializable @SerialName("community_location_set")
+data class CommunityLocationSet(val lat: Double, val lon: Double, val label: String, val radiusKm: Double) : EventBody()
+
 // --- Huizen en personen (spec households) ---
 
 @Serializable @SerialName("house_created")

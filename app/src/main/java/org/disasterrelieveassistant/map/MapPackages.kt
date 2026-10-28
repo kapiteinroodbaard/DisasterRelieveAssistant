@@ -86,6 +86,13 @@ object MapPackages {
         }
     }
 
+    /** Vierkant gebied van [km] in elke richting rond een punt. */
+    fun square(lat: Double, lon: Double, km: Double): BBox {
+        val dLat = km / 111.0
+        val dLon = km / (111.0 * kotlin.math.cos(Math.toRadians(lat)))
+        return BBox(lat - dLat, lon - dLon, lat + dLat, lon + dLon)
+    }
+
     private fun latestBuild(buildsUrl: String): String {
         val text = URL(buildsUrl).openStream().use { it.readBytes().decodeToString() }
         return Regex("\"key\"\\s*:\\s*\"(\\d{8}\\.pmtiles)\"").findAll(text).map { it.groupValues[1] }.maxOrNull()

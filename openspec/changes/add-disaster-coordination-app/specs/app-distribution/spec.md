@@ -9,7 +9,7 @@ Maakt het mogelijk de app te installeren op toestellen van nieuwe hulpverleners 
 ### Requirement: App delen via lokaal wifi
 De app SHALL zijn eigen installatiebestand kunnen aanbieden via een lokaal wifi-netwerk, waarbij een QR-code de ontvanger naar de download leidt. Als er geen wifi-netwerk is SHALL de app daarvoor een eigen lokaal wifi-netwerk kunnen opzetten.
 
-#### Scenario: Delen op de wifi van het kerkgebouw
+#### Scenario: Delen op de wifi van de gemeenschapslocatie
 - **WHEN** een lid "App delen" kiest terwijl hij verbonden is met een wifi-netwerk
 - **THEN** toont de app een QR-code waarmee een ander toestel op hetzelfde netwerk het installatiebestand kan downloaden via de browser
 

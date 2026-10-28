@@ -23,8 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.disasterrelieveassistant.core.domain.CommunityLocation
 import org.disasterrelieveassistant.data.Invites
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.ui.map.CommunityLocationPicker
 
 /**
  * Eerste start (spec community-identity): naam invoeren → sleutelpaar; daarna een community aanmaken of lid worden
@@ -41,7 +43,7 @@ private fun NameStep(repo: Repository) {
     var name by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Rampenhulp", style = MaterialTheme.typography.headlineMedium)
-        Text("Deze app helpt jullie gemeente tijdens een ramp om zonder internet een gedeeld beeld op te bouwen.")
+        Text("Deze app helpt jullie gemeenschap tijdens een ramp om zonder internet een gedeeld beeld op te bouwen.")
         Text("Hoe heet je?", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(name, { name = it }, label = { Text("Je naam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Hint("Je naam is zichtbaar voor andere leden. De app maakt een unieke, versleutelde identiteit voor dit toestel.")
@@ -71,10 +73,18 @@ private fun CommunityStep(repo: Repository) {
 @Composable
 private fun CreateCommunity(repo: Repository, onBack: () -> Unit) {
     var name by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    var location by remember { mutableStateOf<CommunityLocation?>(null) }
+    Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Community aanmaken", style = MaterialTheme.typography.headlineSmall)
-        OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Gemeente Stadje") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { repo.createCommunity(name) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Aanmaken") }
+        OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Gemeenschap Stadje") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Text("Waar is de gemeenschap?", style = MaterialTheme.typography.titleMedium)
+        CommunityLocationPicker(repo, null) { location = it }
+        Button(
+            onClick = { location?.let { repo.createCommunity(name, it) } },
+            enabled = name.isNotBlank() && location != null,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Aanmaken") }
+        Hint("Met internet worden daarna meteen de kaart van het gebied en het weerbericht opgehaald.")
         TextButton(onClick = onBack) { Text("Terug") }
     }
 }
