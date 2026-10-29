@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.core.domain.Labels
 import org.disasterrelieveassistant.core.domain.Member
+import org.disasterrelieveassistant.core.event.MemberPersonLinked
 import org.disasterrelieveassistant.core.event.MemberRevoked
 import org.disasterrelieveassistant.core.event.Role
 import org.disasterrelieveassistant.core.event.RoleChanged
@@ -103,6 +104,10 @@ fun MemberDetailScreen(repo: Repository, nav: Nav, memberId: String) {
     val m = state.members[memberId] ?: return
     val isAdmin = state.isAdmin(me)
     var confirmRevoke by remember { mutableStateOf(false) }
+    var linking by remember { mutableStateOf(false) }
+    if (linking) PersonPickerDialog(state, "Koppel ${m.name} aan", onDismiss = { linking = false }) { p ->
+        repo.emit(MemberPersonLinked(m.id, p.id)); linking = false
+    }
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(m.name, nav::back)
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
@@ -110,6 +115,16 @@ fun MemberDetailScreen(repo: Repository, nav: Nav, memberId: String) {
             InfoRow("Toegelaten", timeText(m.addedAt.wall))
             InfoRow("Uitgenodigd door", if (m.invitedBy == null) "– (oprichter)" else state.memberName(m.invitedBy))
             m.revokedAt?.let { InfoRow("Ingetrokken", "${timeText(it.wall)} door ${state.memberName(m.revokedBy)}") }
+
+            SectionTitle("Gemeenschapslid")
+            val person = state.personOf(m.id)
+            if (person != null) {
+                Text(person.name, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { nav.go(Screen.PersonDetail(person.id)) })
+                if (isAdmin || m.id == me) TextButton(onClick = { repo.emit(MemberPersonLinked(m.id, null)) }) { Text("Ontkoppelen") }
+            } else {
+                Hint("Niet gekoppeld aan een persoon (bijvoorbeeld een vrijwilliger van buiten de gemeenschap).")
+                if (isAdmin && !m.isRevoked) OutlinedButton(onClick = { linking = true }) { Text("Koppelen aan een persoon") }
+            }
 
             SectionTitle("Uitnodigingstak")
             InvitationTree(state, m.id, nav, 0)

@@ -49,6 +49,12 @@ DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uits
   onafhankelijk). Autorisatie (lid, beheerder, ingetrokken) zit in de projector. Nieuwe functionaliteit = nieuw
   `EventBody`-type + afhandeling in `Projector` + test. **Bestaande eventtypes/velden nooit hernoemen**: oudere toestellen en
   logs moeten ze blijven lezen (anders MAJOR-bump).
+- **Mensen centraal** (2.0): een `Person` (gemeenschapslid) heeft groep, kwetsbaarheden, optioneel woonadres en vier
+  statussen (contact, gezondheid, verblijf, behoeften; behoeften worden taken). Adressen worden niet apart aangemaakt:
+  een `Address` bestaat in de projectie zolang een persoon er woont (`AddressRef` reist mee in het persoonsevent; sleutel
+  uit `AddressKeys` op genormaliseerd adres). Bewoondheid, aanwezigen en ernst zijn afgeleid; "status opnemen" is een taak
+  per adres die zichzelf afrondt. Filters voor scherm Mensen en kaart: `PeopleFilter`. Een hulpverlener (`Member`) kan aan
+  een persoon gekoppeld zijn (`member_person_linked`).
 - **Locaties** zijn geen events maar `LocationRecord` (laatste waarde per lid, ondertekend).
 - **Sync** (`sync`): `SecureChannel` (HMAC op community-sleutel + Ed25519, daarna AES-GCM) → `SyncSession` (uurblok-
   samenvattingen, events, daarna blob-delen in prioriteit; nieuwe events gaan voor). `SyncEngine` kiest peers

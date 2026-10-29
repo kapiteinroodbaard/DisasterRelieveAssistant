@@ -12,7 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Menu
@@ -66,8 +66,9 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         Screen.Members -> MembersScreen(repo, nav)
         is Screen.MemberDetail -> MemberDetailScreen(repo, nav, s.id)
         Screen.Admit -> AdmitScreen(repo, nav)
-        is Screen.HouseDetail -> HouseDetailScreen(repo, nav, s.id)
-        is Screen.HouseNew -> HouseNewScreen(repo, nav, s.lat, s.lon, org.disasterrelieveassistant.map.AddressIndex.nearestLabel(repo, s.lat, s.lon))
+        is Screen.AddressDetail -> AddressDetailScreen(repo, nav, s.key)
+        is Screen.PersonDetail -> PersonDetailScreen(repo, nav, s.id)
+        is Screen.PersonNew -> PersonNewScreen(repo, nav, s.lat, s.lon, s.addressKey)
         is Screen.TaskDetail -> TaskDetailScreen(repo, nav, s.id)
         is Screen.TaskNew -> TaskNewScreen(repo, nav, s.lat, s.lon)
         is Screen.MarkerNew -> MarkerNewScreen(repo, nav, s.lat, s.lon, s.photo)
@@ -125,7 +126,7 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                                 when (t) {
                                     Tab.MAP -> Icons.Default.Map
                                     Tab.TASKS -> Icons.AutoMirrored.Filled.List
-                                    Tab.HOUSES -> Icons.Default.Home
+                                    Tab.PEOPLE -> Icons.Default.People
                                     Tab.MORE -> Icons.Default.Menu
                                 },
                                 t.label,
@@ -150,7 +151,7 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                 when (tab) {
                     Tab.MAP -> MapTab(repo, nav)
                     Tab.TASKS -> TasksTab(repo, nav)
-                    Tab.HOUSES -> HousesTab(repo, nav)
+                    Tab.PEOPLE -> PeopleTab(repo, nav)
                     Tab.MORE -> MoreTab(nav)
                 }
             }

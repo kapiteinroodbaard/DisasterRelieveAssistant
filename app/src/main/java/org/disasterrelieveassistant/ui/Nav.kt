@@ -11,8 +11,11 @@ sealed interface Screen {
     data object Members : Screen
     data class MemberDetail(val id: String) : Screen
     data object Admit : Screen
-    data class HouseDetail(val id: String) : Screen
-    data class HouseNew(val lat: Double, val lon: Double) : Screen
+    /** Adresbezoek (spec households). */
+    data class AddressDetail(val key: String) : Screen
+    data class PersonDetail(val id: String) : Screen
+    /** Personen invoeren; optioneel op een plek op de kaart of op een bestaand adres. */
+    data class PersonNew(val lat: Double? = null, val lon: Double? = null, val addressKey: String? = null) : Screen
     data class TaskDetail(val id: String) : Screen
     data class TaskNew(val lat: Double? = null, val lon: Double? = null) : Screen
     data class MarkerNew(val lat: Double, val lon: Double, val photo: Boolean = false) : Screen
@@ -27,7 +30,7 @@ sealed interface Screen {
     data object About : Screen
 }
 
-enum class Tab(val label: String) { MAP("Kaart"), TASKS("Taken"), HOUSES("Huizen"), MORE("Meer") }
+enum class Tab(val label: String) { MAP("Kaart"), TASKS("Taken"), PEOPLE("Mensen"), MORE("Meer") }
 
 /**
  * Navigatie met een eenvoudige back stack. Leeft zo lang als het proces (niet als de activity), zodat een herstart
@@ -79,6 +82,13 @@ class Nav {
             }
             tab != Tab.MAP -> tab = Tab.MAP
         }
+    }
+
+    /** Naar het tabblad Mensen met een filter, bijv. "wie zit in de sporthal" (spec map-markers). */
+    fun showPeople(filter: org.disasterrelieveassistant.core.domain.PeopleFilter) {
+        PeopleFilterHolder.filter = filter
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        selectTab(Tab.PEOPLE)
     }
 
     fun showOnMap(lat: Double, lon: Double) {

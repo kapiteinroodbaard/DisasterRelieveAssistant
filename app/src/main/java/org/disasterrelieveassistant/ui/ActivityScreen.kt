@@ -37,7 +37,7 @@ import org.disasterrelieveassistant.data.Repository
 private fun categoryLabel(c: ActivityCategory) = when (c) {
     ActivityCategory.TASK -> "Taken"
     ActivityCategory.MAP -> "Kaart"
-    ActivityCategory.HOUSE -> "Huizen"
+    ActivityCategory.PEOPLE -> "Mensen"
     ActivityCategory.MEMBERS -> "Gemeenschap"
 }
 
@@ -75,7 +75,8 @@ fun ActivityLog(repo: Repository, nav: Nav, state: CommunityState, me: String) {
 private fun target(state: CommunityState, a: Activity): Screen? =
     a.taskId?.takeIf { it in state.tasks }?.let { Screen.TaskDetail(it) }
         ?: a.markerId?.takeIf { it in state.markers }?.let { Screen.MarkerDetail(it) }
-        ?: a.houseId?.takeIf { it in state.houses }?.let { Screen.HouseDetail(it) }
+        ?: a.personId?.takeIf { it in state.people }?.let { Screen.PersonDetail(it) }
+        ?: a.addressKey?.takeIf { it in state.addresses }?.let { Screen.AddressDetail(it) }
 
 @Composable
 private fun ActivityRow(state: CommunityState, a: Activity, isNew: Boolean, onClick: () -> Unit) {

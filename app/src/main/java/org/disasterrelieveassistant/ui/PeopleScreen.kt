@@ -1,0 +1,349 @@
+package org.disasterrelieveassistant.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import org.disasterrelieveassistant.core.domain.CommunityState
+import org.disasterrelieveassistant.core.domain.Labels
+import org.disasterrelieveassistant.core.domain.PeopleFilter
+import org.disasterrelieveassistant.core.domain.PeopleFilter.ContactFilter
+import org.disasterrelieveassistant.core.domain.Person
+import org.disasterrelieveassistant.core.event.AddressRef
+import org.disasterrelieveassistant.core.event.ContactKind
+import org.disasterrelieveassistant.core.event.Health
+import org.disasterrelieveassistant.core.event.NeedCategory
+import org.disasterrelieveassistant.core.event.PersonAdded
+import org.disasterrelieveassistant.core.event.PersonContact
+import org.disasterrelieveassistant.core.event.PersonHealthSet
+import org.disasterrelieveassistant.core.event.WhereaboutsKind
+import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.map.AddressIndex
+
+/** Filter van het overzicht Mensen; de kaart gebruikt hetzelfde filter (spec people "Filteren op mensen"). */
+object PeopleFilterHolder {
+    var filter by mutableStateOf(PeopleFilter())
+}
+
+/** Klok voor "geen contact sinds": ververst elke minuut. */
+@Composable
+fun rememberNow(): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis() } }
+    return now
+}
+
+/** Filterpaneel: contact, gezondheid, verblijf, behoefte, groep en kwetsbaarheid. */
+@Composable
+fun PeopleFilterPanel(state: CommunityState) {
+    val f = PeopleFilterHolder.filter
+    fun set(n: PeopleFilter) { PeopleFilterHolder.filter = n }
+    @Composable
+    fun ChipRow(content: @Composable () -> Unit) =
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        ChipRow {
+            Text("Contact", style = MaterialTheme.typography.labelMedium)
+            FilterChip(f.contact == ContactFilter.NEVER, { set(f.copy(contact = if (f.contact == ContactFilter.NEVER) null else ContactFilter.NEVER)) }, { Text("Nooit") })
+            listOf(6, 12, 24, 48).forEach { h ->
+                val on = f.contact == ContactFilter.STALE && f.contactHours == h
+                FilterChip(on, { set(f.copy(contact = if (on) null else ContactFilter.STALE, contactHours = h)) }, { Text("> $h uur of nooit") })
+            }
+        }
+        ChipRow {
+            Text("Gezondheid", style = MaterialTheme.typography.labelMedium)
+            HEALTH_ORDER.forEach { h -> FilterChip(f.health == h, { set(f.copy(health = if (f.health == h) null else h)) }, { Text(Labels.health(h)) }) }
+        }
+        ChipRow {
+            Text("Verblijf", style = MaterialTheme.typography.labelMedium)
+            WHEREABOUTS_ORDER.filter { it != WhereaboutsKind.MARKER }.forEach { w ->
+                FilterChip(f.whereabouts == w, { set(f.copy(whereabouts = if (f.whereabouts == w) null else w, markerId = null)) }, { Text(Labels.whereabouts(w)) })
+            }
+            state.markers.values.filter { it.kind in SHELTER_KINDS }.sortedBy { it.name }.forEach { m ->
+                val on = f.markerId == m.id
+                FilterChip(on, {
+                    set(if (on) f.copy(whereabouts = null, markerId = null) else f.copy(whereabouts = WhereaboutsKind.MARKER, markerId = m.id))
+                }, { Text("${m.name.ifBlank { Labels.whereabouts(WhereaboutsKind.MARKER) }} (${state.peopleAt(m.id).size})") })
+            }
+        }
+        ChipRow {
+            Text("Behoefte", style = MaterialTheme.typography.labelMedium)
+            NeedCategory.entries.forEach { c -> FilterChip(f.need == c, { set(f.copy(need = if (f.need == c) null else c)) }, { Text(Labels.need(c)) }) }
+        }
+        ChipRow {
+            Text("Groep", style = MaterialTheme.typography.labelMedium)
+            state.people.values.map { it.group }.distinct().sorted().forEach { g ->
+                FilterChip(f.group == g, { set(f.copy(group = if (f.group == g) null else g)) }, { Text("$g") })
+            }
+            FilterChip(f.vulnerable, { set(f.copy(vulnerable = !f.vulnerable)) }, { Text("Kwetsbaar") })
+        }
+        if (f.active) TextButton(onClick = { set(PeopleFilter()) }) { Text("Alle filters wissen") }
+    }
+}
+
+/** Hoofdscherm Mensen (spec people "Overzicht Mensen"). */
+@Composable
+fun PeopleTab(repo: Repository, nav: Nav) {
+    val state by repo.state.collectAsState()
+    val me = repo.me ?: return
+    val now = rememberNow()
+    val f = PeopleFilterHolder.filter
+    var query by rememberSaveable { mutableStateOf("") }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    val all = state.people.values
+    val list = all.filter { f.matches(it, now) && (query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)) }
+        .sortedWith(PeopleFilter.ORDER)
+    val mine = state.personOf(me)
+    Scaffold(floatingActionButton = {
+        ExtendedFloatingActionButton(onClick = { nav.go(Screen.PersonNew()) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Persoon") })
+    }) { pad ->
+        LazyColumn(Modifier.fillMaxSize().padding(pad)) {
+            item { SelfCheckCard(repo, state, mine, nav) }
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(query, { query = it }, label = { Text("Naam zoeken") }, singleLine = true, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { showFilters = !showFilters }) { Icon(Icons.Default.FilterAlt, "Filters", tint = if (f.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }
+                }
+            }
+            item {
+                // Snelfilters met aantallen.
+                val quick = listOf(
+                    Triple("Zorg nodig", PeopleFilter(care = true), f.care),
+                    Triple("Onbekend", PeopleFilter(unknown = true), f.unknown),
+                    Triple("Geen contact > 12 uur", PeopleFilter(contact = ContactFilter.STALE, contactHours = 12), f.contact == ContactFilter.STALE && f.contactHours == 12),
+                )
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    quick.forEach { (label, qf, on) ->
+                        val n = all.count { qf.matches(it, now) }
+                        FilterChip(on, { PeopleFilterHolder.filter = if (on) PeopleFilter() else qf }, { Text("$label ($n)") })
+                    }
+                }
+            }
+            if (showFilters) item { PeopleFilterPanel(state) }
+            item {
+                Text(
+                    "${list.size} van ${all.size} mensen" + if (f.active || query.isNotBlank()) " (gefilterd)" else "",
+                    style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(16.dp, 8.dp),
+                )
+            }
+            items(list, key = { it.id }) { p -> PersonRow(state, p) { nav.go(Screen.PersonDetail(p.id)) } }
+            if (all.isEmpty()) item {
+                Hint("Nog niemand ingevoerd. Voer de leden van de gemeenschap in met \"Persoon\", het liefst vóór een ramp.", Modifier.padding(16.dp))
+            }
+            item { VSpace(80.dp) }
+        }
+    }
+}
+
+/** "Hoe gaat het met jou?" voor een hulpverlener die zelf gemeenschapslid is (spec people "Zelf status doorgeven"). */
+@Composable
+private fun SelfCheckCard(repo: Repository, state: CommunityState, mine: Person?, nav: Nav) {
+    if (mine == null) {
+        if (state.people.isNotEmpty()) Hint(
+            "Woon je zelf in de gemeenschap? Zoek jezelf op en kies \"Dit ben ik\"; dan kun je hier je eigen status doorgeven.",
+            Modifier.padding(16.dp, 8.dp),
+        )
+        return
+    }
+    Card(Modifier.fillMaxWidth().padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Hoe gaat het met jou, ${mine.givenName.ifBlank { mine.name }}?", style = MaterialTheme.typography.titleMedium)
+            Hint("Jouw laatste melding: " + (mine.lastContact?.let { ago(it.at.wall) } ?: "nog niet"))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    repo.emit(PersonHealthSet(mine.id, Health.HEALTHY))
+                    repo.emit(PersonContact(mine.id, ContactKind.SELF))
+                }) { Text("Ik ben in orde") }
+                OutlinedButton(onClick = { nav.go(Screen.PersonDetail(mine.id)) }) { Text("Meer doorgeven") }
+            }
+        }
+    }
+}
+
+@Composable
+fun PersonRow(state: CommunityState, p: Person, onClick: () -> Unit) {
+    ListItem(
+        leadingContent = { Box(Modifier.size(18.dp).background(onBackground(severityColor(p.severity)), CircleShape)) },
+        headlineContent = {
+            Text(p.name + if (p.vulnerabilities.isNotEmpty()) "  · ${p.vulnerabilities.joinToString()}" else "", maxLines = 1)
+        },
+        supportingContent = {
+            Column {
+                val health = if (p.health == Health.UNKNOWN) "Gezondheid onbekend" else Labels.health(p.health)
+                val where = if (p.whereabouts.kind == WhereaboutsKind.UNKNOWN) "verblijf onbekend" else whereaboutsText(state, p.whereabouts)
+                Text("$health · $where · Groep ${p.group}", maxLines = 2)
+                if (p.openNeeds.isNotEmpty()) Text(
+                    "Nodig: " + p.openNeeds.joinToString { Labels.need(it.category).lowercase() },
+                    color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, maxLines = 1,
+                )
+            }
+        },
+        trailingContent = { Text(p.lastContact?.let { ago(it.at.wall) } ?: "geen contact", style = MaterialTheme.typography.labelSmall) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/**
+ * Mensen invoeren (spec people "Snelle invoer van mensen"): adres, familienaam, een voornaam per persoon, groep;
+ * "Opslaan en volgende" opent meteen een leeg formulier.
+ */
+@Composable
+fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addressKey: String?) {
+    val state by repo.state.collectAsState()
+    val settings by repo.settings.flow.collectAsState()
+    val initialAddress = remember {
+        addressKey?.let { state.addresses[it]?.ref }
+            ?: if (lat != null && lon != null) runCatching { AddressIndex.nearest(repo, lat, lon)?.toRef() }.getOrNull() else null
+    }
+    var address by remember { mutableStateOf(initialAddress) }
+    // Geprikt punt zonder adres in de index: label zelf invullen.
+    var pinLabel by rememberSaveable { mutableStateOf("") }
+    val pinned = address == null && lat != null && lon != null
+    var family by rememberSaveable { mutableStateOf(familyOf(state, address)) }
+    var given by rememberSaveable { mutableStateOf(listOf("")) }
+    var vulns by rememberSaveable { mutableStateOf(listOf("")) }
+    var group by rememberSaveable { mutableStateOf(settings.lastGroup) }
+    var customGroup by rememberSaveable { mutableStateOf("") }
+    var picking by remember { mutableStateOf(false) }
+    var saved by rememberSaveable { mutableStateOf(0) }
+    val names = given.filter { it.isNotBlank() }.ifEmpty { if (family.isNotBlank()) listOf("") else emptyList() }
+
+    /** Slaat op en geeft (adressleutel, eerste persoon) terug. */
+    fun save(): Pair<String?, String?> {
+        val ref = address ?: if (pinned && pinLabel.isNotBlank()) AddressRef(org.disasterrelieveassistant.core.domain.AddressKeys.pinned(), pinLabel.trim(), lat!!, lon!!) else null
+        var first: String? = null
+        given.forEachIndexed { i, g ->
+            if (g.isBlank() && !(names == listOf("") && i == 0)) return@forEachIndexed
+            val id = newId()
+            val v = vulns.getOrElse(i) { "" }.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            repo.emit(PersonAdded(id, g.trim(), family.trim(), group, v, ref))
+            if (first == null) first = id
+        }
+        repo.settings.update { it.copy(lastGroup = group) }
+        return ref?.key to first
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        SubScreenBar("Mensen invoeren", nav::back)
+        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (saved > 0) Hint("$saved opgeslagen. Vul de volgende in.")
+            Text("Woonadres", style = MaterialTheme.typography.titleSmall)
+            when {
+                address != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(address!!.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    TextButton(onClick = { picking = true }) { Text("Wijzigen") }
+                }
+                pinned -> OutlinedTextField(
+                    pinLabel, { pinLabel = it }, label = { Text("Adres of naam van de plek") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), supportingText = { Text("Niet in de adresindex; het punt op de kaart wordt gebruikt.") },
+                )
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { picking = true }) { Text("Adres zoeken") }
+                    Hint("of zonder adres opslaan", Modifier.align(Alignment.CenterVertically))
+                }
+            }
+            OutlinedTextField(family, { family = it }, label = { Text("Familienaam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            given.forEachIndexed { i, name ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        name,
+                        { v ->
+                            val g = given.toMutableList().also { it[i] = v }
+                            val k = vulns.toMutableList().also { while (it.size < g.size) it += ""; }
+                            // Altijd één leeg veld onderaan; lege tussenvelden verdwijnen.
+                            val keep = g.indices.filter { g[it].isNotEmpty() }
+                            given = keep.map { g[it] } + ""
+                            vulns = keep.map { k[it] } + ""
+                        },
+                        label = { Text("Voornaam ${i + 1}") }, singleLine = true, modifier = Modifier.weight(1.4f),
+                    )
+                    OutlinedTextField(
+                        vulns.getOrElse(i) { "" },
+                        { v -> vulns = vulns.toMutableList().also { while (it.size <= i) it += ""; it[i] = v } },
+                        label = { Text("Kwetsbaar") }, placeholder = { Text("rolstoel, …") }, singleLine = true, modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Text("Groep", style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                (1..12).forEach { g -> FilterChip(group == g, { group = g }, { Text("$g") }) }
+                OutlinedTextField(
+                    customGroup, { customGroup = it.filter(Char::isDigit).take(3); customGroup.toIntOrNull()?.let { g -> group = g } },
+                    label = { Text("Anders") }, singleLine = true, modifier = Modifier.size(width = 96.dp, height = 60.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+            val count = given.count { it.isNotBlank() }.coerceAtLeast(if (family.isNotBlank()) 1 else 0)
+            val ok = count > 0 && !(pinned && pinLabel.isBlank())
+            val where = address?.label ?: pinLabel.trim().takeIf { pinned && it.isNotEmpty() }
+            Hint(if (count > 0) "$count ${if (count == 1) "persoon" else "personen"} in Groep $group" + (where?.let { " op $it" } ?: "") else "Vul een familienaam en per persoon een voornaam in.")
+            Button(onClick = {
+                save()
+                saved += count
+                given = listOf(""); vulns = listOf(""); family = ""; pinLabel = ""; address = null
+            }, enabled = ok, modifier = Modifier.fillMaxWidth()) { Text("Opslaan en volgende") }
+            OutlinedButton(onClick = {
+                val (key, first) = save()
+                when {
+                    key != null -> nav.replace(Screen.AddressDetail(key))
+                    first != null -> nav.replace(Screen.PersonDetail(first))
+                    else -> nav.back()
+                }
+            }, enabled = ok, modifier = Modifier.fillMaxWidth()) { Text("Opslaan") }
+        }
+    }
+    if (picking) AddressPickerDialog(repo, state, "Woonadres", onDismiss = { picking = false }) { ref, _ ->
+        address = ref
+        if (family.isBlank()) family = familyOf(state, ref)
+        picking = false
+    }
+}
+
+/** Familienaam van de bewoners van een bestaand adres, als voorinvulling. */
+private fun familyOf(state: CommunityState, ref: AddressRef?): String =
+    ref?.let { state.addresses[it.key] }?.residents?.mapNotNull { state.people[it]?.familyName?.takeIf(String::isNotBlank) }
+        ?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.key ?: ""

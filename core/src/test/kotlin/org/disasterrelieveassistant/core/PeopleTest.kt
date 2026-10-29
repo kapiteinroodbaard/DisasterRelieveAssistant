@@ -1,0 +1,372 @@
+package org.disasterrelieveassistant.core
+
+import org.disasterrelieveassistant.core.crypto.Identity
+import org.disasterrelieveassistant.core.domain.AddressKeys
+import org.disasterrelieveassistant.core.domain.NameParser
+import org.disasterrelieveassistant.core.domain.Occupancy
+import org.disasterrelieveassistant.core.domain.Projector
+import org.disasterrelieveassistant.core.domain.Severity
+import org.disasterrelieveassistant.core.domain.TaskKind
+import org.disasterrelieveassistant.core.domain.TaskStatus
+import org.disasterrelieveassistant.core.event.AddressCorrected
+import org.disasterrelieveassistant.core.event.AddressRef
+import org.disasterrelieveassistant.core.event.AddressSafetySet
+import org.disasterrelieveassistant.core.event.CommunityCreated
+import org.disasterrelieveassistant.core.event.ContactKind
+import org.disasterrelieveassistant.core.event.Event
+import org.disasterrelieveassistant.core.event.EventBody
+import org.disasterrelieveassistant.core.event.EventCodec
+import org.disasterrelieveassistant.core.event.Health
+import org.disasterrelieveassistant.core.event.HlcClock
+import org.disasterrelieveassistant.core.event.MarkerAdded
+import org.disasterrelieveassistant.core.event.MarkerRemoved
+import org.disasterrelieveassistant.core.event.MemberAdded
+import org.disasterrelieveassistant.core.event.MemberPersonLinked
+import org.disasterrelieveassistant.core.event.NeedAdded
+import org.disasterrelieveassistant.core.event.NeedCategory
+import org.disasterrelieveassistant.core.event.OfferAdded
+import org.disasterrelieveassistant.core.event.PersonAdded
+import org.disasterrelieveassistant.core.event.PersonAddressSet
+import org.disasterrelieveassistant.core.event.PersonContact
+import org.disasterrelieveassistant.core.event.PersonDetailsSet
+import org.disasterrelieveassistant.core.event.PersonHealthSet
+import org.disasterrelieveassistant.core.event.PersonRemoved
+import org.disasterrelieveassistant.core.event.PersonWhereaboutsSet
+import org.disasterrelieveassistant.core.event.Safety
+import org.disasterrelieveassistant.core.event.TaskCompleted
+import org.disasterrelieveassistant.core.event.WhereaboutsKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+/** Personen, afgeleide adressen en hun taken (specs people, households, task-coordination, community-identity). */
+class PeopleTest {
+    private val admin = Identity.generate()
+    private val jan = Identity.generate()
+    private val kees = Identity.generate()
+    private var now = 1_000L
+    private val clock = HlcClock({ now++ })
+    private val events = ArrayList<Event>()
+    private fun emit(who: Identity, body: EventBody) = Event.create(who, clock.tick(), body).also { events += it }
+    private fun state() = Projector.project(events)
+
+    private val kerkstraat = AddressRef(AddressKeys.fromIndex("Kerkstraat", "4", "1234 AB", "Stadje"), "Kerkstraat 4, Stadje", 52.0, 5.0)
+    private val dorpsweg = AddressRef(AddressKeys.fromIndex("Dorpsweg", "12", "1234 AC", "Stadje"), "Dorpsweg 12, Stadje", 52.1, 5.1)
+
+    init {
+        emit(admin, CommunityCreated("c", "C", "Admin"))
+        emit(admin, MemberAdded(jan.id, "Jan"))
+        emit(admin, MemberAdded(kees.id, "Kees"))
+    }
+
+    private fun jansens() {
+        emit(jan, PersonAdded("piet", "Piet", "Jansen", 3, listOf("rolstoel"), kerkstraat))
+        emit(jan, PersonAdded("ria", "Ria", "Jansen", 3, address = kerkstraat))
+    }
+
+    private fun whereabouts(who: Identity, person: String, kind: WhereaboutsKind, markerId: String? = null, withPerson: String? = null) =
+        emit(who, PersonWhereaboutsSet(person, kind, markerId = markerId, withPersonId = withPerson))
+
+    // --- 2.1 events ---
+
+    @Test
+    fun `nieuwe events overleven encode en decode`() {
+        val bodies = listOf(
+            PersonAdded("p", "Piet", "Jansen", 3, listOf("insuline"), kerkstraat),
+            PersonDetailsSet("p", "Pieter", "Jansen", 4, emptyList()),
+            PersonAddressSet("p", null),
+            PersonRemoved("p"),
+            PersonContact("p", ContactKind.CALLED, "via de telefoon"),
+            PersonHealthSet("p", Health.LIGHTLY_INJURED, via = true),
+            PersonWhereaboutsSet("p", WhereaboutsKind.ADDRESS, address = dorpsweg, note = "bij zus"),
+            NeedAdded("n", "p", NeedCategory.MEDICATION, "insuline"),
+            OfferAdded("o", "p", "aggregaat"),
+            AddressSafetySet(kerkstraat.key, Safety.UNSAFE),
+            AddressCorrected(kerkstraat.key, "Kerkstraat 4", 52.0001, 5.0001),
+            MemberPersonLinked(jan.id, "p"),
+        )
+        bodies.forEach { assertEquals(it, EventCodec.decodeBody(EventCodec.encodeBody(it))) }
+    }
+
+    @Test
+    fun `oude huisevents worden overgeslagen`() {
+        jansens()
+        val template = events.last()
+        events += template.copy(type = "house_created", body = """{"type":"house_created","houseId":"h","lat":1.0,"lon":2.0,"address":"x","group":1,"persons":[]}""")
+        assertEquals(setOf("piet", "ria"), state().people.keys)
+    }
+
+    // --- 2.2 adressleutel ---
+
+    @Test
+    fun `adressleutel uit genormaliseerd adres`() {
+        assertEquals(AddressKeys.fromIndex("Kerkstraat", "4", "1234 AB", "Stadje"), AddressKeys.fromIndex("kerkstraat", "4", "1234ab", "STADJE"))
+        assertEquals(AddressKeys.fromIndex("Kerkstraat", "4 a", "", "Stadje"), AddressKeys.fromIndex("kerkstraat  ", "4A", "", " stadje"))
+        assertNotEquals(AddressKeys.fromIndex("Kerkstraat", "4", "", "Stadje"), AddressKeys.fromIndex("Kerkstr.", "4", "", "Stadje"))
+        assertNotEquals(AddressKeys.fromIndex("Kerkstraat", "4", "1234 AB", "Stadje"), AddressKeys.fromIndex("Kerkstraat", "6", "1234 AB", "Stadje"))
+        assertNotEquals(AddressKeys.pinned(), AddressKeys.pinned())
+        assertEquals("Piet Jansen", NameParser.join(" Piet ", "Jansen"))
+        assertEquals("van der Berg", NameParser.familyName("Jan van der Berg"))
+    }
+
+    // --- 2.3 personen ---
+
+    @Test
+    fun `persoon invoeren, wijzigen en zonder adres`() {
+        jansens()
+        emit(kees, PersonAdded("ali", "Ali", "Yilmaz", 5))
+        emit(kees, PersonDetailsSet("piet", "Pieter", "Jansen", 4, listOf("rolstoel", "zuurstof")))
+        val s = state()
+        val piet = s.people["piet"]!!
+        assertEquals("Pieter Jansen", piet.name)
+        assertEquals(4, piet.group)
+        assertEquals(listOf("rolstoel", "zuurstof"), piet.vulnerabilities)
+        assertNull(s.people["ali"]!!.address)
+        assertEquals(Health.UNKNOWN, s.people["ali"]!!.health)
+        assertEquals(WhereaboutsKind.UNKNOWN, s.people["ali"]!!.whereabouts.kind)
+        assertEquals(setOf(kerkstraat.key), s.addresses.keys)
+    }
+
+    @Test
+    fun `alleen een beheerder verwijdert een persoon, met open behoeften`() {
+        jansens()
+        emit(jan, NeedAdded("n1", "piet", NeedCategory.MEDICAL, "wond verzorgen"))
+        emit(kees, PersonRemoved("piet"))
+        assertNotNull(state().people["piet"])
+        emit(admin, PersonRemoved("piet"))
+        val s = state()
+        assertNull(s.people["piet"])
+        assertNull(s.tasks[Projector.needTaskId("n1")])
+        assertEquals(listOf("ria"), s.addresses[kerkstraat.key]!!.residents)
+    }
+
+    // --- 2.4 afgeleide adressen ---
+
+    @Test
+    fun `twee toestellen, hetzelfde adres`() {
+        val viaJan = AddressRef(AddressKeys.fromIndex("Kerkstraat", "4", "1234 AB", "Stadje"), "Kerkstraat 4", 52.0, 5.0)
+        val viaKees = AddressRef(AddressKeys.fromIndex("KERKSTRAAT", "4", "1234AB", "Stadje"), "Kerkstraat 4, Stadje", 52.00001, 5.00001)
+        emit(jan, PersonAdded("piet", "Piet", "Jansen", 3, address = viaJan))
+        emit(kees, PersonAdded("ria", "Ria", "Jansen", 3, address = viaKees))
+        val s = state()
+        assertEquals(1, s.addresses.size)
+        assertEquals(listOf("piet", "ria"), s.addresses.values.single().residents)
+        assertEquals(1, s.tasks.values.count { it.kind == TaskKind.STATUS_CHECK })
+    }
+
+    @Test
+    fun `laatste bewoner verhuist en het adres verdwijnt`() {
+        emit(jan, PersonAdded("tom", "Tom", "de Vries", 2, address = dorpsweg))
+        assertNotNull(state().addresses[dorpsweg.key])
+        emit(jan, PersonAddressSet("tom", kerkstraat))
+        val s = state()
+        assertNull(s.addresses[dorpsweg.key])
+        assertNull(s.tasks[Projector.statusTaskId(dorpsweg.key)])
+        assertEquals(listOf("tom"), s.addresses[kerkstraat.key]!!.residents)
+    }
+
+    @Test
+    fun `correctie geldt voor alle bewoners en pandgegevens blijven bij het adres`() {
+        jansens()
+        emit(kees, AddressCorrected(kerkstraat.key, "Kerkstraat 4 (achterom)", 52.0002, 5.0002))
+        emit(kees, AddressSafetySet(kerkstraat.key, Safety.UNSAFE))
+        val s = state()
+        listOf("piet", "ria").forEach {
+            assertEquals(52.0002, s.people[it]!!.address!!.lat, 0.0)
+            assertEquals("Kerkstraat 4 (achterom)", s.people[it]!!.address!!.label)
+        }
+        assertEquals(Safety.UNSAFE, s.addresses[kerkstraat.key]!!.safety)
+        assertEquals(Health.UNKNOWN, s.people["piet"]!!.health)
+    }
+
+    // --- 2.5 contact en geschiedenis ---
+
+    @Test
+    fun `contactregels`() {
+        jansens()
+        emit(kees, PersonHealthSet("piet", Health.SERIOUSLY_INJURED))
+        emit(jan, PersonHealthSet("ria", Health.HEALTHY, via = true))
+        emit(jan, PersonContact("piet", ContactKind.CALLED))
+        val s = state()
+        assertEquals(ContactKind.CALLED, s.people["piet"]!!.lastContact!!.kind)
+        assertEquals(jan.id, s.people["piet"]!!.lastContact!!.by)
+        assertEquals(ContactKind.VIA_OTHER, s.people["ria"]!!.lastContact!!.kind)
+        emit(admin, PersonAdded("x", "X", "Y", 1))
+        assertNull(state().people["x"]!!.lastContact)
+    }
+
+    @Test
+    fun `geschiedenis per persoon en per adres met auteur`() {
+        jansens()
+        emit(kees, PersonHealthSet("piet", Health.LIGHTLY_INJURED))
+        emit(jan, AddressSafetySet(kerkstraat.key, Safety.SAFE))
+        val s = state()
+        val piet = s.people["piet"]!!
+        assertEquals(listOf("toegevoegd (Groep 3, Kerkstraat 4, Stadje)", "Lichtgewond"), piet.history.map { it.text })
+        assertEquals(kees.id, piet.history.last().author)
+        assertEquals(
+            listOf("Piet Jansen: toegevoegd (Groep 3, Kerkstraat 4, Stadje)", "Ria Jansen: toegevoegd (Groep 3, Kerkstraat 4, Stadje)", "Piet Jansen: Lichtgewond", "pand veilig"),
+            s.addresses[kerkstraat.key]!!.history.map { it.text },
+        )
+    }
+
+    // --- 2.6 bewoondheid, aanwezigen en tellingen ---
+
+    @Test
+    fun `verlaten woning`() {
+        jansens()
+        emit(jan, MarkerAdded("hal", "shelter", "Sporthal", "", 52.2, 5.2))
+        whereabouts(jan, "piet", WhereaboutsKind.MARKER, markerId = "hal")
+        emit(jan, PersonWhereaboutsSet("ria", WhereaboutsKind.ADDRESS, address = dorpsweg, note = "bij haar zus"))
+        val a = state().addresses[kerkstraat.key]!!
+        assertEquals(Occupancy.ABANDONED, a.occupancy)
+        assertEquals(0, a.present.size)
+    }
+
+    @Test
+    fun `logeerders tellen mee als aanwezig`() {
+        jansens()
+        emit(jan, PersonAdded("tom", "Tom", "de Vries", 2, address = dorpsweg))
+        whereabouts(jan, "piet", WhereaboutsKind.HOME)
+        whereabouts(jan, "ria", WhereaboutsKind.HOME)
+        whereabouts(jan, "tom", WhereaboutsKind.WITH_PERSON, withPerson = "ria")
+        val s = state()
+        assertEquals(Occupancy.INHABITED, s.addresses[kerkstraat.key]!!.occupancy)
+        assertEquals(3, s.addresses[kerkstraat.key]!!.present.size)
+        assertEquals(Occupancy.ABANDONED, s.addresses[dorpsweg.key]!!.occupancy)
+    }
+
+    @Test
+    fun `deels bekend en onbekend`() {
+        jansens()
+        assertEquals(Occupancy.UNKNOWN, state().addresses[kerkstraat.key]!!.occupancy)
+        whereabouts(jan, "piet", WhereaboutsKind.AWAY_UNKNOWN)
+        assertEquals(Occupancy.PARTLY_KNOWN, state().addresses[kerkstraat.key]!!.occupancy)
+    }
+
+    @Test
+    fun `sporthal vult zich en opvang opgeheven`() {
+        jansens()
+        emit(jan, MarkerAdded("hal", "shelter", "Sporthal", "", 52.2, 5.2))
+        whereabouts(jan, "piet", WhereaboutsKind.MARKER, markerId = "hal")
+        whereabouts(kees, "ria", WhereaboutsKind.MARKER, markerId = "hal")
+        assertEquals(setOf("piet", "ria"), state().peopleAt("hal").map { it.id }.toSet())
+        emit(admin, MarkerRemoved("hal"))
+        val s = state()
+        assertTrue(s.peopleAt("hal").isEmpty())
+        assertEquals(WhereaboutsKind.UNKNOWN, s.people["piet"]!!.whereabouts.kind)
+        assertEquals("Opvangplek is opgeheven", s.people["piet"]!!.whereabouts.note)
+    }
+
+    @Test
+    fun `ernst van persoon en adres`() {
+        jansens()
+        emit(jan, PersonHealthSet("piet", Health.HEALTHY))
+        emit(jan, PersonHealthSet("ria", Health.HEALTHY))
+        assertEquals(Severity.OK, state().addresses[kerkstraat.key]!!.severity)
+        emit(jan, NeedAdded("n", "ria", NeedCategory.WATER_FOOD, "water"))
+        assertEquals(Severity.WARNING, state().people["ria"]!!.severity)
+        emit(jan, PersonHealthSet("piet", Health.MISSING))
+        assertEquals(Severity.CRITICAL, state().addresses[kerkstraat.key]!!.severity)
+    }
+
+    // --- 3.1 en 3.2 taken ---
+
+    @Test
+    fun `status opnemen per adres rondt zichzelf af en heropent bij een nieuwe bewoner`() {
+        jansens()
+        val id = Projector.statusTaskId(kerkstraat.key)
+        assertEquals("Status opnemen: familie Jansen", state().tasks[id]!!.title)
+        assertEquals(Projector.STATUS_CHECK_DESCRIPTION, state().tasks[id]!!.description)
+        emit(jan, PersonHealthSet("piet", Health.HEALTHY))
+        assertNull(state().tasks[id]!!.completedAt)
+        emit(kees, PersonContact("ria", ContactKind.SEEN))
+        val done = state().tasks[id]!!
+        assertEquals(TaskStatus.DONE, done.status)
+        assertEquals(kees.id, done.completedBy)
+        emit(jan, PersonAdded("tom", "Tom", "Jansen", 3, address = kerkstraat))
+        assertEquals(null, state().tasks[id]!!.completedAt)
+        emit(jan, PersonContact("tom", ContactKind.SEEN))
+        assertEquals(TaskStatus.DONE, state().tasks[id]!!.status)
+    }
+
+    @Test
+    fun `status opnemen afronden over toestellen heen is volgorde-onafhankelijk`() {
+        jansens()
+        emit(jan, PersonContact("piet", ContactKind.SEEN))
+        emit(kees, PersonContact("ria", ContactKind.SEEN))
+        val reference = state()
+        assertEquals(TaskStatus.DONE, reference.tasks[Projector.statusTaskId(kerkstraat.key)]!!.status)
+        val rnd = Random(7)
+        repeat(50) { assertEquals(reference, Projector.project(events.shuffled(rnd))) }
+    }
+
+    @Test
+    fun `behoefte wordt taak met locatie uit verblijf`() {
+        jansens()
+        emit(jan, MarkerAdded("hal", "shelter", "Sporthal", "", 52.2, 5.2))
+        emit(jan, NeedAdded("n", "ria", NeedCategory.SHELTER, "onderdak"))
+        var t = state().tasks[Projector.needTaskId("n")]!!
+        assertEquals(TaskKind.NEED, t.kind)
+        assertEquals("Onderdak: onderdak — Ria Jansen", t.title)
+        assertEquals(52.0, t.lat!!, 0.0)
+        whereabouts(jan, "ria", WhereaboutsKind.MARKER, markerId = "hal")
+        t = state().tasks[Projector.needTaskId("n")]!!
+        assertEquals(52.2, t.lat!!, 0.0)
+        assertTrue(state().people["ria"]!!.openNeeds.isNotEmpty())
+        emit(admin, TaskCompleted(t.id))
+        assertTrue(state().people["ria"]!!.openNeeds.isEmpty())
+        emit(jan, OfferAdded("o", "piet", "aggregaat"))
+        assertEquals(1, state().people["piet"]!!.offers.size)
+        assertEquals(2, state().tasks.size)
+    }
+
+    // --- 4.1 koppelen ---
+
+    @Test
+    fun `hulpverlener koppelen aan een persoon`() {
+        jansens()
+        emit(jan, MemberPersonLinked(jan.id, "piet"))
+        assertEquals(jan.id, state().people["piet"]!!.linkedMember)
+        assertEquals("piet", state().personOf(jan.id)!!.id)
+        // Een ander lid kan niet koppelen en niet overnemen.
+        emit(kees, MemberPersonLinked(jan.id, "ria"))
+        emit(kees, MemberPersonLinked(kees.id, "piet"))
+        assertEquals("piet", state().personOf(jan.id)!!.id)
+        assertNull(state().personOf(kees.id))
+        // Zelf status doorgeven telt als "zelf".
+        emit(jan, PersonHealthSet("piet", Health.HEALTHY))
+        assertEquals(ContactKind.SELF, state().people["piet"]!!.lastContact!!.kind)
+        // Beheerder koppelt om en ontkoppelt.
+        emit(admin, MemberPersonLinked(kees.id, "piet"))
+        assertNull(state().personOf(jan.id))
+        assertEquals("piet", state().personOf(kees.id)!!.id)
+        emit(admin, MemberPersonLinked(kees.id, null))
+        assertFalse(state().people.values.any { it.linkedMember != null })
+    }
+
+    // --- 8.1 prestaties ---
+
+    @Test
+    fun `projectie met 1000 personen blijft snel`() {
+        repeat(1000) { i ->
+            val addr = AddressRef("adr:$i", "Straat ${i / 3}", 52.0 + i * 1e-4, 5.0)
+            val who = if (i % 2 == 0) jan else kees
+            emit(who, PersonAdded("p$i", "Voornaam$i", "Familie${i / 3}", i % 12, address = AddressRef("adr:${i / 3}", addr.label, addr.lat, addr.lon)))
+            emit(who, PersonHealthSet("p$i", Health.entries[i % Health.entries.size]))
+            emit(who, PersonWhereaboutsSet("p$i", if (i % 4 == 0) WhereaboutsKind.AWAY_UNKNOWN else WhereaboutsKind.HOME))
+            if (i % 10 == 0) emit(who, NeedAdded("n$i", "p$i", NeedCategory.WATER_FOOD, "water"))
+        }
+        repeat(3) { Projector.project(events) } // opwarmen
+        val ms = (1..5).map { kotlin.system.measureTimeMillis { Projector.project(events) } }.sorted()[2]
+        val s = state()
+        assertEquals(1000, s.people.size)
+        assertEquals(334, s.addresses.size)
+        assertTrue("projectie duurde $ms ms", ms < 200)
+    }
+}

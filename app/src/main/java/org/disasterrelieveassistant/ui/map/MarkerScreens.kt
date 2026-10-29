@@ -3,8 +3,8 @@ package org.disasterrelieveassistant.ui.map
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,18 +29,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.MarkerKinds
+import org.disasterrelieveassistant.core.domain.PeopleFilter
 import org.disasterrelieveassistant.core.event.MarkerAdded
 import org.disasterrelieveassistant.core.event.MarkerRemoved
 import org.disasterrelieveassistant.core.event.MarkerTextSet
 import org.disasterrelieveassistant.core.event.PhotoRef
+import org.disasterrelieveassistant.core.event.WhereaboutsKind
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.ui.BlobImage
 import org.disasterrelieveassistant.ui.Hint
 import org.disasterrelieveassistant.ui.InfoRow
+import org.disasterrelieveassistant.ui.LocationActions
 import org.disasterrelieveassistant.ui.Nav
+import org.disasterrelieveassistant.ui.SHELTER_KINDS
 import org.disasterrelieveassistant.ui.Screen
 import org.disasterrelieveassistant.ui.SectionTitle
-import org.disasterrelieveassistant.ui.LocationActions
 import org.disasterrelieveassistant.ui.SubScreenBar
 import org.disasterrelieveassistant.ui.newId
 import org.disasterrelieveassistant.ui.rememberPhotoPicker
@@ -113,6 +116,13 @@ fun MarkerDetailScreen(repo: Repository, nav: Nav, id: String) {
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             InfoRow("Type", MarkerKinds.byId(m.kind).label)
             InfoRow("Geplaatst", "${timeText(m.at)} door ${state.memberName(m.author)}")
+            if (m.kind in SHELTER_KINDS) {
+                val here = state.peopleAt(m.id)
+                InfoRow("Verblijven hier", "${here.size} ${if (here.size == 1) "persoon" else "personen"}")
+                if (here.isNotEmpty()) OutlinedButton(onClick = {
+                    nav.showPeople(PeopleFilter(whereabouts = WhereaboutsKind.MARKER, markerId = m.id))
+                }) { Text("Toon wie hier verblijft") }
+            }
             m.photo?.let { p ->
                 BlobImage(repo, p.full, Modifier.fillMaxWidth().height(260.dp).clickable { nav.go(Screen.PhotoView(p, m.name)) }, ContentScale.Crop)
                 Hint("Tik op de foto om te vergroten.")

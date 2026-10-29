@@ -7,13 +7,14 @@ import org.disasterrelieveassistant.core.event.CommunityCreated
 import org.disasterrelieveassistant.core.event.DataCategory
 import org.disasterrelieveassistant.core.event.DataCleared
 import org.disasterrelieveassistant.core.event.Event
+import org.disasterrelieveassistant.core.event.PersonAdded
+import org.disasterrelieveassistant.core.event.NeedCategory
+import org.disasterrelieveassistant.core.event.NeedAdded
+import org.disasterrelieveassistant.core.event.AddressRef
 import org.disasterrelieveassistant.core.event.EventBody
-import org.disasterrelieveassistant.core.event.HelpRequestAdded
 import org.disasterrelieveassistant.core.event.HlcClock
-import org.disasterrelieveassistant.core.event.HouseCreated
 import org.disasterrelieveassistant.core.event.MarkerAdded
 import org.disasterrelieveassistant.core.event.MemberAdded
-import org.disasterrelieveassistant.core.event.PersonInit
 import org.disasterrelieveassistant.core.event.TaskCreated
 import org.disasterrelieveassistant.core.event.TaskDescriptionSet
 import org.disasterrelieveassistant.core.event.WeatherFetched
@@ -38,7 +39,7 @@ class DataManagementTest {
         emit(admin, MemberAdded(rescuer.id, "R"))
     }
 
-    private fun house(id: String) = emit(rescuer, HouseCreated(id, 52.0, 5.0, "Dorpsstraat 1", 1, listOf(PersonInit("p$id", "Jan Jansen"))))
+    private fun house(id: String) = emit(rescuer, PersonAdded("p$id", "Jan", "Jansen", 1, address = AddressRef(id, "Dorpsstraat 1", 52.0, 5.0)))
 
     @Test
     fun `statustaak krijgt een standaardomschrijving`() {
@@ -51,9 +52,9 @@ class DataManagementTest {
     @Test
     fun `coordinator zet omschrijving bij elk taaktype, hulpverlener niet`() {
         house("h")
-        emit(rescuer, HelpRequestAdded("r", "h", "Water nodig"))
+        emit(rescuer, NeedAdded("r", "ph", NeedCategory.WATER_FOOD, "Water nodig"))
         emit(admin, TaskCreated("t", "Zandzakken", ""))
-        val ids = listOf(Projector.statusTaskId("h"), Projector.helpTaskId("r"), "t")
+        val ids = listOf(Projector.statusTaskId("h"), Projector.needTaskId("r"), "t")
         ids.forEach { emit(admin, TaskDescriptionSet(it, "Notitie $it")) }
         emit(rescuer, TaskDescriptionSet("t", "door hulpverlener"))
         val s = state()
@@ -66,10 +67,11 @@ class DataManagementTest {
         emit(rescuer, MarkerAdded("m1", "fire", "", "", 52.0, 5.0))
         emit(admin, TaskCreated("t1", "Oud", ""))
         emit(rescuer, WeatherFetched(52.0, 5.0, 1, emptyList(), emptyList(), emptyList(), false, "test"))
-        emit(admin, DataCleared(listOf(DataCategory.HOUSES, DataCategory.WEATHER)))
+        emit(admin, DataCleared(listOf(DataCategory.PEOPLE, DataCategory.WEATHER)))
         house("h2")
         val s = state()
-        assertEquals(setOf("h2"), s.houses.keys)
+        assertEquals(setOf("ph2"), s.people.keys)
+        assertEquals(setOf("h2"), s.addresses.keys)
         assertNull(s.tasks[Projector.statusTaskId("h1")])
         assertNotNull(s.tasks[Projector.statusTaskId("h2")])
         assertNotNull(s.tasks["t1"])
@@ -81,20 +83,20 @@ class DataManagementTest {
     @Test
     fun `alleen een beheerder kan wissen`() {
         house("h")
-        emit(rescuer, DataCleared(listOf(DataCategory.HOUSES, DataCategory.TASKS, DataCategory.MARKERS)))
+        emit(rescuer, DataCleared(listOf(DataCategory.PEOPLE, DataCategory.TASKS, DataCategory.MARKERS)))
         val s = state()
-        assertEquals(1, s.houses.size)
+        assertEquals(1, s.people.size)
         assertNull(s.dataClearedAt)
     }
 
     @Test
-    fun `taken wissen verwijdert ook openstaande hulpvragen, logboek wissen houdt de wismelding`() {
+    fun `taken wissen sluit ook openstaande behoeften, logboek wissen houdt de wismelding`() {
         house("h")
-        emit(rescuer, HelpRequestAdded("r", "h", "Water nodig"))
+        emit(rescuer, NeedAdded("r", "ph", NeedCategory.WATER_FOOD, "Water nodig"))
         emit(admin, DataCleared(listOf(DataCategory.TASKS, DataCategory.ACTIVITY, "onbekend")))
         val s = state()
         assertTrue(s.tasks.isEmpty())
-        assertTrue(s.houses["h"]!!.helpRequests.isEmpty())
+        assertTrue(s.people["ph"]!!.openNeeds.isEmpty())
         assertEquals(1, s.activity.size)
         assertTrue(s.activity.single().text.startsWith("wiste data"))
     }

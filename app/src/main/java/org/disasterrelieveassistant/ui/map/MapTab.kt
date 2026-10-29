@@ -69,6 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.core.domain.MarkerKinds
+import org.disasterrelieveassistant.core.domain.Occupancy
 import org.disasterrelieveassistant.core.domain.TaskKind
 import org.disasterrelieveassistant.core.domain.TaskStatus
 import org.disasterrelieveassistant.core.location.LocationRecord
@@ -77,9 +78,10 @@ import org.disasterrelieveassistant.map.Address
 import org.disasterrelieveassistant.map.AddressIndex
 import org.disasterrelieveassistant.map.MapPackages
 import org.disasterrelieveassistant.map.PlaceSearch
-import org.disasterrelieveassistant.ui.HouseFilterBar
+import org.disasterrelieveassistant.ui.PeopleFilterPanel
 import org.disasterrelieveassistant.ui.LocalDarkTheme
-import org.disasterrelieveassistant.ui.HouseFilterHolder
+import org.disasterrelieveassistant.ui.PeopleFilterHolder
+import org.disasterrelieveassistant.ui.SHELTER_KINDS
 import org.disasterrelieveassistant.ui.Nav
 import org.disasterrelieveassistant.ui.Screen
 import org.disasterrelieveassistant.ui.ago
@@ -118,14 +120,14 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
-private const val SRC_HOUSES = "dra-houses"
+private const val SRC_ADDRESSES = "dra-addresses"
 private const val SRC_MARKERS = "dra-markers"
 private const val SRC_MEMBERS = "dra-members"
 private const val SRC_TASKS = "dra-tasks"
 
 /** Straatniveau: huizen en straatnamen leesbaar, en binnen het detailpakket (z13–15). */
 private const val ZOOM_ME = 15.0
-private val CLICKABLE = arrayOf("dra-houses", "dra-markers", "dra-members", "dra-tasks")
+private val CLICKABLE = arrayOf("dra-addresses", "dra-markers", "dra-members", "dra-tasks")
 
 /** Gedeelde kaart (specs offline-map, households, map-markers, location-sharing). */
 @Composable
@@ -136,7 +138,7 @@ fun MapTab(repo: Repository, nav: Nav) {
     val locations by repo.locationFlow.collectAsState()
     val settings by repo.settings.flow.collectAsState()
     val blobVersion by repo.blobVersion.collectAsState()
-    val filter = HouseFilterHolder.filter
+    val filter = PeopleFilterHolder.filter
     val ctl = remember { MapController(context, repo, nav) }
     var longPress by remember { mutableStateOf<LatLng?>(null) }
     var showFilters by remember { mutableStateOf(false) }
@@ -213,7 +215,7 @@ fun MapTab(repo: Repository, nav: Nav) {
             } else if (search.length >= 2) {
                 Card { Text(if (state.activeMapPackages.any { it.event.addresses != null }) "Geen adres gevonden" else "Geen adresindex: download een kaartpakket", Modifier.padding(12.dp)) }
             }
-            if (showFilters) Card(Modifier.padding(top = 4.dp)) { HouseFilterBar(state) }
+            if (showFilters) Card(Modifier.padding(top = 4.dp)) { PeopleFilterPanel(state) }
             if (state.activeMapPackages.isEmpty()) {
                 Card(Modifier.padding(top = 4.dp)) {
                     Text(
@@ -253,7 +255,7 @@ fun MapTab(repo: Repository, nav: Nav) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     AddressIndex.nearestLabel(repo, ll.latitude, ll.longitude)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    TextButton(onClick = { longPress = null; nav.go(Screen.HouseNew(ll.latitude, ll.longitude)) }) { Text("Huis toevoegen") }
+                    TextButton(onClick = { longPress = null; nav.go(Screen.PersonNew(ll.latitude, ll.longitude)) }) { Text("Persoon toevoegen") }
                     TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude)) }) { Text("Markering plaatsen") }
                     TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude, photo = true)) }) { Text("Foto pinnen") }
                     if (isAdmin) TextButton(onClick = { longPress = null; nav.go(Screen.TaskNew(ll.latitude, ll.longitude)) }) { Text("Communitytaak hier") }
@@ -347,7 +349,7 @@ private class MapController(private val context: Context, private val repo: Repo
     }
 
     private fun addLayers(s: Style) {
-        listOf(SRC_TASKS, SRC_HOUSES, SRC_MARKERS, SRC_MEMBERS).forEach { s.addSource(GeoJsonSource(it)) }
+        listOf(SRC_TASKS, SRC_ADDRESSES, SRC_MARKERS, SRC_MEMBERS).forEach { s.addSource(GeoJsonSource(it)) }
         val font = textFont(arrayOf("Noto Sans Regular"))
         s.addLayer(
             SymbolLayer("dra-tasks", SRC_TASKS).withProperties(
@@ -355,12 +357,12 @@ private class MapController(private val context: Context, private val repo: Repo
                 textAnchor("top"), textOffset(arrayOf(0f, 1.2f)), textOptional(true), textColor(labelColor), textHaloColor(halo), textHaloWidth(1.5f),
             ),
         )
-        // Huizen: klein huisicoon in de kleur van de ernst.
+        // Adressen: huisicoon per bewoondheid in de kleur van de ernst, met het aantal aanwezigen (design D9).
         s.addLayer(
-            SymbolLayer("dra-houses", SRC_HOUSES).withProperties(iconImage(get("icon")), iconAllowOverlap(true)),
+            SymbolLayer("dra-addresses", SRC_ADDRESSES).withProperties(iconImage(get("icon")), iconAllowOverlap(true), iconOpacity(get("opacity"))),
         )
         s.addLayer(
-            SymbolLayer("dra-houses-label", SRC_HOUSES).withProperties(
+            SymbolLayer("dra-addresses-label", SRC_ADDRESSES).withProperties(
                 textField(get("label")), font, textSize(10f), textAnchor("top"), textOffset(arrayOf(0f, 0.9f)),
                 textOptional(true), textColor(labelColor), textHaloColor(halo), textHaloWidth(1.2f),
             ).also { it.minZoom = 15.5f },
@@ -398,15 +400,19 @@ private class MapController(private val context: Context, private val repo: Repo
         val photos = state.markers.values.mapNotNull { it.photo?.preview }.distinctBy { it.hash }
             .associate { ref -> ref.hash to loadBlobBitmap(repo, ref, 256)?.let { photoIcon(it.asAndroidBitmap()) } }
         val s = style ?: return
-        val filter = HouseFilterHolder.filter
-        val houses = state.houses.values.filter { filter.matches(it) }.map { h ->
-            val color = severityColor(h.severity)
-            val iconId = "house-${hex(color)}"
-            ensureImage(s, iconId) { houseIcon(color.toArgb()) }
-            Feature.fromGeometry(Point.fromLngLat(h.lon, h.lat)).apply {
-                addStringProperty("kind", "house"); addStringProperty("id", h.id)
+        val filter = PeopleFilterHolder.filter
+        val nowMs = System.currentTimeMillis()
+        val addresses = state.addresses.values.map { a ->
+            val color = severityColor(a.severity)
+            val count = a.present.size.coerceAtMost(10)
+            val iconId = "adr-${a.occupancy}-${hex(color)}-$count"
+            ensureImage(s, iconId) { addressIcon(a.occupancy, color.toArgb(), a.present.size) }
+            val families = a.residents.mapNotNull { state.people[it]?.familyName?.takeIf(String::isNotBlank) }.distinctBy { it.lowercase() }
+            Feature.fromGeometry(Point.fromLngLat(a.lon, a.lat)).apply {
+                addStringProperty("kind", "address"); addStringProperty("id", a.key)
                 addStringProperty("icon", iconId)
-                addStringProperty("label", h.familyName.ifBlank { h.address })
+                addNumberProperty("opacity", if (!filter.active || filter.matches(a, state.people, nowMs)) 1.0 else 0.25)
+                addStringProperty("label", families.joinToString(" / ").ifBlank { a.label })
             }
         }
         val markers = state.markers.values.map { mk ->
@@ -418,7 +424,10 @@ private class MapController(private val context: Context, private val repo: Repo
             val usedIcon = if (mk.photo != null && iconId !in addedImages) "kind-photo" else iconId
             Feature.fromGeometry(Point.fromLngLat(mk.lon, mk.lat)).apply {
                 addStringProperty("kind", "marker"); addStringProperty("id", mk.id)
-                addStringProperty("icon", usedIcon); addStringProperty("name", mk.name)
+                addStringProperty("icon", usedIcon)
+                // Opvangplekken tonen hoeveel mensen er verblijven (spec map-markers).
+                val here = if (mk.kind in SHELTER_KINDS) state.peopleAt(mk.id).size else 0
+                addStringProperty("name", if (here > 0) "${mk.name.ifBlank { "Opvang" }} ($here)" else mk.name)
             }
         }
         ensureImage(s, "task") { taskIcon() }
@@ -440,7 +449,7 @@ private class MapController(private val context: Context, private val repo: Repo
                 addStringProperty("label", when { r.paused -> "$name · gepauzeerd"; stale -> "$name · ${ageShort(now - r.time)}"; else -> name })
             }
         }
-        s.getSourceAs<GeoJsonSource>(SRC_HOUSES)?.setGeoJson(FeatureCollection.fromFeatures(houses))
+        s.getSourceAs<GeoJsonSource>(SRC_ADDRESSES)?.setGeoJson(FeatureCollection.fromFeatures(addresses))
         s.getSourceAs<GeoJsonSource>(SRC_MARKERS)?.setGeoJson(FeatureCollection.fromFeatures(markers))
         s.getSourceAs<GeoJsonSource>(SRC_TASKS)?.setGeoJson(FeatureCollection.fromFeatures(tasks))
         s.getSourceAs<GeoJsonSource>(SRC_MEMBERS)?.setGeoJson(FeatureCollection.fromFeatures(members))
@@ -460,7 +469,7 @@ private class MapController(private val context: Context, private val repo: Repo
         if (f == null || id == null) { onMemberClick(null); return false }
         if (f.getStringProperty("kind") != "member") onMemberClick(null)
         when (f.getStringProperty("kind")) {
-            "house" -> nav.go(Screen.HouseDetail(id))
+            "address" -> nav.go(Screen.AddressDetail(id))
             "marker" -> nav.go(Screen.MarkerDetail(id))
             "task" -> nav.go(Screen.TaskDetail(id))
             "member" -> onMemberClick(id)
@@ -483,7 +492,7 @@ private class MapController(private val context: Context, private val repo: Repo
         val pkg = state.activeMapPackages.maxByOrNull { it.event.createdAt }
         m.cameraPosition = when {
             state.settings.location != null -> state.settings.location!!.let { position(it.lat, it.lon, ZOOM_ME) }
-            state.houses.isNotEmpty() -> state.houses.values.first().let { position(it.lat, it.lon, ZOOM_ME) }
+            state.addresses.isNotEmpty() -> state.addresses.values.first().let { position(it.lat, it.lon, ZOOM_ME) }
             pkg != null -> position((pkg.bbox.south + pkg.bbox.north) / 2, (pkg.bbox.west + pkg.bbox.east) / 2, 14.0)
             else -> position(52.1, 5.1, 7.0)
         }
@@ -544,24 +553,56 @@ private class MapController(private val context: Context, private val repo: Repo
         return bmp
     }
 
-    /** Rond icoon in de ernstkleur met een wit huisje erin. */
-    private fun houseIcon(color: Int): Bitmap {
-        val size = 52
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    /**
+     * Adresicoon (design D9): rond in de ernstkleur met een huisje. Bewoond = gevuld, verlaten = alleen een rand,
+     * deels bekend = half gevuld, onbekend = gevuld met een vraagteken. Rechtsonder het aantal aanwezigen.
+     */
+    private fun addressIcon(occupancy: Occupancy, color: Int, present: Int): Bitmap {
+        val size = 60
+        val r = 24f
+        val cx = 26f
+        val cy = 30f
+        // Op 1,6× getekend: goed aan te tikken, ook met handschoenen.
+        val scale = 1.6f
+        val bmp = Bitmap.createBitmap((size * scale).toInt(), (size * scale).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
+        c.scale(scale, scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.color = android.graphics.Color.WHITE
-        c.drawCircle(size / 2f, size / 2f, size / 2f, p)
+        c.drawCircle(cx, cy, r, p)
         p.color = color
-        c.drawCircle(size / 2f, size / 2f, size / 2f - 3, p)
-        p.color = android.graphics.Color.WHITE
-        val roof = android.graphics.Path().apply {
-            moveTo(size / 2f, 11f); lineTo(size - 11f, 26f); lineTo(11f, 26f); close()
+        when (occupancy) {
+            Occupancy.INHABITED, Occupancy.UNKNOWN -> c.drawCircle(cx, cy, r - 3, p)
+            Occupancy.PARTLY_KNOWN -> c.drawArc(RectF(cx - r + 3, cy - r + 3, cx + r - 3, cy + r - 3), 90f, 180f, true, p)
+            Occupancy.ABANDONED -> Unit
         }
-        c.drawPath(roof, p)
-        c.drawRect(16f, 25f, size - 16f, size - 12f, p)
-        p.color = color
-        c.drawRect(size / 2f - 4, 32f, size / 2f + 4, size - 12f, p) // deur
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 4f
+        c.drawCircle(cx, cy, r - 3, p)
+        p.style = Paint.Style.FILL
+        if (occupancy == Occupancy.UNKNOWN) {
+            p.color = android.graphics.Color.WHITE
+            p.textSize = 28f; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
+            c.drawText("?", cx, cy + 10, p)
+        } else {
+            p.color = when (occupancy) {
+                Occupancy.INHABITED -> android.graphics.Color.WHITE
+                Occupancy.PARTLY_KNOWN -> android.graphics.Color.DKGRAY
+                else -> color
+            }
+            val roof = android.graphics.Path().apply { moveTo(cx, cy - 15); lineTo(cx + 14, cy - 2); lineTo(cx - 14, cy - 2); close() }
+            c.drawPath(roof, p)
+            c.drawRect(cx - 9, cy - 3, cx + 9, cy + 13, p)
+        }
+        if (present > 0) {
+            p.color = android.graphics.Color.WHITE
+            c.drawCircle(size - 13f, size - 13f, 12f, p)
+            p.color = 0xFF212121.toInt()
+            c.drawCircle(size - 13f, size - 13f, 10f, p)
+            p.color = android.graphics.Color.WHITE
+            p.textSize = 14f; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
+            c.drawText(if (present > 9) "9+" else "$present", size - 13f, size - 8f, p)
+        }
         return bmp
     }
 

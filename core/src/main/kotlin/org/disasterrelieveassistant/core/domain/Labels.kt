@@ -1,14 +1,16 @@
 package org.disasterrelieveassistant.core.domain
 
+import org.disasterrelieveassistant.core.event.ContactKind
 import org.disasterrelieveassistant.core.event.Health
+import org.disasterrelieveassistant.core.event.NeedCategory
 import org.disasterrelieveassistant.core.event.Role
 import org.disasterrelieveassistant.core.event.Safety
+import org.disasterrelieveassistant.core.event.WhereaboutsKind
 
 /** Nederlandse labels voor de vaste waarden. */
 object Labels {
     fun safety(s: Safety) = when (s) {
         Safety.UNKNOWN -> "Onbekend"
-        Safety.EVACUATED -> "Geëvacueerd"
         Safety.SAFE -> "Veilig"
         Safety.UNSAFE -> "Onveilig"
     }
@@ -20,6 +22,38 @@ object Labels {
         Health.SERIOUSLY_INJURED -> "Zwaargewond"
         Health.DECEASED -> "Overleden"
         Health.MISSING -> "Vermist"
+    }
+
+    fun contact(k: ContactKind) = when (k) {
+        ContactKind.SEEN -> "Gezien"
+        ContactKind.CALLED -> "Gebeld"
+        ContactKind.VIA_OTHER -> "Via een ander"
+        ContactKind.SELF -> "Zelf doorgegeven"
+    }
+
+    fun whereabouts(w: WhereaboutsKind) = when (w) {
+        WhereaboutsKind.UNKNOWN -> "Onbekend"
+        WhereaboutsKind.HOME -> "Thuis"
+        WhereaboutsKind.MARKER -> "Opvangplek"
+        WhereaboutsKind.WITH_PERSON -> "Bij iemand"
+        WhereaboutsKind.ADDRESS -> "Ander adres"
+        WhereaboutsKind.AWAY_UNKNOWN -> "Weg, onbekend waar"
+    }
+
+    fun need(c: NeedCategory) = when (c) {
+        NeedCategory.MEDICAL -> "Medisch"
+        NeedCategory.MEDICATION -> "Medicatie"
+        NeedCategory.WATER_FOOD -> "Water en voedsel"
+        NeedCategory.SHELTER -> "Onderdak"
+        NeedCategory.TRANSPORT -> "Vervoer"
+        NeedCategory.OTHER -> "Overig"
+    }
+
+    fun occupancy(o: Occupancy) = when (o) {
+        Occupancy.INHABITED -> "Bewoond"
+        Occupancy.ABANDONED -> "Verlaten"
+        Occupancy.PARTLY_KNOWN -> "Deels bekend"
+        Occupancy.UNKNOWN -> "Onbekend"
     }
 
     fun role(r: Role) = when (r) {
@@ -36,7 +70,7 @@ object Labels {
 
     fun taskKind(k: TaskKind) = when (k) {
         TaskKind.STATUS_CHECK -> "Status opnemen"
-        TaskKind.HELP_REQUEST -> "Hulpvraag"
+        TaskKind.NEED -> "Behoefte"
         TaskKind.COMMUNITY -> "Communitytaak"
     }
 

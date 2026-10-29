@@ -1,0 +1,72 @@
+# Tasks
+
+## 1. Voorbereiding
+
+- [x] 1.1 Archiveer of sync `add-disaster-coordination-app` zodat `openspec/specs/` de capabilities households, task-coordination, community-identity en map-markers bevat; verifieer met `openspec list --specs` en `openspec validate people-centric-community`
+
+## 2. Datamodel en events (core)
+
+- [x] 2.1 Voeg de nieuwe events uit design D3 toe aan `EventBody` en verwijder de huisgerichte events; verifieer met een round-trip-test (encode/decode) per nieuw event en dat een log met een oud `house_created` zonder fout geprojecteerd wordt
+- [x] 2.2 Implementeer de adressleutel (D1) met normalisatie op postcode+huisnummer of straat+huisnummer+plaats; verifieer met unit-tests voor gelijke sleutels bij verschillende schrijfwijzen ("Kerkstr. 4" niet gelijk, "kerkstraat  4" wel) en verschillende sleutels voor verschillende huisnummers
+- [x] 2.3 Vervang `House`/`Person` in `CommunityState` door `Person` (met contact, gezondheid, verblijf, behoeften, aanbod, kwetsbaarheden, groep, adres) en een afgeleide `Address`; projecteer persoonsevents in `Projector`; verifieer met tests voor invoeren, wijzigen, verwijderen (alleen beheerder) en persoon zonder adres
+- [x] 2.4 Leid adressen af uit woonadressen (D2): ontstaan, verdwijnen, positiecorrectie voor alle bewoners, pandveiligheid en foto's op de sleutel; verifieer met tests "twee toestellen, hetzelfde adres", "laatste bewoner verhuist" en "correctie wint"
+- [x] 2.5 Implementeer contactregels (D4) en geschiedenis per persoon en per adres; verifieer met tests dat gezondheid/verblijf contact geven, "via een ander" niet als gezien telt, en dat de tijdlijn auteur en tijdstip toont
+- [x] 2.6 Bereken bewoondheid, aanwezigen en ernst per adres en tellingen per opvangpin (D5); verifieer met de spec-scenario's "Verlaten woning", "Logeerders", "Sporthal vult zich" en "Opvang opgeheven"
+
+## 3. Taken (core)
+
+- [x] 3.1 Maak "status opnemen" per adres met automatisch afronden en heropenen (D6) en de nieuwe standaardomschrijving; verifieer met tests "Nieuw adres zonder contact", "Laatste bewoner gesproken" en "Nieuwe bewoner erbij"
+- [x] 3.2 Maak behoeften tot taken (`NEED`, D7) met locatie uit verblijf of woonadres; verifieer met test "Behoefte wordt taak" en dat WIP-limiet en taakomschrijving blijven werken
+- [x] 3.3 Pas `DataCleared` aan naar categorie `people` (D10) inclusief koppelingen en behoeftetaken; verifieer met een aangepaste `DataManagementTest`
+- [x] 3.4 Werk `WantedBlobs` bij voor foto's per adres; verifieer met de bestaande sync-tests en een test dat een adresfoto gewenst is
+
+## 4. Identiteit (core + app)
+
+- [x] 4.1 Implementeer `member_person_linked` met autorisatie (zelf of beheerder, één hulpverlener per persoon); verifieer met tests voor koppelen, ontkoppelen door beheerder en geweigerde koppeling door een ander lid
+- [x] 4.2 Voeg "Dit ben ik" toe op het persoonsscherm en koppelen/ontkoppelen op het scherm Hulpverleners; verifieer op de emulator dat de koppeling na herstart zichtbaar blijft
+
+## 5. Invoer en schermen (app)
+
+- [x] 5.1 Bouw het invoerformulier (adres zoeken of prikken, "zelfde adres als", familienaam, voornaamvelden, groep, kwetsbaarheden, "Opslaan en volgende"); verifieer op de emulator het scenario "Ledenlijst vooraf invoeren"
+- [x] 5.2 Bouw het persoonsscherm met de vier statussen als grote knoppen, behoeften, aanbod, kwetsbaarheden en tijdlijn; verifieer op de emulator dat alle keuzes zichtbaar zijn zonder horizontaal scrollen
+- [x] 5.3 Vervang het huisscherm door het adresbezoek (pandveiligheid, per bewoner contact/gezondheid/verblijf, behoeften, "Bezoek afronden", ingeklapte foto's en tijdlijn); verifieer op de emulator het scenario "Bezoek afronden legt contact vast"
+- [x] 5.4 Bouw het scherm Mensen met sortering op zorg, snelfilters met aantallen en het filterpaneel (contact nooit/langer dan X uur, gezondheid, verblijf, behoefte, groep, kwetsbaar); verifieer met unit-tests op de filterfunctie en op de emulator "Wie heeft niemand gesproken"
+- [x] 5.5 Vervang het tabblad Huizen door Mensen en voeg de kaart "Hoe gaat het met jou?" met "Ik ben in orde" toe voor gekoppelde hulpverleners; verifieer op de emulator het scenario "Hulpverlener meldt zich"
+- [x] 5.6 Pas de gevarenzone-labels aan ("Mensen en adressen (met hun taken en foto's)"); verifieer op de emulator dat wissen personen, adressen en koppelingen verwijdert
+
+## 6. Kaart (app)
+
+- [x] 6.1 Vervang de huizenlaag door de afgeleide adreslaag met iconen per bewoondheid, kleur per ernst en getal voor aanwezigen (D9); verifieer op de emulator dat een adres verschijnt bij de eerste bewoner en verdwijnt bij verhuizen
+- [x] 6.2 Toon tellingen bij opvang-, verzamel- en EHBO-pins en leid het aantikken naar het gefilterde overzicht Mensen; verifieer op de emulator "Sporthal vult zich"
+- [x] 6.3 Laat het Mensen-filter doorwerken op de kaart; verifieer op de emulator dat adressen zonder treffers gedimd worden
+- [x] 6.4 Lang drukken op de kaart biedt "Persoon toevoegen op dit adres" in plaats van "Huis toevoegen"; verifieer op de emulator
+
+## 7. Documentatie en specs
+
+- [x] 7.1 Werk `CLAUDE.md` (architectuur: personen en afgeleide adressen) en de helpteksten bij; verifieer door de teksten na te lezen op de emulator en `openspec validate people-centric-community`
+
+## 8. Integratie
+
+- [x] 8.1 Draai `./gradlew test` inclusief de 30-nodes-simulatie met personen en een projectietest met 1000 personen; verifieer dat alles slaagt en de projectie binnen 200 ms blijft op de JVM
+- [x] 8.2 Bouw 2.0.0 met `scripts/release.sh major` en speel op de emulator een volledige ronde: tien personen invoeren, twee adressen bezoeken, verblijf in de sporthal, behoefte tot taak, filteren in Mensen; verifieer dat alle stappen werken en de APK in `~/Sync/apps/Apks` staat — gespeeld op de emulator in kleinere vorm: twee personen op een geprikt adres, één bezoek, verblijf in de Sporthal, behoefte als taak, filter op kaart en lijst, gevarenzone
+
+## 9. Overgenomen uit `add-disaster-coordination-app` en herbeoordeeld
+
+Deze taken stonden open in de vorige change. Omdat het datamodel in 2.0.0 ingrijpend verandert, worden ze één keer
+uitgevoerd op de 2.0.0-build in plaats van op 1.x. Transporttests (LAN, Bluetooth, Wi-Fi Aware) zijn inhoudelijk
+ongewijzigd, want het sync-protocol verandert niet; tests die communitydata controleren zijn herschreven voor personen
+en adressen. Alles behalve 9.1 en 9.2 vraagt twee of meer echte telefoons.
+
+- [ ] 9.1 (was 1.3, ongewijzigd) Controleer dat `LICENSE` (GPL-3.0-or-later) aanwezig is en dat de CI-workflow build, unit-tests en `checkNoProprietaryDeps` draait; verifieer dat CI groen is na een push
+- [ ] 9.2 (was 16.3, ongewijzigd) Bereid de F-Droid-metadata voor; verifieer een reproduceerbare build met `fdroid build` lokaal
+- [ ] 9.3 (nieuw) Offline invoer op twee toestellen: beide voeren een bewoner in op hetzelfde adres uit de adresindex, met elk een eigen kaartpakket; verifieer na synchronisatie één adres met twee bewoners en één icoon op beide toestellen
+- [ ] 9.4 (was 17.1, herschreven) Toetreden: een nieuw toestel scant de uitnodiging, ontvangt via synchronisatie alle personen, adressen en taken, en de nieuwe hulpverlener koppelt zich met "Dit ben ik"; verifieer dat het overzicht Mensen en de kaart gelijk zijn aan het andere toestel
+- [ ] 9.5 (was 17.2 en 17.3, ongewijzigd) LAN: twee toestellen op een router zonder internet vinden elkaar automatisch en synchroniseren; op een router met client-isolatie werkt verbinden via netwerk-QR en "test verbinding"; verifieer de laatste sync op het synchronisatiescherm
+- [ ] 9.6 (was 17.4 en 17.5, ongewijzigd) Bluetooth: toestellen met gelijke digest verbinden niet, met verschillende digest wel; overdracht van events en een blob van 5 MB; verifieer en noteer de doorvoer
+- [ ] 9.7 (was 17.6, ongewijzigd) Wi-Fi Aware: twee ondersteunde toestellen synchroniseren zonder router; verifieer de laatste sync met soort Wi-Fi Aware
+- [ ] 9.8 (was 17.7, ongewijzigd) Een nieuw toestel ontvangt het kaartpakket via Bluetooth en toont het overzicht voordat het detail binnen is; verifieer visueel
+- [ ] 9.9 (was 17.8, uitgebreid) Statusupdate-verzoek komt als notificatie bij de hulpverlener en de coordinator ziet ontvangen/beantwoord; daarnaast komt "Ik ben in orde" van een gekoppelde hulpverlener na synchronisatie bij de coordinator aan; verifieer beide op twee toestellen
+- [ ] 9.10 (was 17.9, ongewijzigd) Eigen wifi-netwerk: een tweede toestel verbindt via de QR, opent de link en installeert de 2.0.0-APK; verifieer de versie onder Over Rampenhulp
+- [ ] 9.11 (nieuw) Status opnemen afronden over toestellen heen: hulpverlener A legt contact met Piet vast, hulpverlener B offline met Ria; verifieer dat na synchronisatie de taak "status opnemen" voor dat adres op alle toestellen afgerond is
+- [ ] 9.12 (was 17.11, herschreven) Aardbevingsscenario met minstens 4 toestellen: het centrum (op de router) heeft de ledenlijst vooraf ingevoerd; een fietser legt per adres contact, gezondheid en verblijf vast; bewoners verhuizen naar de opvangpin "Sporthal"; een graafploeg zonder router meldt een behoefte; een nieuw toestel ontvangt app, kaart en mensen; verifieer dat personen, bewoondheid, aantallen bij de Sporthal en de taken op alle toestellen convergeren
+- [ ] 9.13 (was 17.12, ongewijzigd) Meet het batterijverbruik over 2 uur actieve inzet (locatie 1 min, sync aan) op de 2.0.0-build en leg het resultaat vast

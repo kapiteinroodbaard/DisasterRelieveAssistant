@@ -10,8 +10,17 @@ import kotlinx.serialization.serializer
 sealed class EventBody
 
 enum class Role { ADMIN, RESCUER }
-enum class Safety { UNKNOWN, EVACUATED, SAFE, UNSAFE }
+/** Veiligheid van een pand (spec households). Of mensen geëvacueerd zijn volgt uit hun verblijf. */
+enum class Safety { UNKNOWN, SAFE, UNSAFE }
 enum class Health { UNKNOWN, HEALTHY, LIGHTLY_INJURED, SERIOUSLY_INJURED, DECEASED, MISSING }
+
+/** Hoe er contact was met een persoon (spec people). */
+enum class ContactKind { SEEN, CALLED, VIA_OTHER, SELF }
+
+/** Soort verblijfplaats van een persoon (spec people). */
+enum class WhereaboutsKind { UNKNOWN, HOME, MARKER, WITH_PERSON, ADDRESS, AWAY_UNKNOWN }
+
+enum class NeedCategory { MEDICAL, MEDICATION, WATER_FOOD, SHELTER, TRANSPORT, OTHER }
 
 /** Verwijzing naar een content-addressed blob (design D6). */
 @Serializable
@@ -31,8 +40,12 @@ data class BBox(val south: Double, val west: Double, val north: Double, val east
     }
 }
 
+/**
+ * Verwijzing naar een adres (design D1, D2): [key] groepeert bewoners, label en positie reizen mee zodat het adres
+ * zonder apart event kan ontstaan.
+ */
 @Serializable
-data class PersonInit(val personId: String, val name: String)
+data class AddressRef(val key: String, val label: String, val lat: Double, val lon: Double)
 
 // --- Community en lidmaatschap (spec community-identity) ---
 
@@ -59,59 +72,75 @@ data class CommunitySettings(
 @Serializable @SerialName("community_location_set")
 data class CommunityLocationSet(val lat: Double, val lon: Double, val label: String, val radiusKm: Double) : EventBody()
 
-// --- Huizen en personen (spec households) ---
-
-@Serializable @SerialName("house_created")
-data class HouseCreated(
-    val houseId: String,
-    val lat: Double,
-    val lon: Double,
-    val address: String,
-    val group: Int,
-    val persons: List<PersonInit>,
-) : EventBody()
-
-@Serializable @SerialName("house_location_set")
-data class HouseLocationSet(val houseId: String, val lat: Double, val lon: Double, val address: String) : EventBody()
-
-@Serializable @SerialName("house_group_set")
-data class HouseGroupSet(val houseId: String, val group: Int) : EventBody()
-
-@Serializable @SerialName("house_safety_set")
-data class HouseSafetySet(val houseId: String, val safety: Safety) : EventBody()
-
-@Serializable @SerialName("house_contact")
-data class HouseContact(val houseId: String, val note: String = "") : EventBody()
+// --- Mensen en adressen (spec people, households) ---
 
 @Serializable @SerialName("person_added")
-data class PersonAdded(val houseId: String, val personId: String, val name: String) : EventBody()
+data class PersonAdded(
+    val personId: String,
+    val givenName: String,
+    val familyName: String,
+    val group: Int,
+    val vulnerabilities: List<String> = emptyList(),
+    val address: AddressRef? = null,
+) : EventBody()
 
-@Serializable @SerialName("person_renamed")
-data class PersonRenamed(val personId: String, val name: String) : EventBody()
+/** Vervangt naam, groep en kwetsbaarheden (niet het adres). */
+@Serializable @SerialName("person_details_set")
+data class PersonDetailsSet(
+    val personId: String,
+    val givenName: String,
+    val familyName: String,
+    val group: Int,
+    val vulnerabilities: List<String> = emptyList(),
+) : EventBody()
 
-@Serializable @SerialName("person_health_set")
-data class PersonHealthSet(val personId: String, val health: Health) : EventBody()
+@Serializable @SerialName("person_address_set")
+data class PersonAddressSet(val personId: String, val address: AddressRef?) : EventBody()
 
-@Serializable @SerialName("person_notes_set")
-data class PersonNotesSet(val personId: String, val notes: String) : EventBody()
-
+/** Alleen door een beheerder. */
 @Serializable @SerialName("person_removed")
 data class PersonRemoved(val personId: String) : EventBody()
 
-@Serializable @SerialName("help_request_added")
-data class HelpRequestAdded(val requestId: String, val houseId: String, val text: String) : EventBody()
+@Serializable @SerialName("person_contact")
+data class PersonContact(val personId: String, val kind: ContactKind, val note: String = "") : EventBody()
 
-@Serializable @SerialName("help_offer_added")
-data class HelpOfferAdded(val offerId: String, val houseId: String, val text: String) : EventBody()
+/** Geldt ook als contact (gezien), of als contact via een ander als [via] waar is (design D4). */
+@Serializable @SerialName("person_health_set")
+data class PersonHealthSet(val personId: String, val health: Health, val via: Boolean = false) : EventBody()
 
-@Serializable @SerialName("help_offer_removed")
-data class HelpOfferRemoved(val offerId: String) : EventBody()
+@Serializable @SerialName("person_whereabouts_set")
+data class PersonWhereaboutsSet(
+    val personId: String,
+    val kind: WhereaboutsKind,
+    val markerId: String? = null,
+    val withPersonId: String? = null,
+    val address: AddressRef? = null,
+    val note: String = "",
+    val via: Boolean = false,
+) : EventBody()
 
-@Serializable @SerialName("house_photo_added")
-data class HousePhotoAdded(val photoId: String, val houseId: String, val photo: PhotoRef, val caption: String = "") : EventBody()
+@Serializable @SerialName("need_added")
+data class NeedAdded(val needId: String, val personId: String, val category: NeedCategory, val text: String) : EventBody()
 
-@Serializable @SerialName("houses_merged")
-data class HousesMerged(val keepId: String, val mergedId: String) : EventBody()
+@Serializable @SerialName("offer_added")
+data class OfferAdded(val offerId: String, val personId: String, val text: String) : EventBody()
+
+@Serializable @SerialName("offer_removed")
+data class OfferRemoved(val offerId: String) : EventBody()
+
+@Serializable @SerialName("address_safety_set")
+data class AddressSafetySet(val key: String, val safety: Safety) : EventBody()
+
+@Serializable @SerialName("address_photo_added")
+data class AddressPhotoAdded(val photoId: String, val key: String, val photo: PhotoRef, val caption: String = "") : EventBody()
+
+/** Positie of label van een adres corrigeren, voor alle bewoners. */
+@Serializable @SerialName("address_corrected")
+data class AddressCorrected(val key: String, val label: String, val lat: Double, val lon: Double) : EventBody()
+
+/** Hulpverlener koppelen aan een persoon (of ontkoppelen met null); door het lid zelf of een beheerder. */
+@Serializable @SerialName("member_person_linked")
+data class MemberPersonLinked(val member: String, val personId: String?) : EventBody()
 
 // --- Kaartmarkeringen (spec map-markers) ---
 
@@ -231,7 +260,8 @@ object DataCategory {
     const val WEATHER = "weather"
     const val TASKS = "tasks"
     const val MARKERS = "markers"
-    const val HOUSES = "houses"
+    /** Mensen, adressen, koppelingen en hun taken. */
+    const val PEOPLE = "people"
     const val ACTIVITY = "activity"
 }
 

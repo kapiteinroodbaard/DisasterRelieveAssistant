@@ -17,22 +17,8 @@ object Geo {
     }
 }
 
-/**
- * Snel invoeren van bewoners in één veld (spec households "Huis toevoegen"):
- * "Jansen: Piet, Ria, Tom" → Piet Jansen, Ria Jansen, Tom Jansen. Zonder dubbelepunt is elke naam los.
- */
+/** Namen van personen (spec people). */
 object NameParser {
-    fun parse(input: String): List<String> {
-        val text = input.trim()
-        if (text.isEmpty()) return emptyList()
-        val idx = text.indexOf(':')
-        if (idx < 0) return text.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }
-        val family = text.substring(0, idx).trim()
-        val given = text.substring(idx + 1).split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }
-        if (given.isEmpty()) return listOf(family).filter { it.isNotEmpty() }
-        return given.map { if (family.isEmpty()) it else "$it $family" }
-    }
-
     private val PREFIXES = setOf(
         "van", "de", "der", "den", "het", "'t", "te", "ter", "ten", "in", "op", "aan", "bij", "uit", "d'", "l'",
         "la", "le", "du", "da", "di", "del", "dos", "von", "zu", "vd", "v.d.", "el", "al",
@@ -51,30 +37,27 @@ object NameParser {
 
     /** Volledige naam uit aparte velden: ("Piet", "Jansen") → "Piet Jansen"; zonder voornaam alleen de familienaam. */
     fun join(given: String, family: String): String = listOf(given.trim(), family.trim()).filter { it.isNotEmpty() }.joinToString(" ")
-
-    /** Omgekeerd van [join]: "Jan van der Berg" → ("Jan", "van der Berg"); één woord is de familienaam. */
-    fun split(fullName: String): Pair<String, String> {
-        val full = fullName.trim()
-        val family = familyName(full)
-        return full.removeSuffix(family).trim() to family
-    }
-
-    /** Meest voorkomende familienaam van een huishouden (voorinvulling bij een nieuwe bewoner). */
-    fun householdFamily(names: List<String>): String =
-        names.map { familyName(it) }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: ""
 }
 
-/** Mogelijke dubbele huizen: zelfde groep en binnen [maxMeters] van elkaar (spec households). */
-object DuplicateDetector {
-    const val DEFAULT_MAX_METERS = 8.0
-
-    fun candidates(state: CommunityState, maxMeters: Double = DEFAULT_MAX_METERS): List<Pair<House, House>> {
-        val houses = state.houses.values.sortedBy { it.createdAt }
-        val out = ArrayList<Pair<House, House>>()
-        for (i in houses.indices) for (j in i + 1 until houses.size) {
-            val a = houses[i]; val b = houses[j]
-            if (a.group == b.group && Geo.distance(a.lat, a.lon, b.lat, b.lon) <= maxMeters) out += a to b
-        }
-        return out
+/**
+ * Sleutels van adressen (design D1). Een adres uit de offline adresindex krijgt een sleutel uit het genormaliseerde
+ * adres, zodat toestellen met verschillende kaartpakketten op hetzelfde adres uitkomen; een geprikt adres krijgt een
+ * willekeurige sleutel.
+ */
+object AddressKeys {
+    fun fromIndex(street: String, number: String, postcode: String, city: String): String {
+        val nr = compact(number)
+        val pc = compact(postcode)
+        val basis = if (pc.isNotEmpty()) "pc|$pc|$nr" else "st|${words(street)}|$nr|${words(city)}"
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(basis.toByteArray())
+        return "adr:" + digest.take(10).joinToString("") { "%02x".format(it) }
     }
+
+    fun pinned(): String = "pin:" + java.util.UUID.randomUUID()
+
+    /** Kleine letters zonder spaties en streepjes: "1234 AB" → "1234ab", "4 - A" → "4a". */
+    private fun compact(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+    /** Kleine letters met enkele spaties; leestekens blijven staan ("kerkstr." is niet "kerkstraat"). */
+    private fun words(s: String) = s.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
 }

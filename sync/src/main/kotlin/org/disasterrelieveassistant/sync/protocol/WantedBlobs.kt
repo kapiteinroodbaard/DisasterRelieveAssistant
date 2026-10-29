@@ -11,7 +11,7 @@ import org.disasterrelieveassistant.sync.blob.BlobStore
 object WantedBlobs {
     fun referenced(state: CommunityState): List<BlobRef> {
         val photos = state.markers.values.mapNotNull { it.photo } +
-            state.houses.values.flatMap { h -> h.photos.map { it.ref } } +
+            state.addresses.values.flatMap { a -> a.photos.map { it.ref } } +
             state.tasks.values.flatMap { t -> t.updates.mapNotNull { it.photo } }
         val packages = state.activeMapPackages.sortedByDescending { it.event.createdAt }
         return (photos.map { it.preview } +

@@ -5,10 +5,11 @@ import org.disasterrelieveassistant.core.domain.ActivityCategory
 import org.disasterrelieveassistant.core.domain.Projector
 import org.disasterrelieveassistant.core.event.CommunityCreated
 import org.disasterrelieveassistant.core.event.Event
+import org.disasterrelieveassistant.core.event.PersonAdded
+import org.disasterrelieveassistant.core.event.AddressSafetySet
+import org.disasterrelieveassistant.core.event.AddressRef
 import org.disasterrelieveassistant.core.event.EventBody
 import org.disasterrelieveassistant.core.event.HlcClock
-import org.disasterrelieveassistant.core.event.HouseCreated
-import org.disasterrelieveassistant.core.event.HouseSafetySet
 import org.disasterrelieveassistant.core.event.MarkerAdded
 import org.disasterrelieveassistant.core.event.MarkerRemoved
 import org.disasterrelieveassistant.core.event.MemberAdded
@@ -90,13 +91,14 @@ class ActivityTest {
     }
 
     @Test
-    fun `huiswijzigingen met adres en volgorde-onafhankelijk`() {
-        emit(jan, HouseCreated("h", 50.0, 4.0, "Kerkstraat 1", 2, emptyList()))
-        emit(jan, HouseSafetySet("h", Safety.UNSAFE))
+    fun `wijzigingen aan mensen en adressen, volgorde-onafhankelijk`() {
+        emit(jan, PersonAdded("p", "Piet", "Jansen", 2, address = AddressRef("k", "Kerkstraat 1", 50.0, 4.0)))
+        emit(jan, AddressSafetySet("k", Safety.UNSAFE))
         val a = state().activity.drop(2)
-        assertEquals(listOf("Kerkstraat 1: Huis toegevoegd (Groep 2)", "Kerkstraat 1: Veiligheid: Onveilig"), a.map { it.text })
-        assertEquals(ActivityCategory.HOUSE, a[1].category)
-        assertEquals("h", a[1].houseId)
+        assertEquals(listOf("Piet Jansen: toegevoegd (Groep 2, Kerkstraat 1)", "Kerkstraat 1: pand onveilig"), a.map { it.text })
+        assertEquals(ActivityCategory.PEOPLE, a[0].category)
+        assertEquals("p", a[0].personId)
+        assertEquals("k", a[1].addressKey)
         assertEquals(state().activity, Projector.project(events.reversed()).activity)
     }
 }

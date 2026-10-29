@@ -83,7 +83,7 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
 }
 
 private val clearable = listOf(
-    DataCategory.HOUSES to "Huizen en bewoners (met hun taken en foto's)",
+    DataCategory.PEOPLE to "Mensen en adressen (met koppelingen, hun taken en foto's)",
     DataCategory.TASKS to "Taken (alle typen, met updates en hulpvragen)",
     DataCategory.MARKERS to "Kaartpins (markeringen en gepinde foto's)",
     DataCategory.MAP to "Kaartpakketten (offline kaart en adresindex)",

@@ -155,7 +155,8 @@ private fun RescuerTasks(state: CommunityState, mine: List<Task>, nav: Nav) {
 
 @Composable
 fun TaskRow(state: CommunityState, t: Task, showHelpers: Boolean = false, dimmed: Boolean = false, onClick: () -> Unit) {
-    val house = t.houseId?.let { state.houses[it] }
+    val group = t.personId?.let { state.people[it]?.group }
+        ?: t.addressKey?.let { state.addresses[it] }?.residents?.mapNotNull { state.people[it]?.group }?.distinct()?.singleOrNull()
     ListItem(
         leadingContent = {
             Box(Modifier.size(36.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -168,7 +169,7 @@ fun TaskRow(state: CommunityState, t: Task, showHelpers: Boolean = false, dimmed
                 Text(
                     listOfNotNull(
                         Labels.taskKind(t.kind),
-                        house?.let { "Groep ${it.group}" },
+                        group?.let { "Groep $it" },
                         Labels.taskStatus(t.status),
                         "${t.helpers.size}/${t.maxHelpers}" + when { t.isOverbooked -> " – overboekt"; dimmed && t.isFull -> " – vol"; else -> "" },
                     ).joinToString(" · "),
@@ -222,15 +223,14 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
     var updateText by rememberSaveable { mutableStateOf("") }
     var updatePhoto by rememberSaveablePhoto()
     val pick = rememberPhotoPicker(repo, onPhoto = { updatePhoto = it })
-    val house = t.houseId?.let { state.houses[it] }
+    val address = t.addressKey?.let { state.addresses[it] }
+    val person = t.personId?.let { state.people[it] }
     val openRequest = t.statusRequests.lastOrNull { me in it.recipients && it.deliveryOf(me) != StatusRequest.Delivery.ANSWERED }
 
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(Labels.taskKind(t.kind), nav::back) {
-            // Het huis kan verplaatst zijn; de taak bewaart de locatie van het moment van aanmaken.
-            val lat = house?.lat ?: t.lat
-            val lon = house?.lon ?: t.lon
-            if (lat != null && lon != null) LocationActions(nav, lat, lon, house?.address?.ifBlank { null } ?: t.title)
+            // De projectie volgt het actuele adres of de verblijfplaats van de persoon.
+            if (t.lat != null && t.lon != null) LocationActions(nav, t.lat!!, t.lon!!, address?.label ?: t.title)
         }
         Column(Modifier.padding(horizontal = 16.dp).verticalScrollable()) {
             Text(t.title, style = MaterialTheme.typography.titleLarge)
@@ -258,9 +258,13 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             InfoRow("Prioriteit", Labels.priority(t.priority))
             InfoRow("Hulpverleners", "${t.helpers.size}/${t.maxHelpers}")
             if (t.helpers.isNotEmpty()) Hint(t.helpers.joinToString { state.memberName(it) })
-            house?.let { h ->
-                InfoRow("Huis", h.address)
-                TextButton(onClick = { nav.go(Screen.HouseDetail(h.id)) }) { Text("Huis openen") }
+            address?.let { a ->
+                InfoRow("Adres", a.label)
+                TextButton(onClick = { nav.go(Screen.AddressDetail(a.key)) }) { Text("Adres openen") }
+            }
+            person?.let { p ->
+                InfoRow("Voor", "${p.name} · ${whereaboutsText(state, p.whereabouts)}")
+                TextButton(onClick = { nav.go(Screen.PersonDetail(p.id)) }) { Text("Persoon openen") }
             }
             InfoRow("Aangemaakt", "${timeText(t.createdAt.wall)} door ${state.memberName(t.createdBy)}")
             t.completedAt?.let { InfoRow("Afgerond", "${timeText(it.wall)} door ${state.memberName(t.completedBy)}") }

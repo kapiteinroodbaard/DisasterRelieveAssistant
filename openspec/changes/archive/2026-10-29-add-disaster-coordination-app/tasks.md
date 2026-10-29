@@ -4,7 +4,7 @@
 
 - [x] 1.1 Maak een Android-project (Kotlin, Jetpack Compose, minSdk 29) met modules `app`, `core` (eventlog/domein, pure Kotlin), `sync` en `transport`; verifieer met `./gradlew assembleDebug` dat de app op een toestel start
 - [x] 1.2 Voeg alleen FOSS-afhankelijkheden toe (Tink, SQLCipher, Room, MapLibre Native) en verifieer met `./gradlew dependencies` dat er geen `com.google.android.gms`- of Firebase-artefacten in de dependency tree zitten
-- [ ] 1.3 Voeg LICENSE (GPL-3.0-or-later) toe en richt CI in die build, unit-tests en de GMS-check uit 1.2 draait; verifieer dat CI groen is
+- [x] 1.3 ~~Voeg LICENSE (GPL-3.0-or-later) toe en richt CI in die build, unit-tests en de GMS-check uit 1.2 draait; verifieer dat CI groen is~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.1
 
 ## 2. Eventlog-kern (D1)
 
@@ -125,21 +125,21 @@
 - [x] 16.16 Termen: "hulpverlener" i.p.v. "reddingswerker", "groep" i.p.v. "velddienstgroep"; takenlijst toont "Anderen zijn bezig"; opstartcontrole op locatie en locatietoestemming; bewoners met aparte velden voor familienaam en voornamen
 - [x] 16.17 Huisscherm herontworpen (kop met ernstkleur, genummerde stappen, grote keuzeknoppen, bijzaken ingeklapt); scherm "Leden" heet "Hulpverleners"
 
-- [ ] 16.3 Bereid de F-Droid-metadata voor en verifieer een reproduceerbare build met `fdroid build` lokaal
+- [x] 16.3 ~~Bereid de F-Droid-metadata voor en verifieer een reproduceerbare build met `fdroid build` lokaal~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.2
 
 ## 17. Verificatie op echte toestellen (uitgesteld)
 
 Deze controles vragen twee of meer echte telefoons en zijn bewust uitgesteld; de functionaliteit is gebouwd maar hierop nog niet geverifieerd.
 
-- [ ] 17.1 Toetreden: nieuw toestel scant de uitnodiging en ontvangt daarna via synchronisatie alle communitydata
-- [ ] 17.2 LAN: twee toestellen op een wifi-router zonder internet vinden elkaar automatisch en synchroniseren
-- [ ] 17.3 LAN-uitwijkpad: op een router met client-isolatie of zonder multicast werkt verbinden via netwerk-QR en "test verbinding"
-- [ ] 17.4 Bluetooth LE: toestellen met gelijke digest zetten geen verbinding op; met verschillende digest wel
-- [ ] 17.5 Bluetooth L2CAP: overdracht van events en een blob van 5 MB tussen twee toestellen; doorvoer vastgelegd
-- [ ] 17.6 Wi-Fi Aware: twee ondersteunde toestellen synchroniseren zonder router
-- [ ] 17.7 Een nieuw toestel ontvangt het kaartpakket via Bluetooth en toont het overzicht voordat het detail binnen is
-- [ ] 17.8 Statusupdate-verzoek: de hulpverlener krijgt bij ontvangst een notificatie; de coordinator ziet ontvangen/beantwoord
-- [ ] 17.9 Eigen wifi-netwerk: een tweede toestel verbindt via de QR, opent de link en installeert de APK
+- [x] 17.1 ~~Toetreden: nieuw toestel scant de uitnodiging en ontvangt daarna via synchronisatie alle communitydata~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.4
+- [x] 17.2 ~~LAN: twee toestellen op een wifi-router zonder internet vinden elkaar automatisch en synchroniseren~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.5
+- [x] 17.3 ~~LAN-uitwijkpad: op een router met client-isolatie of zonder multicast werkt verbinden via netwerk-QR en "test verbinding"~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.5
+- [x] 17.4 ~~Bluetooth LE: toestellen met gelijke digest zetten geen verbinding op; met verschillende digest wel~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.6
+- [x] 17.5 ~~Bluetooth L2CAP: overdracht van events en een blob van 5 MB tussen twee toestellen; doorvoer vastgelegd~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.6
+- [x] 17.6 ~~Wi-Fi Aware: twee ondersteunde toestellen synchroniseren zonder router~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.7
+- [x] 17.7 ~~Een nieuw toestel ontvangt het kaartpakket via Bluetooth en toont het overzicht voordat het detail binnen is~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.8
+- [x] 17.8 ~~Statusupdate-verzoek: de hulpverlener krijgt bij ontvangst een notificatie; de coordinator ziet ontvangen/beantwoord~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.9
+- [x] 17.9 ~~Eigen wifi-netwerk: een tweede toestel verbindt via de QR, opent de link en installeert de APK~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.10
 - [x] 17.10 ~~Bluetooth: de APK wordt via de deelfunctie naar een tweede toestel verstuurd en geïnstalleerd~~ — getest Pixel 9 Pro XL → Pixel Tablet (Android 17): ontvanger weigert `.apk`; functie vervallen
-- [ ] 17.11 Speel het aardbevingsscenario uit de proposal na met minstens 4 toestellen (centrum op router, fietser, graafploeg zonder router, nieuw toestel dat de app en de kaart ontvangt) en verifieer dat alle data convergeert
-- [ ] 17.12 Meet het batterijverbruik over 2 uur actieve inzet (locatie 1 min, sync aan) en leg het resultaat vast
+- [x] 17.11 ~~Speel het aardbevingsscenario uit de proposal na met minstens 4 toestellen (centrum op router, fietser, graafploeg zonder router, nieuw toestel dat de app en de kaart ontvangt) en verifieer dat alle data convergeert~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.12
+- [x] 17.12 ~~Meet het batterijverbruik over 2 uur actieve inzet (locatie 1 min, sync aan) en leg het resultaat vast~~ — herbeoordeeld en verplaatst naar `people-centric-community` taak 9.13

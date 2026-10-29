@@ -5,17 +5,18 @@ import org.disasterrelieveassistant.core.domain.Projector
 import org.disasterrelieveassistant.core.domain.TaskStatus
 import org.disasterrelieveassistant.core.event.CommunityCreated
 import org.disasterrelieveassistant.core.event.Event
+import org.disasterrelieveassistant.core.event.PersonAdded
+import org.disasterrelieveassistant.core.event.NeedCategory
+import org.disasterrelieveassistant.core.event.NeedAdded
+import org.disasterrelieveassistant.core.event.AddressSafetySet
+import org.disasterrelieveassistant.core.event.AddressRef
 import org.disasterrelieveassistant.core.event.EventBody
 import org.disasterrelieveassistant.core.event.Health
-import org.disasterrelieveassistant.core.event.HelpRequestAdded
 import org.disasterrelieveassistant.core.event.HlcClock
-import org.disasterrelieveassistant.core.event.HouseCreated
-import org.disasterrelieveassistant.core.event.HouseSafetySet
 import org.disasterrelieveassistant.core.event.MarkerAdded
 import org.disasterrelieveassistant.core.event.MarkerRemoved
 import org.disasterrelieveassistant.core.event.MemberAdded
 import org.disasterrelieveassistant.core.event.PersonHealthSet
-import org.disasterrelieveassistant.core.event.PersonInit
 import org.disasterrelieveassistant.core.event.Safety
 import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.TaskTriaged
@@ -33,18 +34,21 @@ class ProjectionTest {
 
     private fun emit(who: Identity, body: EventBody) = Event.create(who, clock.tick(), body).also { events += it }
 
+    private val home = AddressRef("adr:kerkstraat1", "Kerkstraat 1", 52.0, 5.0)
+
     private fun scenario() {
         emit(admin, CommunityCreated("c1", "Gemeenschap Stadje", "Admin"))
         emit(admin, MemberAdded(r1.id, "Jan"))
         emit(r1, MemberAdded(r2.id, "Kees"))
-        emit(r1, HouseCreated("h1", 52.0, 5.0, "Kerkstraat 1", 3, listOf(PersonInit("p1", "Piet Jansen"), PersonInit("p2", "Ria Jansen"))))
-        emit(r2, HouseSafetySet("h1", Safety.UNSAFE))
-        emit(r1, HouseSafetySet("h1", Safety.SAFE))
+        emit(r1, PersonAdded("p1", "Piet", "Jansen", 3, address = home))
+        emit(r1, PersonAdded("p2", "Ria", "Jansen", 3, address = home))
+        emit(r2, AddressSafetySet(home.key, Safety.UNSAFE))
+        emit(r1, AddressSafetySet(home.key, Safety.SAFE))
         emit(r2, PersonHealthSet("p1", Health.SERIOUSLY_INJURED))
-        emit(r2, HelpRequestAdded("q1", "h1", "Water nodig voor 3 personen"))
-        emit(admin, TaskTriaged("help:q1", 2, 3))
-        emit(r1, TaskJoined("help:q1"))
-        emit(r2, TaskJoined("help:q1"))
+        emit(r2, NeedAdded("q1", "p1", NeedCategory.WATER_FOOD, "Water nodig voor 3 personen"))
+        emit(admin, TaskTriaged("need:q1", 2, 3))
+        emit(r1, TaskJoined("need:q1"))
+        emit(r2, TaskJoined("need:q1"))
         emit(r1, MarkerAdded("m1", "bridge_collapsed", "Brug Molenweg", "", 52.1, 5.1))
         emit(r2, MarkerRemoved("m1")) // geen auteur, geen beheerder: genegeerd
         emit(r2, MarkerAdded("m2", "fire", "Brand", "", 52.1, 5.1))
@@ -64,18 +68,18 @@ class ProjectionTest {
     fun `last writer wins op hlc`() {
         scenario()
         val s = Projector.project(events)
-        assertEquals(Safety.SAFE, s.houses["h1"]!!.safety)
-        assertEquals(Health.SERIOUSLY_INJURED, s.houses["h1"]!!.persons.first { it.id == "p1" }.health)
+        assertEquals(Safety.SAFE, s.addresses[home.key]!!.safety)
+        assertEquals(Health.SERIOUSLY_INJURED, s.people["p1"]!!.health)
     }
 
     @Test
     fun `aanmeldingen als verzameling en afgeleide takenstatus`() {
         scenario()
         val s = Projector.project(events)
-        val t = s.tasks["help:q1"]!!
+        val t = s.tasks["need:q1"]!!
         assertEquals(TaskStatus.IN_PROGRESS, t.status)
         assertEquals(listOf(r1.id, r2.id), t.helpers)
-        assertEquals(TaskStatus.NEW, s.tasks["status:h1"]!!.status)
+        assertEquals(TaskStatus.NEW, s.tasks[Projector.statusTaskId(home.key)]!!.status)
     }
 
     @Test
@@ -93,9 +97,9 @@ class ProjectionTest {
         scenario()
         val stranger = Identity.generate()
         emit(stranger, MarkerAdded("mx", "fire", "Nep", "", 0.0, 0.0))
-        emit(stranger, HouseSafetySet("h1", Safety.EVACUATED))
+        emit(stranger, AddressSafetySet(home.key, Safety.UNSAFE))
         val s = Projector.project(events)
         assertEquals(null, s.markers["mx"])
-        assertEquals(Safety.SAFE, s.houses["h1"]!!.safety)
+        assertEquals(Safety.SAFE, s.addresses[home.key]!!.safety)
     }
 }

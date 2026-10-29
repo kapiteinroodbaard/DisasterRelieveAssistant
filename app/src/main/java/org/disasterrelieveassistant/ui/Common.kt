@@ -46,6 +46,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 import org.disasterrelieveassistant.core.domain.Severity
 import org.disasterrelieveassistant.core.event.Health
 import org.disasterrelieveassistant.core.event.Safety
+import org.disasterrelieveassistant.core.event.WhereaboutsKind
 import java.text.DateFormat
 import java.util.Date
 
@@ -156,7 +157,6 @@ fun severityColor(s: Severity): Color = when (s) {
     Severity.DECEASED -> Color(0xFF212121)
     Severity.WARNING -> Color(0xFFF57C00)
     Severity.UNKNOWN -> Color(0xFF7E57C2)
-    Severity.EVACUATED -> Color(0xFF1976D2)
     Severity.OK -> Color(0xFF388E3C)
 }
 
@@ -175,8 +175,14 @@ fun healthColor(h: Health): Color = when (h) {
 fun safetyColor(s: Safety): Color = when (s) {
     Safety.UNSAFE -> Color(0xFFD32F2F)
     Safety.UNKNOWN -> Color(0xFF7E57C2)
-    Safety.EVACUATED -> Color(0xFF1976D2)
     Safety.SAFE -> Color(0xFF388E3C)
+}
+
+fun whereaboutsColor(w: WhereaboutsKind): Color = when (w) {
+    WhereaboutsKind.HOME -> Color(0xFF388E3C)
+    WhereaboutsKind.MARKER, WhereaboutsKind.WITH_PERSON, WhereaboutsKind.ADDRESS -> Color(0xFF1976D2)
+    WhereaboutsKind.AWAY_UNKNOWN -> Color(0xFFF57C00)
+    WhereaboutsKind.UNKNOWN -> Color(0xFF7E57C2)
 }
 
 fun newId(): String = java.util.UUID.randomUUID().toString()

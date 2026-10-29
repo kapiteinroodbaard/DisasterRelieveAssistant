@@ -32,6 +32,9 @@ fun HelpScreen(nav: Nav) {
             SectionTitle("Vóór een ramp: kaart")
             Text("Download minstens op één toestel het kaartpakket van jullie omgeving (Meer → Kaartpakketten). Het wordt automatisch met alle leden gedeeld.")
 
+            SectionTitle("Vóór een ramp: mensen")
+            Text("Voer de leden van de gemeenschap in (Mensen → Persoon): zoek het adres, vul de familienaam en per gezinslid een voornaam in en kies de groep. Met \"Opslaan en volgende\" gaat het snel achter elkaar. Tijdens een ramp zie je dan meteen met wie nog geen contact is geweest. Hulpverleners die zelf lid zijn, kiezen bij hun eigen naam \"Dit ben ik\".")
+
             SectionTitle("Beheerders")
             Text("Wijs minstens twee of drie beheerders aan. Zonder beheerder kan niemand taken prioriteren of leden intrekken.")
 

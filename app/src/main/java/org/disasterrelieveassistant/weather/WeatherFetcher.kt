@@ -24,7 +24,7 @@ object WeatherFetcher {
         s.settings.location?.let { return it.lat to it.lon }
         s.activeMapPackages.maxByOrNull { it.event.createdAt }?.bbox?.let { return (it.south + it.north) / 2 to (it.west + it.east) / 2 }
         repo.locations.all().firstOrNull { it.member == repo.me }?.let { return it.lat to it.lon }
-        s.houses.values.firstOrNull()?.let { return it.lat to it.lon }
+        s.addresses.values.firstOrNull()?.let { return it.lat to it.lon }
         return null
     }
 

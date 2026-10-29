@@ -16,6 +16,12 @@ import org.disasterrelieveassistant.sync.net.SecureChannel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.disasterrelieveassistant.core.domain.TaskKind
+import org.disasterrelieveassistant.core.domain.TaskStatus
+import org.disasterrelieveassistant.core.event.AddressRef
+import org.disasterrelieveassistant.core.event.ContactKind
+import org.disasterrelieveassistant.core.event.PersonAdded
+import org.disasterrelieveassistant.core.event.PersonContact
 import org.junit.Test
 
 class EngineTest {
@@ -51,6 +57,11 @@ class EngineTest {
         val k = 4
         val nodes = community(30)
         nodes.forEachIndexed { i, n -> repeat(5) { j -> n.emit(MarkerAdded("n$i-$j", "fire", "x", "", 52.0, 5.0)) } }
+        // Mensen op gedeelde adressen, offline op verschillende toestellen ingevoerd en gesproken.
+        nodes.forEachIndexed { i, n ->
+            n.emit(PersonAdded("p$i", "Persoon", "Fam${i % 3}", i % 5, address = AddressRef("adr:${i % 3}", "Straat ${i % 3}", 52.0, 5.0)))
+            n.emit(PersonContact("p$i", ContactKind.SEEN))
+        }
         val net = MemoryNetwork()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val engines = nodes.map { SyncEngine(it, listOf(MemoryTransport(net)), scope, maxConnections = k, tickMs = 20) }
@@ -67,6 +78,9 @@ class EngineTest {
         engines.forEach { assertTrue("max uitgaand ${it.state.value.maxOutgoingObserved}", it.state.value.maxOutgoingObserved <= k) }
         val reference = nodes[0].state()
         nodes.forEach { assertEquals(reference, it.state()) }
+        assertEquals(30, reference.people.size)
+        assertEquals(3, reference.addresses.size)
+        assertTrue(reference.tasks.values.filter { it.kind == TaskKind.STATUS_CHECK }.all { it.status == TaskStatus.DONE })
     }
 
     @Test

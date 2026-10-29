@@ -4,6 +4,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.disasterrelieveassistant.core.crypto.Identity
 import org.disasterrelieveassistant.core.event.MarkerAdded
+import org.disasterrelieveassistant.core.event.AddressPhotoAdded
+import org.disasterrelieveassistant.core.event.AddressRef
+import org.disasterrelieveassistant.core.event.PersonAdded
 import org.disasterrelieveassistant.core.event.PhotoRef
 import org.disasterrelieveassistant.sync.blob.CHUNK_SIZE
 import org.disasterrelieveassistant.sync.net.CommunityCredentials
@@ -13,6 +16,7 @@ import org.disasterrelieveassistant.sync.protocol.SyncSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.disasterrelieveassistant.sync.protocol.WantedBlobs
 import org.junit.Test
 import kotlin.random.Random
 
@@ -94,5 +98,19 @@ class SyncSessionTest {
         sync(c, b)
         assertTrue(b.blobs.isComplete(full))
         assertTrue(b.blobs.file(full)!!.readBytes().contentEquals(data))
+    }
+
+    @Test
+    fun `foto bij een adres wordt gewenst en overgedragen`() {
+        val (a, b) = community(2)
+        val full = a.blobs.put(Random(3).nextBytes(CHUNK_SIZE + 5))
+        val preview = a.blobs.put(ByteArray(20) { 2 })
+        val home = AddressRef("adr:test", "Kerkstraat 4", 52.0, 5.0)
+        a.emit(PersonAdded("p", "Piet", "Jansen", 1, address = home))
+        a.emit(AddressPhotoAdded("f1", home.key, PhotoRef(full, preview)))
+        assertTrue(full in WantedBlobs.referenced(a.state()))
+        sync(a, b)
+        assertTrue(b.blobs.isComplete(full))
+        assertTrue(b.blobs.isComplete(preview))
     }
 }

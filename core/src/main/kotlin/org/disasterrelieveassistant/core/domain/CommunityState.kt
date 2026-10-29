@@ -1,21 +1,28 @@
 package org.disasterrelieveassistant.core.domain
 
 import org.disasterrelieveassistant.core.event.BBox
+import org.disasterrelieveassistant.core.event.AddressRef
 import org.disasterrelieveassistant.core.event.BlobRef
+import org.disasterrelieveassistant.core.event.ContactKind
 import org.disasterrelieveassistant.core.event.Health
 import org.disasterrelieveassistant.core.event.Hlc
 import org.disasterrelieveassistant.core.event.MapPackagePublished
+import org.disasterrelieveassistant.core.event.NeedCategory
 import org.disasterrelieveassistant.core.event.PhotoRef
 import org.disasterrelieveassistant.core.event.Role
 import org.disasterrelieveassistant.core.event.Safety
 import org.disasterrelieveassistant.core.event.WeatherFetched
+import org.disasterrelieveassistant.core.event.WhereaboutsKind
 
 /** Afgeleide toestand van de community: de projectie over het eventlog (design D1, D2, D12). */
 data class CommunityState(
     val communityId: String?,
     val name: String?,
     val members: Map<String, Member>,
-    val houses: Map<String, House>,
+    /** Gemeenschapsleden (spec people). */
+    val people: Map<String, Person>,
+    /** Afgeleide adressen: alleen adressen waar minstens één persoon woont (design D2, D5). */
+    val addresses: Map<String, Address>,
     val markers: Map<String, Marker>,
     val tasks: Map<String, Task>,
     /** Logboek voor de coordinator: alle doorgevoerde wijzigingen, oudste eerst. */
@@ -33,6 +40,14 @@ data class CommunityState(
     fun isAdmin(memberId: String) = members[memberId]?.let { it.role == Role.ADMIN && !it.isRevoked } == true
     fun isMember(memberId: String) = members[memberId]?.isRevoked == false
     fun memberName(memberId: String?) = memberId?.let { members[it]?.name } ?: "onbekend"
+    fun personName(personId: String?) = personId?.let { people[it]?.name } ?: "onbekend"
+
+    /** Persoon waaraan hulpverlener [memberId] gekoppeld is. */
+    fun personOf(memberId: String): Person? = people.values.firstOrNull { it.linkedMember == memberId }
+
+    /** Personen die op kaartpin [markerId] verblijven (spec map-markers). */
+    fun peopleAt(markerId: String): List<Person> =
+        people.values.filter { it.whereabouts.kind == WhereaboutsKind.MARKER && it.whereabouts.markerId == markerId }
 
     /** Taken waarop [memberId] actief is aangemeld (telt voor de WIP-limiet). */
     fun activeTasksOf(memberId: String): List<Task> =
@@ -46,7 +61,7 @@ data class CommunityState(
     val activeMapPackages: List<MapPackage> get() = mapPackages.filter { !it.superseded }
 
     companion object {
-        val EMPTY = CommunityState(null, null, emptyMap(), emptyMap(), emptyMap(), emptyMap(), emptyList(), null, null, emptyList(), Settings())
+        val EMPTY = CommunityState(null, null, emptyMap(), emptyMap(), emptyMap(), emptyMap(), emptyMap(), emptyList(), null, null, emptyList(), Settings())
     }
 }
 
@@ -71,52 +86,92 @@ data class Member(
     val isRevoked get() = revokedAt != null
 }
 
-data class Contact(val at: Long, val by: String)
+data class Contact(val at: Hlc, val by: String, val kind: ContactKind)
 
 data class HistoryEntry(val at: Hlc, val author: String, val text: String)
 
-data class Person(val id: String, val houseId: String, val name: String, val health: Health, val notes: String)
-
-data class HelpItem(val id: String, val houseId: String, val text: String, val at: Long, val by: String)
+data class HelpItem(val id: String, val personId: String, val text: String, val at: Long, val by: String)
 
 data class Photo(val id: String, val ref: PhotoRef, val caption: String, val at: Long, val by: String)
 
-enum class Severity(val rank: Int) { OK(0), EVACUATED(1), UNKNOWN(2), WARNING(3), DECEASED(4), CRITICAL(5) }
+enum class Severity(val rank: Int) { OK(0), UNKNOWN(1), WARNING(2), DECEASED(3), CRITICAL(4) }
 
-data class House(
+/** Waar een persoon nu is. [markerId], [withPersonId] of [address] horen bij de bijbehorende [kind]. */
+data class Whereabouts(
+    val kind: WhereaboutsKind,
+    val markerId: String? = null,
+    val withPersonId: String? = null,
+    val address: AddressRef? = null,
+    val note: String = "",
+    val at: Hlc? = null,
+    val by: String? = null,
+) {
+    /** Bekend dat de persoon niet op zijn woonadres is. */
+    val knownAway get() = kind != WhereaboutsKind.UNKNOWN && kind != WhereaboutsKind.HOME
+
+    companion object {
+        val UNKNOWN = Whereabouts(WhereaboutsKind.UNKNOWN)
+    }
+}
+
+/** Behoefte van een persoon; [open] zolang de taak [taskId] niet is afgerond. */
+data class Need(val id: String, val personId: String, val category: NeedCategory, val text: String, val at: Hlc, val by: String, val open: Boolean) {
+    val taskId get() = Projector.needTaskId(id)
+}
+
+/** Gemeenschapslid (spec people). */
+data class Person(
     val id: String,
+    val givenName: String,
+    val familyName: String,
+    val group: Int,
+    val vulnerabilities: List<String>,
+    /** Woonadres (actuele positie en label van het adres), of null. */
+    val address: AddressRef?,
+    val health: Health,
+    val lastContact: Contact?,
+    val whereabouts: Whereabouts,
+    val needs: List<Need>,
+    val offers: List<HelpItem>,
+    val history: List<HistoryEntry>,
+    val linkedMember: String?,
+    val createdAt: Hlc,
+    val createdBy: String,
+) {
+    val name get() = NameParser.join(givenName, familyName)
+    val openNeeds get() = needs.filter { it.open }
+
+    /** Ernstigste zorg (kleur in lijst en op de kaart). */
+    val severity: Severity
+        get() = when {
+            health == Health.SERIOUSLY_INJURED || health == Health.MISSING -> Severity.CRITICAL
+            health == Health.DECEASED -> Severity.DECEASED
+            health == Health.LIGHTLY_INJURED || openNeeds.isNotEmpty() -> Severity.WARNING
+            health == Health.UNKNOWN -> Severity.UNKNOWN
+            else -> Severity.OK
+        }
+}
+
+/** Bewoondheid van een adres, afgeleid uit het verblijf van de bewoners (spec households). */
+enum class Occupancy { INHABITED, ABANDONED, PARTLY_KNOWN, UNKNOWN }
+
+/** Afgeleid adres: bestaat zolang er iemand woont (design D2, D5). */
+data class Address(
+    val key: String,
+    val label: String,
     val lat: Double,
     val lon: Double,
-    val address: String,
-    val group: Int,
     val safety: Safety,
-    val lastContact: Contact?,
-    val persons: List<Person>,
-    val helpRequests: List<HelpItem>,
-    val helpOffers: List<HelpItem>,
+    /** Bewoners (personen met dit woonadres). */
+    val residents: List<String>,
+    /** Personen die nu op dit adres zijn: bewoners thuis en logeerders. */
+    val present: List<String>,
+    val occupancy: Occupancy,
+    val severity: Severity,
     val photos: List<Photo>,
     val history: List<HistoryEntry>,
-    val createdBy: String,
-    val createdAt: Long,
 ) {
-    /** Meest ernstige status van huis en bewoners, voor het kaarticoon. */
-    val severity: Severity
-        get() {
-            val healths = persons.map { it.health }
-            return when {
-                safety == Safety.UNSAFE || Health.SERIOUSLY_INJURED in healths || Health.MISSING in healths -> Severity.CRITICAL
-                Health.DECEASED in healths -> Severity.DECEASED
-                Health.LIGHTLY_INJURED in healths || helpRequests.isNotEmpty() -> Severity.WARNING
-                safety == Safety.UNKNOWN || Health.UNKNOWN in healths -> Severity.UNKNOWN
-                safety == Safety.EVACUATED -> Severity.EVACUATED
-                else -> Severity.OK
-            }
-        }
-
-    /** Familienamen van de bewoners (meerdere gezinnen gescheiden door " / "), leeg als er geen bewoners zijn. */
-    val familyName: String
-        get() = persons.map { NameParser.familyName(it.name) }.filter { it.isNotEmpty() }
-            .distinctBy { it.lowercase() }.joinToString(" / ")
+    val ref get() = AddressRef(key, label, lat, lon)
 }
 
 data class Marker(
@@ -131,7 +186,7 @@ data class Marker(
     val at: Long,
 )
 
-enum class TaskKind { STATUS_CHECK, HELP_REQUEST, COMMUNITY }
+enum class TaskKind { STATUS_CHECK, NEED, COMMUNITY }
 enum class TaskStatus { NEW, OPEN, IN_PROGRESS, DONE }
 
 data class TaskUpdate(val id: String, val text: String, val photo: PhotoRef?, val at: Hlc, val by: String)
@@ -158,7 +213,10 @@ data class Task(
     val kind: TaskKind,
     val title: String,
     val description: String,
-    val houseId: String?,
+    /** Adres bij een taak "status opnemen". */
+    val addressKey: String?,
+    /** Persoon bij een behoeftetaak. */
+    val personId: String?,
     val lat: Double?,
     val lon: Double?,
     val createdAt: Hlc,
@@ -185,7 +243,7 @@ data class Task(
     val isFull get() = helpers.size >= maxHelpers
 }
 
-enum class ActivityCategory { TASK, MAP, HOUSE, MEMBERS }
+enum class ActivityCategory { TASK, MAP, PEOPLE, MEMBERS }
 
 /**
  * Regel in het logboek. [text] volgt op de naam van [author] ("Jan" + "plaatste een markering ..."); de verwijzingen
@@ -198,7 +256,8 @@ data class Activity(
     val category: ActivityCategory,
     val text: String,
     val taskId: String? = null,
-    val houseId: String? = null,
+    val personId: String? = null,
+    val addressKey: String? = null,
     val markerId: String? = null,
 )
 
