@@ -1,5 +1,7 @@
 package org.disasterrelieveassistant.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,11 +9,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.BuildConfig
+import org.disasterrelieveassistant.core.event.DataCategory
+import org.disasterrelieveassistant.core.event.DataCleared
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.data.ThemeMode
 
@@ -62,10 +73,73 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
             UrlField("Open-Meteo", s.openMeteoUrl) { v -> repo.settings.update { it.copy(openMeteoUrl = v) } }
             UrlField("MeteoAlarm (zonder land)", s.meteoAlarmUrl) { v -> repo.settings.update { it.copy(meteoAlarmUrl = v) } }
 
+            val state by repo.state.collectAsState()
+            if (repo.me?.let { state.isAdmin(it) } == true) DangerZone(repo)
+
             SectionTitle("Over")
             Text("Rampenhulp ${BuildConfig.VERSION_NAME} · GPL-3.0-or-later", style = MaterialTheme.typography.bodySmall)
             Hint("Mijn naam: ${repo.profileName}")
         }
+    }
+}
+
+private val clearable = listOf(
+    DataCategory.HOUSES to "Huizen en bewoners (met hun taken en foto's)",
+    DataCategory.TASKS to "Taken (alle typen, met updates en hulpvragen)",
+    DataCategory.MARKERS to "Kaartpins (markeringen en gepinde foto's)",
+    DataCategory.MAP to "Kaartpakketten (offline kaart en adresindex)",
+    DataCategory.WEATHER to "Weerdata (weerbericht en waarschuwingen)",
+    DataCategory.ACTIVITY to "Logboek",
+)
+
+/** Alleen voor de coordinator: gekozen data wissen bij de hele gemeenschap. */
+@Composable
+private fun DangerZone(repo: Repository) {
+    var chosen by remember { mutableStateOf(emptySet<String>()) }
+    var confirm by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf<String?>(null) }
+    val error = MaterialTheme.colorScheme.error
+    SectionTitle("Gevarenzone")
+    Card(
+        Modifier.fillMaxWidth().border(1.dp, error, MaterialTheme.shapes.medium),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Data wissen", style = MaterialTheme.typography.titleSmall, color = error)
+            Hint("Vink aan wat weg moet. Het wissen geldt voor alle toestellen van de gemeenschap zodra ze synchroniseren en kan niet ongedaan worden gemaakt. Leden, de locatie van de gemeenschap en instellingen blijven bewaard.")
+            clearable.forEach { (cat, label) ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { chosen = if (cat in chosen) chosen - cat else chosen + cat },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(cat in chosen, { v -> chosen = if (v) chosen + cat else chosen - cat })
+                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Button(
+                onClick = { confirm = true }, enabled = chosen.isNotEmpty(),
+                colors = ButtonDefaults.buttonColors(containerColor = error, contentColor = MaterialTheme.colorScheme.onError),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) { Text("Geselecteerde data wissen") }
+            done?.let { Hint(it, Modifier.padding(top = 6.dp)) }
+        }
+    }
+    if (confirm) {
+        val labels = clearable.filter { it.first in chosen }.map { it.second.substringBefore(" (") }
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Definitief wissen?") },
+            text = { Text("Je wist voor de hele gemeenschap: ${labels.joinToString(", ").lowercase()}. Dit kan niet ongedaan worden gemaakt.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cats = clearable.map { it.first }.filter { it in chosen }
+                    repo.emit(DataCleared(cats))
+                    confirm = false; chosen = emptySet()
+                    done = "Gewist: ${labels.joinToString(", ").lowercase()}."
+                }) { Text("Wissen", color = error) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuleren") } },
+        )
     }
 }
 

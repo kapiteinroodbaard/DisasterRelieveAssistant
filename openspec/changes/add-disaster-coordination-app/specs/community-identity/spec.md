@@ -81,3 +81,10 @@ Een beheerder SHALL een lid kunnen intrekken. Na intrekken SHALL nieuwe wijzigin
 #### Scenario: Ingetrokken lid met genodigden
 - **WHEN** een beheerder lid Jan intrekt, die eerder Kees uitnodigde
 - **THEN** worden nieuwe wijzigingen van Jan niet meer geaccepteerd, blijft Kees lid en ziet de beheerder Kees in de uitnodigingstak van Jan
+
+### Requirement: Data wissen (gevarenzone)
+Een beheerder SHALL in de instellingen een gevarenzone hebben waarin hij per categorie (huizen en bewoners, taken, kaartpins, kaartpakketten, weerdata, logboek) kan aanvinken welke data voor de hele gemeenschap gewist wordt, na een bevestiging. Het wissen SHALL een ondertekend event zijn dat alleen data verwijdert die vóór dat event ligt; data die daarna wordt toegevoegd SHALL zichtbaar blijven. Leden, rollen en de locatie van de gemeenschap SHALL behouden blijven. Elk toestel SHALL na ontvangst lokale bestanden (foto's, kaartpakketten) opruimen waar niets meer naar verwijst. Wissen door een niet-beheerder SHALL genegeerd worden.
+
+#### Scenario: Na een oefening opnieuw beginnen
+- **WHEN** de coordinator na een oefening huizen, taken en kaartpins wist
+- **THEN** zijn die na synchronisatie op alle toestellen verdwenen, blijven kaart, weer en leden bewaard, en staat het wissen in het logboek

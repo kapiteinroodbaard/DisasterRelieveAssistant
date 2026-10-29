@@ -57,6 +57,7 @@ import org.disasterrelieveassistant.core.event.StatusRequested
 import org.disasterrelieveassistant.core.event.TaskAssigned
 import org.disasterrelieveassistant.core.event.TaskCompleted
 import org.disasterrelieveassistant.core.event.TaskCreated
+import org.disasterrelieveassistant.core.event.TaskDescriptionSet
 import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.TaskLeft
 import org.disasterrelieveassistant.core.event.TaskTriaged
@@ -216,7 +217,16 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
         }
         Column(Modifier.padding(horizontal = 16.dp).verticalScrollable()) {
             Text(t.title, style = MaterialTheme.typography.titleLarge)
-            if (t.description.isNotBlank()) Text(t.description)
+            if (t.description.isNotBlank() || isAdmin) {
+                Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Omschrijving", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (t.description.isNotBlank()) Text(t.description)
+                        else Hint("Nog geen omschrijving. Leg uit wat er precies moet gebeuren.")
+                        if (isAdmin) TextButton(onClick = { dialog = "description" }) { Text(if (t.description.isBlank()) "Omschrijving toevoegen" else "Omschrijving wijzigen") }
+                    }
+                }
+            }
             if (t.isOverbooked) {
                 Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Text("${t.helpers.size}/${t.maxHelpers} – overboekt. De coordinator beslist wie blijft.", Modifier.padding(12.dp))
@@ -309,6 +319,10 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
     when (dialog) {
         "complete" -> TextDialog("Taak afronden", "Afsluitende opmerking (optioneel)", allowEmpty = true, onDismiss = { dialog = null }) {
             repo.emit(TaskCompleted(t.id, it.trim())); dialog = null
+        }
+        "description" -> TextDialog("Omschrijving", "Wat moet er precies gebeuren?", t.description, multiline = true, allowEmpty = true, onDismiss = { dialog = null }) {
+            if (it != t.description) repo.emit(TaskDescriptionSet(t.id, it))
+            dialog = null
         }
         "triage" -> TriageDialog(t, onDismiss = { dialog = null }) { p, max -> repo.emit(TaskTriaged(t.id, p, max)); dialog = null }
         "assign" -> AlertDialog(

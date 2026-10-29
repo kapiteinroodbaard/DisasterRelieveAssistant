@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.outlined.FilterAlt
@@ -31,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +41,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
@@ -53,6 +59,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.disasterrelieveassistant.core.domain.CommunityState
@@ -69,6 +76,7 @@ import org.disasterrelieveassistant.ui.LocalDarkTheme
 import org.disasterrelieveassistant.ui.HouseFilterHolder
 import org.disasterrelieveassistant.ui.Nav
 import org.disasterrelieveassistant.ui.Screen
+import org.disasterrelieveassistant.ui.ago
 import org.disasterrelieveassistant.ui.loadBlobBitmap
 import org.disasterrelieveassistant.ui.severityColor
 import org.maplibre.android.MapLibre
@@ -126,7 +134,15 @@ fun MapTab(repo: Repository, nav: Nav) {
     var showFilters by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Address>>(emptyList()) }
+    var bubble by remember { mutableStateOf<String?>(null) }
+    var cameraTick by remember { mutableIntStateOf(0) }
+    var clockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     ctl.onLongPress = { longPress = it }
+    ctl.onMemberClick = { bubble = it }
+    ctl.onCameraMove = { if (bubble != null) cameraTick++ }
+    LaunchedEffect(bubble) {
+        while (bubble != null) { clockTick = System.currentTimeMillis(); delay(15_000) }
+    }
 
     val archiveKey = state.activeMapPackages.joinToString { it.id } + "|" + blobVersion
     val dark = LocalDarkTheme.current
@@ -199,6 +215,22 @@ fun MapTab(repo: Repository, nav: Nav) {
                 }
             }
         }
+        bubble?.let { id ->
+            val r = locations.firstOrNull { it.member == id }
+            val pt = remember(r?.lat, r?.lon, cameraTick) { r?.let { ctl.screenPoint(it.lat, it.lon) } }
+            if (r == null || pt == null) return@let
+            MemberBubble(
+                name = state.memberName(id) + if (id == repo.me) " (jij)" else "",
+                text = (if (r.paused) "Locatie delen gepauzeerd · " else "") + "positie ${ago(r.time, clockTick)} bijgewerkt",
+                modifier = Modifier.layout { measurable, constraints ->
+                    val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        p.place((pt.x - p.width / 2f).toInt(), (pt.y - p.height - 20.dp.toPx()).toInt())
+                    }
+                },
+                onClick = { bubble = null },
+            )
+        }
         SmallFloatingActionButton(
             onClick = { ctl.centerOnMe() },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
@@ -224,6 +256,24 @@ fun MapTab(repo: Repository, nav: Nav) {
     }
 }
 
+/** Tekstballon boven een hulpverlener op de kaart: wie het is en hoe oud de positie is. */
+@Composable
+private fun MemberBubble(name: String, text: String, modifier: Modifier, onClick: () -> Unit) {
+    val bg = MaterialTheme.colorScheme.surface
+    Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(shape = RoundedCornerShape(10.dp), color = bg, shadowElevation = 4.dp) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Text(name, style = MaterialTheme.typography.labelLarge)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        // Puntje naar de positie.
+        Canvas(Modifier.size(14.dp, 8.dp)) {
+            drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2, size.height); close() }, bg)
+        }
+    }
+}
+
 /** Beheert de MapView, de stijl en de eigen lagen. */
 private class MapController(private val context: Context, private val repo: Repository, private val nav: Nav) {
     init {
@@ -239,6 +289,9 @@ private class MapController(private val context: Context, private val repo: Repo
     private var lastData: Triple<CommunityState, List<LocationRecord>, Int>? = null
     private var cameraSet = false
     var onLongPress: (LatLng) -> Unit = {}
+    /** Klik op een hulpverlener (lid-id), of null bij een klik ergens anders op de kaart. */
+    var onMemberClick: (String?) -> Unit = {}
+    var onCameraMove: () -> Unit = {}
     private val addedImages = HashSet<String>()
 
     init {
@@ -249,6 +302,7 @@ private class MapController(private val context: Context, private val repo: Repo
             m.uiSettings.isLogoEnabled = false
             m.addOnMapClickListener { ll -> onClick(m, ll) }
             m.addOnMapLongClickListener { ll -> onLongPress(ll); true }
+            m.addOnCameraMoveListener { onCameraMove() }
             m.addOnCameraIdleListener { m.cameraPosition.target?.let { t -> nav.mapCamera = Triple(t.latitude, t.longitude, m.cameraPosition.zoom) } }
             applyStyle()
         }
@@ -388,15 +442,15 @@ private class MapController(private val context: Context, private val repo: Repo
     private fun onClick(m: MapLibreMap, ll: LatLng): Boolean {
         val p = m.projection.toScreenLocation(ll)
         val box = RectF(p.x - 24, p.y - 24, p.x + 24, p.y + 24)
-        val f = m.queryRenderedFeatures(box, *CLICKABLE).firstOrNull() ?: return false
-        val id = f.getStringProperty("id") ?: return false
+        val f = m.queryRenderedFeatures(box, *CLICKABLE).firstOrNull()
+        val id = f?.getStringProperty("id")
+        if (f == null || id == null) { onMemberClick(null); return false }
+        if (f.getStringProperty("kind") != "member") onMemberClick(null)
         when (f.getStringProperty("kind")) {
             "house" -> nav.go(Screen.HouseDetail(id))
             "marker" -> nav.go(Screen.MarkerDetail(id))
             "task" -> nav.go(Screen.TaskDetail(id))
-            "member" -> lastData?.first?.let { st ->
-                st.activeTasksOf(id).firstOrNull()?.let { nav.go(Screen.TaskDetail(it.id)) } ?: nav.go(Screen.MemberDetail(id))
-            }
+            "member" -> onMemberClick(id)
         }
         return true
     }
@@ -420,6 +474,9 @@ private class MapController(private val context: Context, private val repo: Repo
         }
         cameraSet = true
     }
+
+    /** Schermpositie (pixels in de MapView) van een punt, of null zolang de kaart niet klaar is. */
+    fun screenPoint(lat: Double, lon: Double): android.graphics.PointF? = map?.projection?.toScreenLocation(LatLng(lat, lon))
 
     fun flyTo(lat: Double, lon: Double, zoom: Double) {
         cameraSet = true

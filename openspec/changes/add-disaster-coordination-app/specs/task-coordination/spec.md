@@ -17,6 +17,17 @@ Er SHALL drie soorten taken zijn: "status opnemen" voor een huis met onbekende v
 - **WHEN** een beheerder een communitytaak "Water en gereedschap naar graafploeg" aanmaakt
 - **THEN** is die taak na synchronisatie voor hulpverleners zichtbaar
 
+#### Scenario: Standaardomschrijving bij status opnemen
+- **WHEN** er automatisch een taak "status opnemen" ontstaat bij een nieuw huis
+- **THEN** heeft die taak een standaardomschrijving die uitlegt dat de hulpverlener aanwezigheid, gezondheid per bewoner, veiligheid van het huis en dringende hulpvragen vastlegt
+
+### Requirement: Taakomschrijving door de coordinator
+Elke taak SHALL, ongeacht het type, een omschrijving hebben die een beheerder kan toevoegen of wijzigen, zodat hulpverleners weten wat er precies moet gebeuren. Hulpverleners SHALL de omschrijving zien maar niet kunnen wijzigen.
+
+#### Scenario: Notitie bij een hulpvraag
+- **WHEN** de coordinator bij hulpvraag "Water nodig" de omschrijving "Twee jerrycans, achterom aanbellen" zet
+- **THEN** zien alle hulpverleners na synchronisatie die omschrijving bij de taak
+
 ### Requirement: Takenlevenscyclus
 Een taak SHALL de statussen nieuw, open, in uitvoering en afgerond kennen. Een nieuwe taak SHALL open worden zodra een beheerder er een prioriteit aan geeft. Een taak SHALL in uitvoering zijn zolang er minstens één hulpverlener is aangemeld.
 

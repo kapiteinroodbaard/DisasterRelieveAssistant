@@ -132,4 +132,22 @@ class FileBlobStore(private val dir: File) : BlobStore {
         if (target.exists()) tmp.delete() else tmp.renameTo(target)
         return ref
     }
+
+    /**
+     * Verwijdert blobs (compleet of half binnen) waarvan de hash niet in [keep] staat. Bestanden die jonger zijn dan
+     * [minAgeMs] blijven staan: een net gemaakte foto heeft nog geen event dat ernaar verwijst. Geeft vrijgekomen bytes.
+     */
+    @Synchronized
+    fun retainOnly(keep: Set<String>, minAgeMs: Long, now: Long = System.currentTimeMillis()): Long {
+        var freed = 0L
+        dir.listFiles()?.forEach { f ->
+            val hash = f.name.substringBefore('.')
+            if (hash in keep || now - f.lastModified() < minAgeMs) return@forEach
+            when {
+                f.name.endsWith(".blob") -> { freed += f.length(); f.delete() }
+                f.name.endsWith(".parts") -> { freed += f.walkBottomUp().filter { it.isFile }.sumOf { it.length() }; f.deleteRecursively() }
+            }
+        }
+        return freed
+    }
 }

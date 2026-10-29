@@ -24,6 +24,8 @@ data class CommunityState(
     val weatherFetchedBy: String?,
     val mapPackages: List<MapPackage>,
     val settings: Settings,
+    /** Tijdstip van de laatste [org.disasterrelieveassistant.core.event.DataCleared], om lokale bestanden op te ruimen. */
+    val dataClearedAt: Hlc? = null,
 ) {
     val activeMembers: List<Member> get() = members.values.filter { !it.isRevoked }
     val admins: List<Member> get() = activeMembers.filter { it.role == Role.ADMIN }

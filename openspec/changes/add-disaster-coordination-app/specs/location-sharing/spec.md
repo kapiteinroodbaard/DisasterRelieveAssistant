@@ -20,6 +20,10 @@ De laatst bekende locatie van ieder lid SHALL op de kaart worden getoond met naa
 - **WHEN** de coordinator de kaart opent
 - **THEN** ziet hij van ieder lid de laatst bekende locatie met naam
 
+#### Scenario: Hulpverlener op de kaart aantikken
+- **WHEN** iemand op de kaart een hulpverlener aantikt
+- **THEN** verschijnt er een tekstballon bij die hulpverlener met de naam en hoe lang geleden de positie is bijgewerkt, en wordt er geen taak geopend
+
 ### Requirement: Verouderde locatie
 Een locatie die ouder is dan een drempelwaarde SHALL grijs op de kaart worden getoond, met de ouderdom zichtbaar.
 

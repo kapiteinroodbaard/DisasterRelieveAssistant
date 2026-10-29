@@ -143,6 +143,10 @@ data class TaskCreated(
     val lon: Double? = null,
 ) : EventBody()
 
+/** Omschrijving (notitie van de coordinator) van een taak van elk type; vervangt de vorige. */
+@Serializable @SerialName("task_description_set")
+data class TaskDescriptionSet(val taskId: String, val description: String) : EventBody()
+
 @Serializable @SerialName("task_triaged")
 data class TaskTriaged(val taskId: String, val priority: Int, val maxHelpers: Int) : EventBody()
 
@@ -218,6 +222,25 @@ data class MapPackagePublished(
     val addresses: BlobRef?,
     val source: String,
 ) : EventBody()
+
+// --- Beheer ---
+
+/** Categorieën voor [DataCleared]. Als tekst opgeslagen zodat een onbekende categorie het event niet onleesbaar maakt. */
+object DataCategory {
+    const val MAP = "map"
+    const val WEATHER = "weather"
+    const val TASKS = "tasks"
+    const val MARKERS = "markers"
+    const val HOUSES = "houses"
+    const val ACTIVITY = "activity"
+}
+
+/**
+ * Coordinator wist data voor de hele gemeenschap: alles van de gekozen [categories] dat in de totale volgorde vóór
+ * dit event ligt, verdwijnt uit de projectie. Wat daarna wordt toegevoegd blijft gewoon zichtbaar.
+ */
+@Serializable @SerialName("data_cleared")
+data class DataCleared(val categories: List<String>) : EventBody()
 
 object EventCodec {
     val json = Json {

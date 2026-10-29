@@ -26,6 +26,7 @@ import org.disasterrelieveassistant.core.location.LocationRecord
 import org.disasterrelieveassistant.map.MapPackages
 import org.disasterrelieveassistant.sync.blob.FileBlobStore
 import org.disasterrelieveassistant.sync.net.CommunityCredentials
+import org.disasterrelieveassistant.sync.protocol.WantedBlobs
 import org.disasterrelieveassistant.weather.WeatherFetcher
 import java.io.File
 import java.util.UUID
@@ -82,7 +83,24 @@ class Repository(private val context: Context) {
     }
 
     private fun reprojectNow() {
-        _state.value = Projector.project(events.all())
+        val s = Projector.project(events.all())
+        _state.value = s
+        // Na het wissen van data (ook door een andere coordinator, via sync) de bestanden lokaal opruimen.
+        val cleared = s.dataClearedAt?.toString()
+        if (cleared != null && cleared != prefs.getString("cleaned_after", null)) {
+            prefs.edit().putString("cleaned_after", cleared).apply()
+            scope.launch(Dispatchers.IO) { collectGarbage() }
+        }
+    }
+
+    /** Verwijdert blobs (foto's, kaartpakketten) waar de huidige toestand niet meer naar verwijst. */
+    fun collectGarbage(): Long {
+        val s = _state.value
+        val freed = blobs.retainOnly(WantedBlobs.index(s).keys, minAgeMs = 10 * 60_000L)
+        if (s.activeMapPackages.isEmpty()) {
+            File(context.filesDir, "map").listFiles { f -> f.name.startsWith("active-") }?.forEach { it.delete() }
+        }
+        return freed
     }
 
     fun requestReproject() {

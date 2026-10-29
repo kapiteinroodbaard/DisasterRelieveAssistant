@@ -4,6 +4,8 @@ import org.disasterrelieveassistant.core.event.AssignmentResolved
 import org.disasterrelieveassistant.core.event.CommunityCreated
 import org.disasterrelieveassistant.core.event.CommunityLocationSet
 import org.disasterrelieveassistant.core.event.CommunitySettings
+import org.disasterrelieveassistant.core.event.DataCategory
+import org.disasterrelieveassistant.core.event.DataCleared
 import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
 import org.disasterrelieveassistant.core.event.Health
@@ -38,6 +40,7 @@ import org.disasterrelieveassistant.core.event.StatusRequested
 import org.disasterrelieveassistant.core.event.TaskAssigned
 import org.disasterrelieveassistant.core.event.TaskCompleted
 import org.disasterrelieveassistant.core.event.TaskCreated
+import org.disasterrelieveassistant.core.event.TaskDescriptionSet
 import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.TaskLeft
 import org.disasterrelieveassistant.core.event.TaskTriaged
@@ -86,7 +89,7 @@ object Projector {
     }
 
     private class MTask(
-        val id: String, val kind: TaskKind, var title: String, val description: String, var houseId: String?,
+        val id: String, val kind: TaskKind, var title: String, var description: String, var houseId: String?,
         val lat: Double?, val lon: Double?, val createdAt: Hlc, val createdBy: String,
     ) {
         var priority: Int? = null
@@ -120,6 +123,7 @@ object Projector {
         val packages = ArrayList<Pair<MapPackagePublished, String>>()
         var settings = Settings()
         val activity = ArrayList<Activity>()
+        var dataClearedAt: Hlc? = null
 
         fun log(e: Event, category: ActivityCategory, text: String, taskId: String? = null, houseId: String? = null, markerId: String? = null) {
             activity += Activity(e.hlc, e.author, category, text, taskId, houseId, markerId)
@@ -188,7 +192,7 @@ object Projector {
                     houses[h.id] = h
                     tasks[statusTaskId(h.id)] = MTask(
                         statusTaskId(h.id), TaskKind.STATUS_CHECK, "Status opnemen: ${b.address.ifBlank { "huis" }}",
-                        "", h.id, b.lat, b.lon, e.hlc, e.author,
+                        STATUS_CHECK_DESCRIPTION, h.id, b.lat, b.lon, e.hlc, e.author,
                     )
                 }
                 is HouseLocationSet -> house(b.houseId)?.let {
@@ -272,6 +276,12 @@ object Projector {
                     tasks[b.taskId] = MTask(b.taskId, TaskKind.COMMUNITY, b.title, b.description, null, b.lat, b.lon, e.hlc, e.author)
                     log(e, ActivityCategory.TASK, "maakte een nieuwe taak aan: ${b.title}", taskId = b.taskId)
                 }
+                is TaskDescriptionSet -> if (admin(e.author)) tasks[b.taskId]?.let {
+                    if (it.description != b.description) {
+                        it.description = b.description
+                        log(e, ActivityCategory.TASK, "wijzigde de omschrijving van: ${it.title}", taskId = it.id)
+                    }
+                }
                 is TaskTriaged -> if (admin(e.author)) tasks[b.taskId]?.let {
                     val first = it.priority == null
                     it.priority = b.priority.coerceIn(1, 5)
@@ -334,8 +344,30 @@ object Projector {
                     packages += b to e.author
                     log(e, ActivityCategory.MAP, "deelde een kaartpakket: ${b.name}")
                 }
+                is DataCleared -> if (admin(e.author)) clear(e, b.categories.toSet())
                 is CommunityCreated -> Unit
             }
+        }
+
+        fun clear(e: Event, what: Set<String>) {
+            val labels = ArrayList<String>()
+            if (DataCategory.HOUSES in what) {
+                houses.clear(); houseAlias.clear(); personHouse.clear()
+                tasks.values.removeAll { it.houseId != null }
+                labels += "huizen"
+            }
+            if (DataCategory.TASKS in what) {
+                tasks.clear(); statusRequestTask.clear()
+                houses.values.forEach { it.requests.clear() }
+                labels += "taken"
+            }
+            if (DataCategory.MARKERS in what) { markers.clear(); labels += "kaartmarkeringen" }
+            if (DataCategory.MAP in what) { packages.clear(); labels += "kaartpakketten" }
+            if (DataCategory.WEATHER in what) { weather = null; weatherBy = null; labels += "weerdata" }
+            if (DataCategory.ACTIVITY in what) { activity.clear(); labels += "logboek" }
+            if (labels.isEmpty()) return
+            dataClearedAt = e.hlc
+            log(e, ActivityCategory.MEMBERS, "wiste data: ${labels.joinToString(", ")}")
         }
 
         fun merge(e: Event, b: HousesMerged) {
@@ -398,6 +430,7 @@ object Projector {
                 weatherFetchedBy = weatherBy,
                 mapPackages = frozenPackages,
                 settings = settings,
+                dataClearedAt = dataClearedAt,
             )
         }
     }
@@ -410,6 +443,16 @@ object Projector {
     }
 
     fun statusTaskId(houseId: String) = "status:$houseId"
+
+    /** Standaardomschrijving van de taak "Status opnemen" die bij elk nieuw huis ontstaat. */
+    const val STATUS_CHECK_DESCRIPTION =
+        "Ga langs bij dit huis (of neem op een andere manier contact op) en breng de toestand van alle bewoners in kaart:\n" +
+            "• Is iedereen aanwezig en bereikbaar? Wie ontbreekt of is vermist?\n" +
+            "• Hoe is ieders gezondheid: gezond, licht of ernstig gewond, of overleden?\n" +
+            "• Is het huis nog veilig om in te blijven, of zijn de bewoners geëvacueerd?\n" +
+            "• Is er dringend hulp nodig, bijvoorbeeld medische zorg, medicijnen, water, voedsel of onderdak?\n" +
+            "Leg dit vast via \"Huis openen\" (veiligheid en gezondheid per bewoner) en meld elke hulpvraag apart. " +
+            "Rond de taak af zodra de status van alle bewoners is ingevuld."
 
     /** "Status opnemen: familie Jansen"; zonder bewoners het adres. */
     fun statusTitle(h: House) =
