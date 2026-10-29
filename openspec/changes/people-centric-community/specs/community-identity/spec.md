@@ -25,3 +25,10 @@ Een hulpverlener SHALL zichzelf aan een bestaande persoon kunnen koppelen, en ee
 #### Scenario: Vrijwilliger van buiten
 - **WHEN** Sanne uit een andere gemeenschap toetreedt en zich nergens aan koppelt
 - **THEN** kan Sanne taken oppakken en mensen bijwerken, en staat zij niet in het overzicht Mensen
+
+### Requirement: Hoofdkwartier
+Bij het aanmaken van een community SHALL de app vragen of er een hoofdkwartier is en zo ja de naam en het adres (zoeken, huidige locatie of coördinaten). Een beheerder SHALL het hoofdkwartier later kunnen instellen, wijzigen of weghalen. Het hoofdkwartier SHALL op de kaart met een groot, opvallend eigen icoon en de naam getoond worden. Wijzigingen door een niet-beheerder SHALL genegeerd worden.
+
+#### Scenario: Kerkgebouw als hoofdkwartier
+- **WHEN** de coordinator bij het aanmaken "Ja" kiest en "Kerkgebouw De Hoeksteen" op Kerkstraat 1 opgeeft
+- **THEN** zien alle leden na synchronisatie het hoofdkwartiericoon met die naam op de kaart

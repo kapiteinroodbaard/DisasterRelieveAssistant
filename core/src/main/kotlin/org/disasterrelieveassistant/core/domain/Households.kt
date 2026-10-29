@@ -35,6 +35,27 @@ object NameParser {
         return if (prefix >= 0) words.drop(prefix).joinToString(" ") else words.last()
     }
 
+    /** Voornaam en familienaam uit een volledige naam: "Jan van der Berg" → ("Jan", "van der Berg"); één woord is de voornaam. */
+    fun split(fullName: String): Pair<String, String> {
+        val words = fullName.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.size <= 1) return (words.firstOrNull() ?: "") to ""
+        val family = familyName(fullName)
+        return words.dropLast(family.split(' ').size).joinToString(" ") to family
+    }
+
+    /**
+     * Past [person] bij de getypte [query]? Elk woord van de zoekopdracht moet het begin van een woord in de naam zijn,
+     * zonder op hoofdletters en accenten te letten ("jose jan" vindt "José Jansen").
+     */
+    fun matches(query: String, person: String): Boolean {
+        val q = words(query)
+        val p = words(person)
+        return q.isNotEmpty() && q.all { w -> p.any { it.startsWith(w) } }
+    }
+
+    private fun words(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").split(Regex("[^\\p{L}\\p{N}']+")).filter { it.isNotEmpty() }
+
     /** Volledige naam uit aparte velden: ("Piet", "Jansen") → "Piet Jansen"; zonder voornaam alleen de familienaam. */
     fun join(given: String, family: String): String = listOf(given.trim(), family.trim()).filter { it.isNotEmpty() }.joinToString(" ")
 }

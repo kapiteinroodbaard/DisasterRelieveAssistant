@@ -27,25 +27,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.disasterrelieveassistant.core.domain.CommunityLocation
+import org.disasterrelieveassistant.core.event.HeadquartersRef
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.map.AddressIndex
 import org.disasterrelieveassistant.map.PlaceSearch
 import org.disasterrelieveassistant.ui.Hint
+import org.disasterrelieveassistant.ui.toRef
 import java.util.Locale
 
 /**
- * Kiest de locatie van de gemeenschap (spec community-identity): plaats zoeken met internet, de huidige locatie
- * gebruiken of coördinaten invullen, plus de straal van het kaartgebied. [onChange] krijgt null zolang er geen
- * geldige locatie is.
+ * Kiest de locatie van de gemeenschap (spec community-identity): een plek (zie [PlacePicker]) plus de straal van het
+ * kaartgebied. [onChange] krijgt null zolang er geen geldige locatie is.
  */
 @Composable
 fun CommunityLocationPicker(repo: Repository, initial: CommunityLocation?, onChange: (CommunityLocation?) -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<PlaceSearch.Place>>(emptyList()) }
-    var status by remember { mutableStateOf<String?>(null) }
     var chosen by remember { mutableStateOf(initial?.let { PlaceSearch.Place(it.label, it.lat, it.lon) }) }
     var radius by remember { mutableStateOf(initial?.radiusKm?.let { "%.0f".format(Locale.ROOT, it) } ?: "3") }
 
@@ -53,7 +52,31 @@ fun CommunityLocationPicker(repo: Repository, initial: CommunityLocation?, onCha
         val r = radius.toDoubleOrNull()?.coerceIn(0.5, 30.0) ?: 3.0
         onChange(chosen?.let { CommunityLocation(it.lat, it.lon, it.label, r) })
     }
-    fun choose(p: PlaceSearch.Place) { chosen = p; results = emptyList(); publish() }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Hint("Deze plek wordt gebruikt voor het kaartgebied dat wordt gedownload en voor het weerbericht.")
+        PlacePicker(repo, chosen) { chosen = it; publish() }
+        OutlinedTextField(
+            radius, { radius = it.filter { c -> c.isDigit() || c == '.' }; publish() },
+            label = { Text("Straal kaartgebied in km") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/**
+ * Kiest een plek: zoeken met internet, adresindex van het kaartpakket (als die er is), de huidige locatie of
+ * coördinaten. [onChange] krijgt de gekozen plek.
+ */
+@Composable
+fun PlacePicker(repo: Repository, initial: PlaceSearch.Place?, label: String = "Plaats of adres", onChange: (PlaceSearch.Place) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<PlaceSearch.Place>>(emptyList()) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var chosen by remember { mutableStateOf(initial) }
+
+    fun choose(p: PlaceSearch.Place) { chosen = p; results = emptyList(); onChange(p) }
 
     fun useCurrent() {
         status = "Locatie bepalen…"
@@ -68,14 +91,17 @@ fun CommunityLocationPicker(repo: Repository, initial: CommunityLocation?, onCha
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Hint("Deze plek wordt gebruikt voor het kaartgebied dat wordt gedownload en voor het weerbericht.")
-        OutlinedTextField(query, { query = it }, label = { Text("Plaats of adres") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(query, { query = it }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 val coords = parseCoordinates(query)
                 if (coords != null) { choose(PlaceSearch.Place("%.5f, %.5f".format(Locale.ROOT, coords.first, coords.second), coords.first, coords.second)); return@Button }
                 status = "Zoeken…"
                 scope.launch {
+                    // Eerst de offline adresindex; zonder treffers (of zonder kaartpakket) Nominatim.
+                    val offline = withContext(Dispatchers.IO) { runCatching { AddressIndex.search(repo, query.trim(), 8) }.getOrDefault(emptyList()) }
+                        .map { it.toRef() }.map { PlaceSearch.Place(it.label, it.lat, it.lon) }
+                    if (offline.isNotEmpty()) { results = offline; status = null; return@launch }
                     PlaceSearch.search(repo.settings.value.nominatimUrl, query).fold(
                         { results = it; status = if (it.isEmpty()) "Niets gevonden." else null },
                         { status = "Zoeken mislukt (internet nodig): ${it.message}" },
@@ -100,10 +126,6 @@ fun CommunityLocationPicker(repo: Repository, initial: CommunityLocation?, onCha
                 }
             }
         }
-        OutlinedTextField(
-            radius, { radius = it.filter { c -> c.isDigit() || c == '.' }; publish() },
-            label = { Text("Straal kaartgebied in km") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
@@ -113,4 +135,22 @@ fun parseCoordinates(s: String): Pair<Double, Double>? {
     val lat = p[0].toDoubleOrNull() ?: return null
     val lon = p[1].toDoubleOrNull() ?: return null
     return if (lat in -85.0..85.0 && lon in -180.0..180.0) lat to lon else null
+}
+
+/**
+ * Hoofdkwartier kiezen (spec community-identity "Hoofdkwartier"): naam en plek. [onChange] krijgt null zolang er
+ * geen plek gekozen is.
+ */
+@Composable
+fun HeadquartersPicker(repo: Repository, initial: HeadquartersRef?, onChange: (HeadquartersRef?) -> Unit) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var place by remember { mutableStateOf(initial?.let { PlaceSearch.Place(it.label, it.lat, it.lon) }) }
+    fun publish() { onChange(place?.let { HeadquartersRef(name.trim(), it.label, it.lat, it.lon) }) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            name, { name = it; publish() }, label = { Text("Naam, bijv. Kerkgebouw De Hoeksteen") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        PlacePicker(repo, place, "Adres van het hoofdkwartier") { place = it; publish() }
+    }
 }

@@ -50,6 +50,15 @@
 - [x] 8.1 Draai `./gradlew test` inclusief de 30-nodes-simulatie met personen en een projectietest met 1000 personen; verifieer dat alles slaagt en de projectie binnen 200 ms blijft op de JVM
 - [x] 8.2 Bouw 2.0.0 met `scripts/release.sh major` en speel op de emulator een volledige ronde: tien personen invoeren, twee adressen bezoeken, verblijf in de sporthal, behoefte tot taak, filteren in Mensen; verifieer dat alle stappen werken en de APK in `~/Sync/apps/Apks` staat — gespeeld op de emulator in kleinere vorm: twee personen op een geprikt adres, één bezoek, verblijf in de Sporthal, behoefte als taak, filter op kaart en lijst, gevarenzone
 
+## 8b. Aanvullingen na gebruik (2.1.x)
+
+- [x] 8b.1 Nieuw formulier "Persoon" opent leeg: bewaarde invoer van schermen die van de stack zijn gehaald vergeten; verifieer door twee families na elkaar in te voeren
+- [x] 8b.2 Behoefte verwijderen (`need_removed`) met de bijbehorende taak; verifieer met `PeopleTest`
+- [x] 8b.3 Zelfregistratie "Wie ben jij?" na aanmaken en toetreden, met opzoeken op naam (`NameParser.matches`) en invoer van het eigen gezin; verifieer met `PeopleTest` en op de emulator
+- [ ] 8b.4 Notificatie "Hoe gaat het met jou?" bij een verouderde eigen status, met actie "Ik ben in orde"; verifieer op de emulator — nog niet op de emulator bekeken (termijn moet verlopen)
+- [ ] 8b.5 Hoofdkwartier (`headquarters_set`) bij het aanmaken en in de instellingen, met eigen kaarticoon; verifieer met `PeopleTest` en op de kaart — tests slagen; kaarticoon nog niet op de emulator bekeken
+- [x] 8b.6 Label en filter "Hulpverlener" in Mensen; verifieer met `PeopleFilterTest`
+
 ## 9. Overgenomen uit `add-disaster-coordination-app` en herbeoordeeld
 
 Deze taken stonden open in de vorige change. Omdat het datamodel in 2.0.0 ingrijpend verandert, worden ze één keer

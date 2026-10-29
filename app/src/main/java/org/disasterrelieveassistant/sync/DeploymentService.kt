@@ -28,9 +28,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.disasterrelieveassistant.MainActivity
 import org.disasterrelieveassistant.R
 import org.disasterrelieveassistant.core.event.StatusRequestReceived
@@ -110,6 +113,7 @@ class DeploymentService : Service() {
         }
         startEngine()
         scope.launch { watchRequests() }
+        scope.launch { watchSelfStatus() }
         watchInternet()
         // Locatie later aangezet (of uitgezet): providers opnieuw kiezen, anders blijft het delen stil.
         registerReceiver(providersReceiver, android.content.IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION))
@@ -185,9 +189,50 @@ class DeploymentService : Service() {
         }
     }
 
+    /**
+     * "Hoe gaat het met jou?" (spec people "Zelf status doorgeven"): notificatie zodra de laatste melding over de
+     * gekoppelde persoon ouder is dan de ingestelde termijn, en daarna opnieuw na elke termijn zonder melding.
+     */
+    private suspend fun watchSelfStatus() {
+        var shownFor: Pair<Long, Long>? = null
+        while (true) {
+            val nm = getSystemService(NotificationManager::class.java)
+            val mine = repo.me?.let { repo.state.value.personOf(it) }
+            val limit = repo.settings.value.selfStatusHours * 3_600_000L
+            val last = mine?.let { it.lastContact?.at?.wall ?: it.createdAt.wall }
+            val age = last?.let { System.currentTimeMillis() - it }
+            if (mine == null || age == null || age <= limit) {
+                if (shownFor != null) nm.cancel(SELF_NOTIF_ID)
+                shownFor = null
+            } else if (shownFor != last to age / limit && canNotify()) {
+                shownFor = last to age / limit
+                val ok = PendingIntent.getBroadcast(
+                    this, 2, Intent(this, SelfStatusReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                val hours = age / 3_600_000L
+                val text = if (mine.lastContact == null) "Je hebt nog geen status doorgegeven." else "Je laatste melding is $hours uur oud. Geef door hoe het gaat."
+                val n = Notification.Builder(this, CHANNEL_SELF)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle("Hoe gaat het met jou, ${mine.givenName.ifBlank { mine.name }}?")
+                    .setContentText(text)
+                    .setStyle(Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(openApp())
+                    .setAutoCancel(true)
+                    .addAction(Notification.Action.Builder(null, "Ik ben in orde", ok).build())
+                    .build()
+                nm.notify(SELF_NOTIF_ID, n)
+            }
+            // Elke 5 minuten, of meteen na een wijziging (zodat de notificatie verdwijnt na een melding in de app).
+            withTimeoutOrNull(5 * 60_000L) { repo.state.drop(1).first() }
+        }
+    }
+
+    private fun canNotify() =
+        Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
     private fun notifyUser(key: String, title: String, text: String, seen: MutableSet<String>) {
         if (!seen.add(key)) return
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (!canNotify()) return
         val n = Notification.Builder(this, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -308,8 +353,10 @@ class DeploymentService : Service() {
 
     companion object {
         const val NOTIF_ID = 1
+        const val SELF_NOTIF_ID = 2
         const val CHANNEL_SERVICE = "deployment"
         const val CHANNEL_ALERTS = "alerts"
+        const val CHANNEL_SELF = "self_status"
         const val ACTION_STOP = "stop"
 
         private val _running = MutableStateFlow(false)
@@ -330,6 +377,7 @@ class DeploymentService : Service() {
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Actieve inzet", NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_ALERTS, "Verzoeken en toewijzingen", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_SELF, "Hoe gaat het met jou?", NotificationManager.IMPORTANCE_DEFAULT))
         }
     }
 }

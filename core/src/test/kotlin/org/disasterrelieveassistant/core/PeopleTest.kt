@@ -24,6 +24,9 @@ import org.disasterrelieveassistant.core.event.MemberAdded
 import org.disasterrelieveassistant.core.event.MemberPersonLinked
 import org.disasterrelieveassistant.core.event.NeedAdded
 import org.disasterrelieveassistant.core.event.NeedCategory
+import org.disasterrelieveassistant.core.event.NeedRemoved
+import org.disasterrelieveassistant.core.event.HeadquartersRef
+import org.disasterrelieveassistant.core.event.HeadquartersSet
 import org.disasterrelieveassistant.core.event.OfferAdded
 import org.disasterrelieveassistant.core.event.PersonAdded
 import org.disasterrelieveassistant.core.event.PersonAddressSet
@@ -112,6 +115,12 @@ class PeopleTest {
         assertNotEquals(AddressKeys.pinned(), AddressKeys.pinned())
         assertEquals("Piet Jansen", NameParser.join(" Piet ", "Jansen"))
         assertEquals("van der Berg", NameParser.familyName("Jan van der Berg"))
+        assertEquals("Jan Willem" to "van der Berg", NameParser.split("Jan Willem van der Berg"))
+        assertEquals("Wim" to "", NameParser.split("Wim"))
+        assertTrue(NameParser.matches("jose jan", "José Jansen"))
+        assertTrue(NameParser.matches("Berg", "Jan van der Berg"))
+        assertFalse(NameParser.matches("Piet Jansen", "Ria Jansen"))
+        assertFalse(NameParser.matches(" ", "Ria Jansen"))
     }
 
     // --- 2.3 personen ---
@@ -326,6 +335,35 @@ class PeopleTest {
         assertEquals(2, state().tasks.size)
     }
 
+    @Test
+    fun `behoefte verwijderen haalt ook de taak weg`() {
+        jansens()
+        emit(jan, NeedAdded("n", "ria", NeedCategory.WATER_FOOD, "water"))
+        val added = events.last()
+        assertNotNull(state().tasks[Projector.needTaskId("n")])
+        emit(kees, NeedRemoved("n"))
+        val s = state()
+        assertTrue(s.people["ria"]!!.needs.isEmpty())
+        assertNull(s.tasks[Projector.needTaskId("n")])
+        assertEquals(Severity.UNKNOWN, s.people["ria"]!!.severity)
+        assertTrue(s.people["ria"]!!.history.last().text.startsWith("behoefte vervallen"))
+        // Hetzelfde NeedAdded nogmaals ontvangen brengt de behoefte niet terug, ook niet in een andere volgorde.
+        events += added
+        assertTrue(state().people["ria"]!!.needs.isEmpty())
+        assertEquals(state(), Projector.project(events.shuffled(Random(3))))
+    }
+
+    @Test
+    fun `hoofdkwartier alleen door een beheerder`() {
+        val hq = HeadquartersRef("Kerkgebouw", "Kerkstraat 1, Stadje", 52.0, 5.0)
+        emit(jan, HeadquartersSet(hq))
+        assertNull(state().settings.headquarters)
+        emit(admin, HeadquartersSet(hq))
+        assertEquals(hq, state().settings.headquarters)
+        emit(admin, HeadquartersSet(null))
+        assertNull(state().settings.headquarters)
+    }
+
     // --- 4.1 koppelen ---
 
     @Test
@@ -334,6 +372,8 @@ class PeopleTest {
         emit(jan, MemberPersonLinked(jan.id, "piet"))
         assertEquals(jan.id, state().people["piet"]!!.linkedMember)
         assertEquals("piet", state().personOf(jan.id)!!.id)
+        assertTrue(state().people["piet"]!!.isHelper)
+        assertFalse(state().people["ria"]!!.isHelper)
         // Een ander lid kan niet koppelen en niet overnemen.
         emit(kees, MemberPersonLinked(jan.id, "ria"))
         emit(kees, MemberPersonLinked(kees.id, "piet"))

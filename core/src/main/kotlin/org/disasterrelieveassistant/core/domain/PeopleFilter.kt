@@ -22,6 +22,8 @@ data class PeopleFilter(
     val need: NeedCategory? = null,
     val group: Int? = null,
     val vulnerable: Boolean = false,
+    /** Alleen personen die hulpverlener zijn (gekoppeld aan een lid). */
+    val helper: Boolean = false,
 ) {
     enum class ContactFilter { NEVER, STALE }
 
@@ -41,6 +43,7 @@ data class PeopleFilter(
         if (need != null && p.openNeeds.none { it.category == need }) return false
         if (group != null && p.group != group) return false
         if (vulnerable && p.vulnerabilities.isEmpty()) return false
+        if (helper && !p.isHelper) return false
         return true
     }
 

@@ -33,10 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.Labels
+import org.disasterrelieveassistant.core.domain.Need
 import org.disasterrelieveassistant.core.domain.Person
 import org.disasterrelieveassistant.core.domain.TaskStatus
 import org.disasterrelieveassistant.core.event.ContactKind
 import org.disasterrelieveassistant.core.event.MemberPersonLinked
+import org.disasterrelieveassistant.core.event.NeedRemoved
 import org.disasterrelieveassistant.core.event.OfferAdded
 import org.disasterrelieveassistant.core.event.OfferRemoved
 import org.disasterrelieveassistant.core.event.PersonAddressSet
@@ -100,7 +102,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
             PersonStatusEditor(repo, state, p, via)
 
             StepTitle(3, "Behoeften")
-            NeedsList(state, p, nav)
+            NeedsList(repo, state, p, nav)
             OutlinedButton(onClick = { dialog = "need" }, modifier = Modifier.fillMaxWidth()) { Text("Behoefte melden") }
 
             VSpace(8.dp)
@@ -157,21 +159,41 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
     }
 }
 
-/** Behoeften met de status van hun taak; aantikken opent de taak. */
+/** Behoeften met de status van hun taak; aantikken opent de taak, het kruisje laat de behoefte vervallen. */
 @Composable
-fun NeedsList(state: org.disasterrelieveassistant.core.domain.CommunityState, p: Person, nav: Nav) {
+fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.CommunityState, p: Person, nav: Nav) {
+    var removing by remember { mutableStateOf<Need?>(null) }
     if (p.needs.isEmpty()) Hint("Geen behoeften gemeld.")
     p.needs.sortedByDescending { it.open }.forEach { n ->
         val t = state.tasks[n.taskId]
         Card(Modifier.fillMaxWidth().clickable(enabled = t != null) { nav.go(Screen.TaskDetail(n.taskId)) }) {
-            Column(Modifier.padding(10.dp)) {
-                Text("${Labels.need(n.category)}: ${n.text}", fontWeight = if (n.open) FontWeight.Bold else FontWeight.Normal)
-                Hint(
-                    (t?.let { Labels.taskStatus(it.status) } ?: "Vervallen") +
-                        (t?.helpers?.takeIf { it.isNotEmpty() && t.status != TaskStatus.DONE }?.let { " · " + it.joinToString { m -> state.memberName(m) } } ?: ""),
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(10.dp)) {
+                    Text("${Labels.need(n.category)}: ${n.text}", fontWeight = if (n.open) FontWeight.Bold else FontWeight.Normal)
+                    Hint(
+                        (t?.let { Labels.taskStatus(it.status) } ?: "Vervallen") +
+                            (t?.helpers?.takeIf { it.isNotEmpty() && t.status != TaskStatus.DONE }?.let { " · " + it.joinToString { m -> state.memberName(m) } } ?: ""),
+                    )
+                }
+                IconButton(onClick = { removing = n }) { Icon(Icons.Default.Close, "Behoefte verwijderen") }
             }
         }
+    }
+    removing?.let { n ->
+        val t = state.tasks[n.taskId]
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Behoefte verwijderen?") },
+            text = {
+                Text(
+                    "\"${Labels.need(n.category)}: ${n.text}\" vervalt, bijvoorbeeld omdat de situatie veranderd is." +
+                        if (t != null && t.status != TaskStatus.DONE) " De bijbehorende taak wordt ook verwijderd" +
+                            (if (t.helpers.isNotEmpty()) " (nu opgepakt door ${t.helpers.joinToString { state.memberName(it) }})." else ".") else "",
+                )
+            },
+            confirmButton = { TextButton(onClick = { repo.emit(NeedRemoved(n.id)); removing = null }) { Text("Verwijderen") } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Annuleren") } },
+        )
     }
 }
 

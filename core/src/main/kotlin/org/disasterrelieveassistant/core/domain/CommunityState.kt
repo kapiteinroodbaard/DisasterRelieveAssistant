@@ -4,6 +4,7 @@ import org.disasterrelieveassistant.core.event.BBox
 import org.disasterrelieveassistant.core.event.AddressRef
 import org.disasterrelieveassistant.core.event.BlobRef
 import org.disasterrelieveassistant.core.event.ContactKind
+import org.disasterrelieveassistant.core.event.HeadquartersRef
 import org.disasterrelieveassistant.core.event.Health
 import org.disasterrelieveassistant.core.event.Hlc
 import org.disasterrelieveassistant.core.event.MapPackagePublished
@@ -70,6 +71,7 @@ data class Settings(
     val meteoAlarmRegion: String? = null,
     val meteoAlarmRegionName: String? = null,
     val location: CommunityLocation? = null,
+    val headquarters: HeadquartersRef? = null,
 )
 
 data class CommunityLocation(val lat: Double, val lon: Double, val label: String, val radiusKm: Double)
@@ -139,6 +141,8 @@ data class Person(
     val createdBy: String,
 ) {
     val name get() = NameParser.join(givenName, familyName)
+    /** Gekoppeld aan een hulpverlener (gebruiker van de app). */
+    val isHelper get() = linkedMember != null
     val openNeeds get() = needs.filter { it.open }
 
     /** Ernstigste zorg (kleur in lijst en op de kaart). */

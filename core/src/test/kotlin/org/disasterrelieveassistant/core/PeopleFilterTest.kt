@@ -12,6 +12,7 @@ import org.disasterrelieveassistant.core.event.EventBody
 import org.disasterrelieveassistant.core.event.Health
 import org.disasterrelieveassistant.core.event.HlcClock
 import org.disasterrelieveassistant.core.event.MarkerAdded
+import org.disasterrelieveassistant.core.event.MemberPersonLinked
 import org.disasterrelieveassistant.core.event.NeedAdded
 import org.disasterrelieveassistant.core.event.NeedCategory
 import org.disasterrelieveassistant.core.event.PersonAdded
@@ -74,6 +75,13 @@ class PeopleFilterTest {
         assertEquals(listOf("Piet", "Ria", "Tom", "Ali"), names(PeopleFilter(unknown = true)))
         assertEquals(listOf("Ali"), names(PeopleFilter(unknown = true, health = Health.HEALTHY)))
         assertEquals(listOf("Ali"), names(PeopleFilter(health = Health.HEALTHY)))
+    }
+
+    @Test
+    fun `filter op hulpverleners`() {
+        assertEquals(emptyList<String>(), names(PeopleFilter(helper = true)))
+        emit(MemberPersonLinked(admin.id, "tom"))
+        assertEquals(listOf("Tom"), names(PeopleFilter(helper = true)))
     }
 
     @Test

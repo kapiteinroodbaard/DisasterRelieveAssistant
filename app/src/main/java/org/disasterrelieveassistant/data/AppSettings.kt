@@ -18,6 +18,10 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     /** HLC-wandtijd van de nieuwste logboekregel die de coordinator gezien heeft. */
     val activitySeen: Long = 0,
+    /** Al gevraagd wie de gebruiker is (zelfregistratie na aanmaken of toetreden). */
+    val selfSetupAsked: Boolean = false,
+    /** Na zoveel uur zonder eigen statusmelding volgt een notificatie "Hoe gaat het met jou?". */
+    val selfStatusHours: Int = 6,
     val protomapsBuildsUrl: String = "https://build-metadata.protomaps.dev/builds.json",
     val protomapsBaseUrl: String = "https://build.protomaps.com/",
     val overpassUrl: String = "https://overpass-api.de/api/interpreter",
@@ -43,6 +47,8 @@ class AppSettings(context: Context) {
             weatherStaleHours = prefs.getInt("weatherStaleHours", d.weatherStaleHours),
             theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: d.theme,
             activitySeen = prefs.getLong("activitySeen", d.activitySeen),
+            selfSetupAsked = prefs.getBoolean("selfSetupAsked", d.selfSetupAsked),
+            selfStatusHours = prefs.getInt("selfStatusHours", d.selfStatusHours),
             protomapsBuildsUrl = prefs.getString("protomapsBuildsUrl", null) ?: d.protomapsBuildsUrl,
             protomapsBaseUrl = prefs.getString("protomapsBaseUrl", null) ?: d.protomapsBaseUrl,
             overpassUrl = prefs.getString("overpassUrl", null) ?: d.overpassUrl,
@@ -64,6 +70,8 @@ class AppSettings(context: Context) {
             .putInt("weatherStaleHours", s.weatherStaleHours.coerceIn(1, 72))
             .putString("theme", s.theme.name)
             .putLong("activitySeen", s.activitySeen)
+            .putBoolean("selfSetupAsked", s.selfSetupAsked)
+            .putInt("selfStatusHours", s.selfStatusHours.coerceIn(1, 72))
             .putString("protomapsBuildsUrl", s.protomapsBuildsUrl)
             .putString("protomapsBaseUrl", s.protomapsBaseUrl)
             .putString("overpassUrl", s.overpassUrl)

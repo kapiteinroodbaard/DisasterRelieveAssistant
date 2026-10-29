@@ -134,7 +134,7 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
             residents.forEach { p ->
                 if (p.needs.isNotEmpty()) {
                     Text(p.name, style = MaterialTheme.typography.labelLarge)
-                    NeedsList(state, p, nav)
+                    NeedsList(repo, state, p, nav)
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

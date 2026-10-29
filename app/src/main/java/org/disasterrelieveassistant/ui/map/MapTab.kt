@@ -124,10 +124,11 @@ private const val SRC_ADDRESSES = "dra-addresses"
 private const val SRC_MARKERS = "dra-markers"
 private const val SRC_MEMBERS = "dra-members"
 private const val SRC_TASKS = "dra-tasks"
+private const val SRC_HQ = "dra-hq"
 
 /** Straatniveau: huizen en straatnamen leesbaar, en binnen het detailpakket (z13–15). */
 private const val ZOOM_ME = 15.0
-private val CLICKABLE = arrayOf("dra-addresses", "dra-markers", "dra-members", "dra-tasks")
+private val CLICKABLE = arrayOf("dra-hq", "dra-addresses", "dra-markers", "dra-members", "dra-tasks")
 
 /** Gedeelde kaart (specs offline-map, households, map-markers, location-sharing). */
 @Composable
@@ -349,7 +350,7 @@ private class MapController(private val context: Context, private val repo: Repo
     }
 
     private fun addLayers(s: Style) {
-        listOf(SRC_TASKS, SRC_ADDRESSES, SRC_MARKERS, SRC_MEMBERS).forEach { s.addSource(GeoJsonSource(it)) }
+        listOf(SRC_TASKS, SRC_ADDRESSES, SRC_MARKERS, SRC_HQ, SRC_MEMBERS).forEach { s.addSource(GeoJsonSource(it)) }
         val font = textFont(arrayOf("Noto Sans Regular"))
         s.addLayer(
             SymbolLayer("dra-tasks", SRC_TASKS).withProperties(
@@ -371,6 +372,12 @@ private class MapController(private val context: Context, private val repo: Repo
             SymbolLayer("dra-markers", SRC_MARKERS).withProperties(
                 iconImage(get("icon")), iconAllowOverlap(true), textAllowOverlap(false), textField(get("name")), font, textSize(11f),
                 textAnchor("top"), textOffset(arrayOf(0f, 1.6f)), textOptional(true), textColor(labelColor), textHaloColor(halo), textHaloWidth(1.5f),
+            ),
+        )
+        s.addLayer(
+            SymbolLayer("dra-hq", SRC_HQ).withProperties(
+                iconImage(get("icon")), iconAllowOverlap(true), textAllowOverlap(true), textField(get("name")), font, textSize(13f),
+                textAnchor("top"), textOffset(arrayOf(0f, 2.4f)), textColor(labelColor), textHaloColor(halo), textHaloWidth(2f),
             ),
         )
         s.addLayer(
@@ -399,7 +406,7 @@ private class MapController(private val context: Context, private val repo: Repo
         // tijdens het wachten een nieuwe stijl laden en schrijven we in de oude (crash bij de eerste start).
         val photos = state.markers.values.mapNotNull { it.photo?.preview }.distinctBy { it.hash }
             .associate { ref -> ref.hash to loadBlobBitmap(repo, ref, 256)?.let { photoIcon(it.asAndroidBitmap()) } }
-        val s = style ?: return
+        val s = style?.takeIf { it.isFullyLoaded } ?: return
         val filter = PeopleFilterHolder.filter
         val nowMs = System.currentTimeMillis()
         val addresses = state.addresses.values.map { a ->
@@ -430,6 +437,14 @@ private class MapController(private val context: Context, private val repo: Repo
                 addStringProperty("name", if (here > 0) "${mk.name.ifBlank { "Opvang" }} ($here)" else mk.name)
             }
         }
+        // Hoofdkwartier: groot, opvallend icoon met naam (spec community-identity "Hoofdkwartier").
+        val hq = state.settings.headquarters?.let { h ->
+            ensureImage(s, "hq") { hqIcon() }
+            Feature.fromGeometry(Point.fromLngLat(h.lon, h.lat)).apply {
+                addStringProperty("kind", "hq"); addStringProperty("id", "hq")
+                addStringProperty("icon", "hq"); addStringProperty("name", h.name.ifBlank { "Hoofdkwartier" })
+            }
+        }
         ensureImage(s, "task") { taskIcon() }
         val tasks = state.tasks.values.filter { it.kind == TaskKind.COMMUNITY && it.lat != null && it.lon != null && it.status != TaskStatus.DONE }.map { t ->
             Feature.fromGeometry(Point.fromLngLat(t.lon!!, t.lat!!)).apply {
@@ -449,10 +464,17 @@ private class MapController(private val context: Context, private val repo: Repo
                 addStringProperty("label", when { r.paused -> "$name · gepauzeerd"; stale -> "$name · ${ageShort(now - r.time)}"; else -> name })
             }
         }
-        s.getSourceAs<GeoJsonSource>(SRC_ADDRESSES)?.setGeoJson(FeatureCollection.fromFeatures(addresses))
-        s.getSourceAs<GeoJsonSource>(SRC_MARKERS)?.setGeoJson(FeatureCollection.fromFeatures(markers))
-        s.getSourceAs<GeoJsonSource>(SRC_TASKS)?.setGeoJson(FeatureCollection.fromFeatures(tasks))
-        s.getSourceAs<GeoJsonSource>(SRC_MEMBERS)?.setGeoJson(FeatureCollection.fromFeatures(members))
+        // Laadt er intussen een nieuwere stijl, dan is deze ongeldig; die nieuwe stijl werkt zichzelf bij na het laden.
+        if (s !== style || !s.isFullyLoaded) return
+        try {
+            s.getSourceAs<GeoJsonSource>(SRC_ADDRESSES)?.setGeoJson(FeatureCollection.fromFeatures(addresses))
+            s.getSourceAs<GeoJsonSource>(SRC_MARKERS)?.setGeoJson(FeatureCollection.fromFeatures(markers))
+            s.getSourceAs<GeoJsonSource>(SRC_HQ)?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(hq)))
+            s.getSourceAs<GeoJsonSource>(SRC_TASKS)?.setGeoJson(FeatureCollection.fromFeatures(tasks))
+            s.getSourceAs<GeoJsonSource>(SRC_MEMBERS)?.setGeoJson(FeatureCollection.fromFeatures(members))
+        } catch (_: IllegalStateException) {
+            return
+        }
         nav.focus?.let { (lat, lon) -> nav.focus = null; flyTo(lat, lon, 17.0) }
     }
 
@@ -472,6 +494,9 @@ private class MapController(private val context: Context, private val repo: Repo
             "address" -> nav.go(Screen.AddressDetail(id))
             "marker" -> nav.go(Screen.MarkerDetail(id))
             "task" -> nav.go(Screen.TaskDetail(id))
+            "hq" -> lastData?.first?.settings?.headquarters?.let {
+                android.widget.Toast.makeText(context, "${it.name.ifBlank { "Hoofdkwartier" }}\n${it.label}", android.widget.Toast.LENGTH_LONG).show()
+            }
             "member" -> onMemberClick(id)
         }
         return true
@@ -603,6 +628,32 @@ private class MapController(private val context: Context, private val repo: Repo
             p.textSize = 14f; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
             c.drawText(if (present > 9) "9+" else "$present", size - 13f, size - 8f, p)
         }
+        return bmp
+    }
+
+    /** Hoofdkwartier: groot blauw schild met ster en "HQ", goed te zien tussen de andere markeringen. */
+    private fun hqIcon(): Bitmap {
+        val size = 112
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = android.graphics.Color.WHITE
+        c.drawRoundRect(RectF(2f, 2f, size - 2f, size - 2f), 22f, 22f, p)
+        p.color = 0xFF0D47A1.toInt()
+        c.drawRoundRect(RectF(8f, 8f, size - 8f, size - 8f), 18f, 18f, p)
+        p.color = 0xFFFFC107.toInt()
+        val star = android.graphics.Path()
+        val cx = size / 2f; val cy = 42f; val ro = 24f; val ri = 10f
+        for (i in 0 until 10) {
+            val r = if (i % 2 == 0) ro else ri
+            val a = Math.PI / 2 + i * Math.PI / 5
+            val x = cx + (r * Math.cos(a)).toFloat(); val y = cy - (r * Math.sin(a)).toFloat()
+            if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+        }
+        star.close()
+        c.drawPath(star, p)
+        p.color = android.graphics.Color.WHITE; p.textSize = 30f; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
+        c.drawText("HQ", cx, size - 18f, p)
         return bmp
     }
 

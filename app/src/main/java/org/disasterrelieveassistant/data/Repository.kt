@@ -20,6 +20,8 @@ import org.disasterrelieveassistant.core.event.CommunityCreated
 import org.disasterrelieveassistant.core.event.CommunityLocationSet
 import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
+import org.disasterrelieveassistant.core.event.HeadquartersRef
+import org.disasterrelieveassistant.core.event.HeadquartersSet
 import org.disasterrelieveassistant.core.event.HlcClock
 import org.disasterrelieveassistant.core.event.MemberAdded
 import org.disasterrelieveassistant.core.location.LocationRecord
@@ -144,11 +146,12 @@ class Repository(private val context: Context) {
     }
 
     /** Spec community-identity "Community aanmaken": de aanmaker wordt beheerder. */
-    fun createCommunity(name: String, location: CommunityLocation) {
+    fun createCommunity(name: String, location: CommunityLocation, headquarters: HeadquartersRef? = null) {
         val id = _identity.value ?: error("geen identiteit")
         val communityId = UUID.randomUUID().toString()
         saveCredentials(communityId, Crypto.randomBytes(32))
         emit(CommunityCreated(communityId, name.trim(), profileName))
+        headquarters?.let { emit(HeadquartersSet(it)) }
         setCommunityLocation(location)
     }
 

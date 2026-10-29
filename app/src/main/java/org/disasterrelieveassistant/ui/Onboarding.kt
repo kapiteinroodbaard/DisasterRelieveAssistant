@@ -2,12 +2,14 @@ package org.disasterrelieveassistant.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -24,9 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.CommunityLocation
+import org.disasterrelieveassistant.core.event.HeadquartersRef
 import org.disasterrelieveassistant.data.Invites
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.ui.map.CommunityLocationPicker
+import org.disasterrelieveassistant.ui.map.HeadquartersPicker
 
 /**
  * Eerste start (spec community-identity): naam invoeren → sleutelpaar; daarna een community aanmaken of lid worden
@@ -74,17 +78,26 @@ private fun CommunityStep(repo: Repository) {
 private fun CreateCommunity(repo: Repository, onBack: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var location by remember { mutableStateOf<CommunityLocation?>(null) }
+    var hasHq by remember { mutableStateOf<Boolean?>(null) }
+    var hq by remember { mutableStateOf<HeadquartersRef?>(null) }
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Community aanmaken", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Gemeenschap Stadje") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Text("Waar is de gemeenschap?", style = MaterialTheme.typography.titleMedium)
         CommunityLocationPicker(repo, null) { location = it }
+        Text("Is er een hoofdkwartier?", style = MaterialTheme.typography.titleMedium)
+        Hint("Een vaste plek waar de coordinatie zit en mensen zich kunnen melden, bijv. het kerkgebouw. Het krijgt een duidelijk icoon op de kaart.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(hasHq == true, { hasHq = true }, { Text("Ja") })
+            FilterChip(hasHq == false, { hasHq = false; hq = null }, { Text("Nee, nog niet") })
+        }
+        if (hasHq == true) HeadquartersPicker(repo, null) { hq = it }
         Button(
-            onClick = { location?.let { repo.createCommunity(name, it) } },
-            enabled = name.isNotBlank() && location != null,
+            onClick = { location?.let { repo.createCommunity(name, it, hq.takeIf { hasHq == true }) } },
+            enabled = name.isNotBlank() && location != null && hasHq != null && (hasHq == false || hq != null),
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Aanmaken") }
-        Hint("Met internet worden daarna meteen de kaart van het gebied en het weerbericht opgehaald.")
+        Hint("Met internet worden daarna meteen de kaart van het gebied en het weerbericht opgehaald. Daarna vraagt de app wie jij en je gezin zijn.")
         TextButton(onClick = onBack) { Text("Terug") }
     }
 }

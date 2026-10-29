@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.BuildConfig
 import org.disasterrelieveassistant.core.event.DataCategory
 import org.disasterrelieveassistant.core.event.DataCleared
+import org.disasterrelieveassistant.core.event.HeadquartersRef
+import org.disasterrelieveassistant.core.event.HeadquartersSet
+import org.disasterrelieveassistant.ui.map.HeadquartersPicker
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.data.ThemeMode
 
@@ -57,6 +60,10 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
             NumberField("Interval (seconden)", s.locationIntervalSec) { v -> repo.settings.update { it.copy(locationIntervalSec = v) } }
             NumberField("Locatie grijs na (minuten)", s.staleMinutes) { v -> repo.settings.update { it.copy(staleMinutes = v) } }
 
+            SectionTitle("Eigen status")
+            NumberField("Herinnering \"Hoe gaat het met jou?\" na (uren)", s.selfStatusHours) { v -> repo.settings.update { it.copy(selfStatusHours = v) } }
+            Hint("Zonder eigen melding binnen deze tijd volgt een notificatie, zodat de coordinator weet hoe het met je gaat.")
+
             SectionTitle("Synchronisatie")
             Hint("Wil je tijdelijk niets uitwisselen? Stop dan de inzet (Synchronisatie → Stoppen). Je wijzigingen blijven bewaard en worden verstuurd zodra je de inzet weer start.")
             NumberField("Maximum open verbindingen", s.maxConnections) { v -> repo.settings.update { it.copy(maxConnections = v) } }
@@ -74,11 +81,37 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
             UrlField("MeteoAlarm (zonder land)", s.meteoAlarmUrl) { v -> repo.settings.update { it.copy(meteoAlarmUrl = v) } }
 
             val state by repo.state.collectAsState()
-            if (repo.me?.let { state.isAdmin(it) } == true) DangerZone(repo)
+            val isAdmin = repo.me?.let { state.isAdmin(it) } == true
+            HeadquartersSection(repo, state.settings.headquarters, isAdmin, nav)
+            if (isAdmin) DangerZone(repo)
 
             SectionTitle("Over")
             OutlinedButton(onClick = { nav.go(Screen.About) }, modifier = Modifier.fillMaxWidth()) { Text("Over Rampenhulp · versie ${BuildConfig.VERSION_NAME}") }
         }
+    }
+}
+
+/** Hoofdkwartier van de gemeenschap; alleen een beheerder wijzigt het (spec community-identity "Hoofdkwartier"). */
+@Composable
+private fun HeadquartersSection(repo: Repository, hq: HeadquartersRef?, isAdmin: Boolean, nav: Nav) {
+    var editing by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<HeadquartersRef?>(null) }
+    SectionTitle("Hoofdkwartier")
+    if (hq != null) {
+        Text(hq.name.ifBlank { "Hoofdkwartier" }, style = MaterialTheme.typography.titleSmall)
+        Hint(hq.label)
+        TextButton(onClick = { nav.showOnMap(hq.lat, hq.lon) }) { Text("Toon op kaart") }
+    } else Hint("Geen hoofdkwartier ingesteld.")
+    if (!isAdmin) return
+    if (editing) {
+        HeadquartersPicker(repo, hq) { chosen = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { chosen?.let { repo.emit(HeadquartersSet(it)) }; editing = false }, enabled = chosen != null) { Text("Opslaan") }
+            TextButton(onClick = { editing = false }) { Text("Annuleren") }
+        }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { chosen = null; editing = true }) { Text(if (hq == null) "Hoofdkwartier instellen" else "Wijzigen") }
+        if (hq != null) TextButton(onClick = { repo.emit(HeadquartersSet(null)) }) { Text("Weghalen", color = MaterialTheme.colorScheme.error) }
     }
 }
 

@@ -34,10 +34,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -57,6 +59,14 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     // Per scherm in de stack eigen bewaarde state (scrollpositie, invoer), ook als er een scherm bovenop komt.
     val holder = rememberSaveableStateHolder()
     holder.SaveableStateProvider("${nav.stack.lastIndex}:${nav.current}") { Screens(repo, nav, requestPermissions) }
+    // State van schermen die van de stack zijn gehaald vergeten; anders opent een nieuw formulier (zelfde sleutel)
+    // met de invoer van de vorige keer.
+    val known = remember { HashSet<String>() }
+    SideEffect {
+        val keys = nav.stack.mapIndexed { i, s -> "$i:$s" }.toSet()
+        (known - keys).forEach { holder.removeState(it) }
+        known.clear(); known += keys
+    }
 }
 
 @Composable
@@ -68,7 +78,8 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         Screen.Admit -> AdmitScreen(repo, nav)
         is Screen.AddressDetail -> AddressDetailScreen(repo, nav, s.key)
         is Screen.PersonDetail -> PersonDetailScreen(repo, nav, s.id)
-        is Screen.PersonNew -> PersonNewScreen(repo, nav, s.lat, s.lon, s.addressKey)
+        is Screen.PersonNew -> PersonNewScreen(repo, nav, s.lat, s.lon, s.addressKey, s.self)
+        Screen.SelfSetup -> SelfSetupScreen(repo, nav)
         is Screen.TaskDetail -> TaskDetailScreen(repo, nav, s.id)
         is Screen.TaskNew -> TaskNewScreen(repo, nav, s.lat, s.lon)
         is Screen.MarkerNew -> MarkerNewScreen(repo, nav, s.lat, s.lon, s.photo)
@@ -93,7 +104,14 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
     val engine by DeploymentService.engine.collectAsState()
     val engineState = engine?.state?.collectAsState()?.value
     val me = repo.me
+    val settings by repo.settings.flow.collectAsState()
     RadioCheckDialog()
+    // Eén keer vragen wie de gebruiker is, zodra de community bekend is (na aanmaken, of na de eerste sync bij toetreden).
+    val needsSelf = me != null && state.isMember(me) && state.personOf(me) == null && !settings.selfSetupAsked
+    LaunchedEffect(needsSelf) {
+        // Het scherm zet de vlag pas bij verlaten; opnieuw lezen, want na terugkeren kan deze compositie verouderd zijn.
+        if (needsSelf && !repo.settings.value.selfSetupAsked) nav.go(Screen.SelfSetup)
+    }
     Scaffold(
         topBar = {
             TopAppBar(

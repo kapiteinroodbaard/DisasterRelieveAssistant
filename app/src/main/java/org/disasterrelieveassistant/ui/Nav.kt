@@ -14,8 +14,13 @@ sealed interface Screen {
     /** Adresbezoek (spec households). */
     data class AddressDetail(val key: String) : Screen
     data class PersonDetail(val id: String) : Screen
-    /** Personen invoeren; optioneel op een plek op de kaart of op een bestaand adres. */
-    data class PersonNew(val lat: Double? = null, val lon: Double? = null, val addressKey: String? = null) : Screen
+    /**
+     * Personen invoeren; optioneel op een plek op de kaart of op een bestaand adres. Met [self] voert de gebruiker
+     * zichzelf en zijn gezin in en wordt de eerste persoon aan de gebruiker gekoppeld.
+     */
+    data class PersonNew(val lat: Double? = null, val lon: Double? = null, val addressKey: String? = null, val self: Boolean = false) : Screen
+    /** "Wie ben jij?": jezelf opzoeken in de personenlijst of jezelf en je gezin invoeren. */
+    data object SelfSetup : Screen
     data class TaskDetail(val id: String) : Screen
     data class TaskNew(val lat: Double? = null, val lon: Double? = null) : Screen
     data class MarkerNew(val lat: Double, val lon: Double, val photo: Boolean = false) : Screen

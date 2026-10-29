@@ -13,6 +13,7 @@ import org.disasterrelieveassistant.core.event.DataCategory
 import org.disasterrelieveassistant.core.event.DataCleared
 import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
+import org.disasterrelieveassistant.core.event.HeadquartersSet
 import org.disasterrelieveassistant.core.event.Health
 import org.disasterrelieveassistant.core.event.Hlc
 import org.disasterrelieveassistant.core.event.MapPackagePublished
@@ -24,6 +25,7 @@ import org.disasterrelieveassistant.core.event.MemberPersonLinked
 import org.disasterrelieveassistant.core.event.MemberRevoked
 import org.disasterrelieveassistant.core.event.NeedAdded
 import org.disasterrelieveassistant.core.event.NeedCategory
+import org.disasterrelieveassistant.core.event.NeedRemoved
 import org.disasterrelieveassistant.core.event.OfferAdded
 import org.disasterrelieveassistant.core.event.OfferRemoved
 import org.disasterrelieveassistant.core.event.PersonAdded
@@ -127,6 +129,8 @@ object Projector {
         /** Hulpverlener -> gekoppelde persoon. */
         val memberPerson = LinkedHashMap<String, String>()
         val offerPerson = HashMap<String, String>()
+        /** Verwijderde behoeften: een later afgespeeld [NeedAdded] met dezelfde id brengt ze niet terug. */
+        val removedNeeds = HashSet<String>()
         val markers = LinkedHashMap<String, Marker>()
         val tasks = LinkedHashMap<String, MTask>()
         val statusRequestTask = HashMap<String, String>()
@@ -234,6 +238,11 @@ object Projector {
                     settings = settings.copy(location = CommunityLocation(b.lat, b.lon, b.label, b.radiusKm))
                     log(e, ActivityCategory.MEMBERS, "zette de locatie van de gemeenschap op ${b.label}")
                 }
+                is HeadquartersSet -> if (admin(e.author) && settings.headquarters != b.headquarters) {
+                    settings = settings.copy(headquarters = b.headquarters)
+                    val hq = b.headquarters
+                    log(e, ActivityCategory.MEMBERS, if (hq == null) "haalde het hoofdkwartier weg" else "zette het hoofdkwartier op ${hq.name.ifBlank { hq.label }}")
+                }
 
                 is PersonAdded -> if (b.personId !in people) {
                     val p = MPerson(b.personId, b.givenName.trim(), b.familyName.trim(), b.group, b.vulnerabilities, b.address?.key, e.hlc, e.author)
@@ -281,12 +290,18 @@ object Projector {
                 }
                 is NeedAdded -> people[b.personId]?.let { p ->
                     val tid = needTaskId(b.needId)
-                    if (b.needId !in p.needs && tid !in tasks) {
+                    if (b.needId !in p.needs && tid !in tasks && b.needId !in removedNeeds) {
                         p.needs[b.needId] = MNeed(b.needId, b.category, b.text.trim(), e.hlc, e.author)
                         val title = "${Labels.need(b.category)}: ${b.text.trim()}"
                         tasks[tid] = MTask(tid, TaskKind.NEED, title, "", null, p.id, null, null, e.hlc, e.author)
                         note(p, e, "behoefte ${Labels.need(b.category).lowercase()}: ${b.text.trim()}")
                     }
+                }
+                is NeedRemoved -> people.values.firstOrNull { b.needId in it.needs }?.let { p ->
+                    val n = p.needs.remove(b.needId)!!
+                    removedNeeds += b.needId
+                    tasks.remove(needTaskId(b.needId))
+                    note(p, e, "behoefte vervallen: ${Labels.need(n.category).lowercase()}: ${n.text}")
                 }
                 is OfferAdded -> people[b.personId]?.let { p ->
                     if (b.offerId !in offerPerson) {

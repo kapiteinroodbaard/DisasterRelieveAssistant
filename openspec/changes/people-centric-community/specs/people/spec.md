@@ -64,6 +64,10 @@ Een persoon SHALL nul of meer behoeften hebben met een categorie (medisch, medic
 - **WHEN** een hulpverlener bij Ria de behoefte "medicatie: insuline bijna op" vastlegt
 - **THEN** verschijnt er een taak voor Ria in het overzicht van de coordinator en filtert de coordinator op behoefte medicatie en ziet hij Ria
 
+#### Scenario: Behoefte vervalt
+- **WHEN** Ria's behoefte "water" niet meer nodig is en een hulpverlener die na een bevestiging verwijdert
+- **THEN** verdwijnen de behoefte en de bijbehorende taak bij alle leden na synchronisatie, staat "behoefte vervallen" in Ria's tijdlijn, en komt de behoefte niet terug als het oorspronkelijke event later nog eens binnenkomt
+
 ### Requirement: Overzicht Mensen
 De app SHALL een hoofdscherm "Mensen" hebben met alle personen, gesorteerd met de grootste zorg bovenaan, per persoon naam, gezondheid, verblijf, laatste contact en open behoeften. Snelfilters bovenaan SHALL het aantal tonen voor: zorg nodig, onbekend, geen contact.
 
@@ -72,11 +76,15 @@ De app SHALL een hoofdscherm "Mensen" hebben met alle personen, gesorteerd met d
 - **THEN** staat Piet boven Ali met gezondheid, verblijf en laatste contact zichtbaar
 
 ### Requirement: Filteren op mensen
-Het overzicht SHALL filteren op: contact (nooit, langer dan een te kiezen aantal uren geleden), gezondheid, verblijf (inclusief een specifieke opvangplek), behoefte (categorie), groep en kwetsbaarheid. Filters SHALL te combineren zijn en het aantal treffers SHALL zichtbaar zijn. Een filter SHALL ook op de kaart toegepast kunnen worden.
+Het overzicht SHALL filteren op: contact (nooit, langer dan een te kiezen aantal uren geleden), gezondheid, verblijf (inclusief een specifieke opvangplek), behoefte (categorie), groep, kwetsbaarheid en hulpverlener (gekoppeld aan een lid). Personen die hulpverlener zijn SHALL in de lijst een zichtbaar label "Hulpverlener" hebben. Filters SHALL te combineren zijn en het aantal treffers SHALL zichtbaar zijn. Een filter SHALL ook op de kaart toegepast kunnen worden.
 
 #### Scenario: Wie heeft niemand gesproken
 - **WHEN** de coordinator filtert op Groep 3 en contact langer dan 12 uur geleden of nooit
 - **THEN** ziet hij precies de personen in Groep 3 zonder contact in de laatste 12 uur, met het aantal
+
+#### Scenario: Wie zijn hulpverleners
+- **WHEN** de coordinator het snelfilter "Hulpverleners" kiest
+- **THEN** ziet hij alleen personen die aan een hulpverlener gekoppeld zijn, elk met het label "Hulpverlener"
 
 #### Scenario: Wie zit in de sporthal
 - **WHEN** de coordinator filtert op verblijf "Sporthal"
@@ -85,9 +93,26 @@ Het overzicht SHALL filteren op: contact (nooit, langer dan een te kiezen aantal
 ### Requirement: Zelf status doorgeven
 Een hulpverlener die aan een persoon gekoppeld is SHALL vanaf het hoofdscherm met één tik "Ik ben in orde" kunnen doorgeven, wat gezondheid gezond en contact "zelf" vastlegt, en daarna optioneel zijn verblijf en behoeften kunnen aanpassen.
 
+Is de laatste melding over de gekoppelde persoon ouder dan een per toestel instelbaar aantal uren (standaard 6), dan SHALL de app een Android-notificatie "Hoe gaat het met jou?" tonen met de actie "Ik ben in orde", en die herhalen na elke volgende termijn zonder melding.
+
 #### Scenario: Hulpverlener meldt zich
 - **WHEN** Wim, gekoppeld aan zijn persoon, op "Ik ben in orde" tikt
 - **THEN** toont Wim gezond met laatste contact zojuist (zelf) bij alle leden na synchronisatie
+
+#### Scenario: Herinnering bij verouderde status
+- **WHEN** Wims laatste melding 7 uur oud is en de termijn 6 uur
+- **THEN** krijgt Wim een notificatie "Hoe gaat het met jou?", en na "Ik ben in orde" in de notificatie verdwijnt die en is Wims laatste contact zojuist (zelf)
+
+### Requirement: Zelfregistratie
+Na het aanmaken van een community en na het toetreden (zodra de community via synchronisatie binnen is) SHALL de app één keer vragen "Wie ben jij?". De gebruiker SHALL op naam zoeken in de bestaande personen (zonder op hoofdletters en accenten te letten); bij een treffer koppelt "Dit ben ik" de gebruiker aan die persoon en opent het persoonsscherm om gegevens en status te controleren. Zonder treffer SHALL de gebruiker zichzelf en zijn gezin invoeren, waarbij de eerste persoon aan de gebruiker gekoppeld wordt. Wie dit overslaat SHALL het later vanuit Mensen kunnen doen.
+
+#### Scenario: Coordinator registreert zijn gezin
+- **WHEN** Wim een nieuwe community aanmaakt
+- **THEN** vraagt de app wie hij is, voert Wim zichzelf, zijn vrouw en kinderen in op zijn adres, en is Wim daarna gekoppeld aan zijn persoon
+
+#### Scenario: Hulpverlener stond al in de lijst
+- **WHEN** Kees toetreedt terwijl de coordinator "Kees de Boer" al had ingevoerd, en Kees "kees boer" typt
+- **THEN** ziet Kees zichzelf als treffer, koppelt hij met "Dit ben ik" en controleert hij zijn gegevens en status
 
 ### Requirement: Geschiedenis per persoon
 Van elke persoon SHALL de geschiedenis van contact, gezondheid, verblijf en behoeften zichtbaar zijn met tijdstip en auteur.

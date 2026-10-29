@@ -72,6 +72,14 @@ data class CommunitySettings(
 @Serializable @SerialName("community_location_set")
 data class CommunityLocationSet(val lat: Double, val lon: Double, val label: String, val radiusKm: Double) : EventBody()
 
+/** Hoofdkwartier van de gemeenschap, duidelijk zichtbaar op de kaart. */
+@Serializable
+data class HeadquartersRef(val name: String, val label: String, val lat: Double, val lon: Double)
+
+/** Hoofdkwartier instellen of (met null) weghalen; alleen door een beheerder. */
+@Serializable @SerialName("headquarters_set")
+data class HeadquartersSet(val headquarters: HeadquartersRef?) : EventBody()
+
 // --- Mensen en adressen (spec people, households) ---
 
 @Serializable @SerialName("person_added")
@@ -121,6 +129,10 @@ data class PersonWhereaboutsSet(
 
 @Serializable @SerialName("need_added")
 data class NeedAdded(val needId: String, val personId: String, val category: NeedCategory, val text: String) : EventBody()
+
+/** Behoefte vervalt (situatie veranderd of ten onrechte gemeld); de bijbehorende taak verdwijnt mee. */
+@Serializable @SerialName("need_removed")
+data class NeedRemoved(val needId: String) : EventBody()
 
 @Serializable @SerialName("offer_added")
 data class OfferAdded(val offerId: String, val personId: String, val text: String) : EventBody()
