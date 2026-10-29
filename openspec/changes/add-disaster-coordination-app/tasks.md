@@ -123,6 +123,7 @@
 - [x] 16.8 Weertabellen met kolomkoppen en eenheden; huizen als huisicoon in ernstkleur op de kaart
 - [x] 16.15 Kaart opent op de eigen (laatst bekende) positie op zoom 15; scherm "Over Rampenhulp" met versie
 - [x] 16.16 Termen: "hulpverlener" i.p.v. "reddingswerker", "groep" i.p.v. "velddienstgroep"; takenlijst toont "Anderen zijn bezig"; opstartcontrole op locatie en locatietoestemming; bewoners met aparte velden voor familienaam en voornamen
+- [x] 16.17 Huisscherm herontworpen (kop met ernstkleur, genummerde stappen, grote keuzeknoppen, bijzaken ingeklapt); scherm "Leden" heet "Hulpverleners"
 
 - [ ] 16.3 Bereid de F-Droid-metadata voor en verifieer een reproduceerbare build met `fdroid build` lokaal
 

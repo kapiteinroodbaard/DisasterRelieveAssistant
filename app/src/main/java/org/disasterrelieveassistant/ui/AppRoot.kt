@@ -163,7 +163,7 @@ private data class MoreItem(val label: String, val sub: String, val icon: ImageV
 @Composable
 private fun MoreTab(nav: Nav) {
     val items = listOf(
-        MoreItem("Leden", "Toelaten, rollen, uitnodigingstak", Icons.Default.Groups, Screen.Members),
+        MoreItem("Hulpverleners", "Wie de app gebruikt: toelaten, rollen", Icons.Default.Groups, Screen.Members),
         MoreItem("Weer", "Verwachting, waarschuwingen, zon", Icons.Default.Cloud, Screen.Weather),
         MoreItem("Synchronisatie", "Status, peers, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
         MoreItem("Kaartpakketten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),

@@ -52,9 +52,9 @@ fun MembersScreen(repo: Repository, nav: Nav) {
     val me = repo.me ?: return
     val isAdmin = state.isAdmin(me)
     Scaffold(
-        topBar = { SubScreenBar("Leden (${state.activeMembers.size})", nav::back) },
+        topBar = { SubScreenBar("Hulpverleners (${state.activeMembers.size})", nav::back) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { nav.go(Screen.Admit) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Lid toelaten") })
+            ExtendedFloatingActionButton(onClick = { nav.go(Screen.Admit) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Hulpverlener toelaten") })
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
@@ -71,7 +71,7 @@ fun MembersScreen(repo: Repository, nav: Nav) {
             if (isAdmin) {
                 val recent = state.members.values.filter { it.invitedBy != null }.sortedByDescending { it.addedAt }.take(5)
                 if (recent.isNotEmpty()) {
-                    item { SectionTitle("Nieuwe leden", Modifier.padding(horizontal = 16.dp)) }
+                    item { SectionTitle("Nieuwe hulpverleners", Modifier.padding(horizontal = 16.dp)) }
                     items(recent, key = { "new-" + it.id }) { m ->
                         ListItem(
                             headlineContent = { Text(m.name) },
@@ -82,7 +82,7 @@ fun MembersScreen(repo: Repository, nav: Nav) {
                     item { HorizontalDivider() }
                 }
             }
-            item { SectionTitle("Alle leden", Modifier.padding(horizontal = 16.dp)) }
+            item { SectionTitle("Alle hulpverleners", Modifier.padding(horizontal = 16.dp)) }
             items(state.members.values.sortedWith(compareBy<Member> { it.isRevoked }.thenBy { it.name.lowercase() }), key = { it.id }) { m ->
                 ListItem(
                     headlineContent = { Text(m.name + if (m.id == me) " (jij)" else "") },
@@ -164,7 +164,7 @@ fun AdmitScreen(repo: Repository, nav: Nav) {
         if (c == null) error = "Dit is geen identiteits-QR van deze app" else { error = null; candidate = c }
     }
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Lid toelaten", nav::back)
+        SubScreenBar("Hulpverlener toelaten", nav::back)
         Column(
             Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,

@@ -103,7 +103,7 @@ private fun JoinCommunity(repo: Repository, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Lid worden", style = MaterialTheme.typography.headlineSmall)
-        Text("1. Laat een lid deze code scannen (Meer → Leden → Lid toelaten).", textAlign = TextAlign.Center)
+        Text("1. Laat een lid deze code scannen (Meer → Hulpverleners → Hulpverlener toelaten).", textAlign = TextAlign.Center)
         QrCode(Invites.identityCode(me.id, repo.profileName))
         Text(repo.profileName, style = MaterialTheme.typography.titleMedium)
         Text("2. Het lid toont daarna een uitnodiging. Scan die:", textAlign = TextAlign.Center)

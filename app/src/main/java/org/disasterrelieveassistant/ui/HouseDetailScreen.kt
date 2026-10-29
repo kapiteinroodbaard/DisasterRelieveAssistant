@@ -1,5 +1,22 @@
 package org.disasterrelieveassistant.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import org.disasterrelieveassistant.core.domain.TaskStatus
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,8 +32,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +69,11 @@ import org.disasterrelieveassistant.core.event.PersonRenamed
 import org.disasterrelieveassistant.core.event.Safety
 import org.disasterrelieveassistant.data.Repository
 
-/** Huisdetail (spec households): statussen, bewoners, hulpvragen/-aanbod, foto's en tijdlijn. */
+/**
+ * Huisdetail (spec households), ingericht voor gebruik onder stress: een kop met wie/waar/ernst, daarna vier
+ * genummerde stappen met grote knoppen (veiligheid, bewoners, hulpvragen, contact vastleggen). Foto's,
+ * hulpaanbod, groep en tijdlijn staan ingeklapt onderaan.
+ */
 @Composable
 fun HouseDetailScreen(repo: Repository, nav: Nav, houseId: String) {
     val state by repo.state.collectAsState()
@@ -69,96 +88,119 @@ fun HouseDetailScreen(repo: Repository, nav: Nav, houseId: String) {
     val pickPhoto = rememberPhotoPicker(repo, onPhoto = { repo.emit(HousePhotoAdded(newId(), h.id, it)) }, onError = { error = it })
     fun emit(b: EventBody) = repo.emit(b)
 
+    val statusTask = state.tasks[Projector.statusTaskId(h.id)]
+    var more by rememberSaveable { mutableStateOf<String?>(null) }
+
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(h.address.ifBlank { "Huis" }, nav::back) {
             LocationActions(nav, h.lat, h.lon, h.address.ifBlank { h.familyName })
         }
-        Column(Modifier.padding(horizontal = 16.dp).verticalScrollable()) {
-            InfoRow("Groep", "${h.group}")
-            InfoRow("Laatste contact", h.lastContact?.let { "${ago(it.at)} door ${state.memberName(it.by)}" } ?: "nog geen")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { emit(HouseContact(h.id)) }) { Text("Contact vastleggen") }
-                OutlinedButton(onClick = { dialog = "group" }) { Text("Groep wijzigen") }
+        Column(Modifier.padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Kop: wie, waar en hoe staat het ervoor, in de ernstkleur van het huis.
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = severityColor(h.severity).copy(alpha = 0.15f)),
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(h.familyName.ifBlank { "Onbekende bewoners" }.let { if (h.familyName.isBlank()) it else "Familie $it" }, style = MaterialTheme.typography.headlineSmall)
+                    if (h.address.isNotBlank()) Text(h.address, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Groep ${h.group} · " + (h.lastContact?.let { "laatste contact ${ago(it.at)} (${state.memberName(it.by)})" } ?: "nog geen contact"),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
-
-            SectionTitle("Veiligheid")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Safety.entries.forEach { s ->
-                    FilterChip(
-                        h.safety == s, { if (h.safety != s) emit(HouseSafetySet(h.id, s)) }, { Text(Labels.safety(s)) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = safetyColor(s).copy(alpha = 0.3f)),
+            if (statusTask != null && statusTask.status != TaskStatus.DONE) {
+                OutlinedButton(onClick = { nav.go(Screen.TaskDetail(statusTask.id)) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "Taak status opnemen: ${Labels.taskStatus(statusTask.status).lowercase()}" +
+                            if (statusTask.helpers.isNotEmpty()) " · ${statusTask.helpers.joinToString { state.memberName(it) }}" else "",
                     )
                 }
             }
 
-            SectionTitle("Bewoners")
+            StepTitle(1, "Is het huis veilig?")
+            ChoiceGrid(
+                listOf(Safety.SAFE, Safety.UNSAFE, Safety.EVACUATED, Safety.UNKNOWN), columns = 2, selected = h.safety,
+                label = Labels::safety, color = ::safetyColor,
+            ) { s -> if (h.safety != s) emit(HouseSafetySet(h.id, s)) }
+
+            StepTitle(2, "Hoe gaat het met de bewoners?")
+            if (h.persons.isEmpty()) Hint("Nog geen bewoners ingevoerd.")
             h.persons.forEach { p ->
-                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Column(Modifier.padding(10.dp)) {
-                        Row {
-                            Text(p.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).clickable { editPerson = p })
-                            Text(Labels.health(p.health), color = onBackground(healthColor(p.health)))
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(p.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { editPerson = p }) { Icon(Icons.Default.Edit, "Naam of bijzonderheden wijzigen") }
                         }
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Health.entries.forEach { hs ->
-                                FilterChip(
-                                    p.health == hs, { if (p.health != hs) emit(PersonHealthSet(p.id, hs)) }, { Text(Labels.health(hs)) },
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = healthColor(hs).copy(alpha = 0.3f)),
-                                )
-                            }
+                        if (p.notes.isNotBlank()) {
+                            Text("Let op: ${p.notes}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                         }
-                        if (p.notes.isNotBlank()) Text("Bijzonderheden: ${p.notes}", style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { editPerson = p }) { Text(if (p.notes.isBlank()) "Bijzonderheden toevoegen" else "Bewerken") }
+                        ChoiceGrid(
+                            listOf(Health.HEALTHY, Health.LIGHTLY_INJURED, Health.SERIOUSLY_INJURED, Health.MISSING, Health.DECEASED, Health.UNKNOWN),
+                            columns = 2, selected = p.health, label = Labels::health, color = ::healthColor,
+                        ) { hs -> if (p.health != hs) emit(PersonHealthSet(p.id, hs)) }
                     }
                 }
             }
-            TextButton(onClick = { dialog = "person" }) { Text("+ Bewoner toevoegen") }
+            OutlinedButton(onClick = { dialog = "person" }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.PersonAdd, null); Text("  Bewoner toevoegen")
+            }
 
-            SectionTitle("Hulpvragen")
+            StepTitle(3, "Is er hulp nodig?")
             h.helpRequests.forEach { r ->
                 val task = state.tasks[Projector.helpTaskId(r.id)]
-                Text(
-                    "• ${r.text}" + (task?.let { " — ${Labels.taskStatus(it.status)}" } ?: ""),
-                    Modifier.fillMaxWidth().clickable { nav.go(Screen.TaskDetail(Projector.helpTaskId(r.id))) }.padding(vertical = 6.dp),
-                )
-            }
-            TextButton(onClick = { dialog = "request" }) { Text("+ Hulpvraag toevoegen") }
-
-            SectionTitle("Hulpaanbod")
-            h.helpOffers.forEach { o ->
-                Row {
-                    Text("• ${o.text}", Modifier.weight(1f).padding(vertical = 6.dp))
-                    IconButton(onClick = { emit(HelpOfferRemoved(o.id)) }) { Icon(Icons.Default.Close, "Verwijderen") }
+                Card(Modifier.fillMaxWidth().clickable { nav.go(Screen.TaskDetail(Projector.helpTaskId(r.id))) }) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(r.text, style = MaterialTheme.typography.bodyLarge)
+                        task?.let { Hint(Labels.taskStatus(it.status) + if (it.helpers.isNotEmpty()) " · ${it.helpers.joinToString { m -> state.memberName(m) }}" else "") }
+                    }
                 }
             }
-            TextButton(onClick = { dialog = "offer" }) { Text("+ Hulpaanbod toevoegen") }
-
-            SectionTitle("Foto's")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                h.photos.forEach { ph ->
-                    BlobImage(repo, ph.ref.preview, Modifier.size(96.dp).clickable { nav.go(Screen.PhotoView(ph.ref, h.address)) })
-                }
-                AssistChip(onClick = pickPhoto, label = { Text("+ Foto") })
-            }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-            val statusTask = state.tasks[Projector.statusTaskId(h.id)]
-            if (statusTask != null) {
-                SectionTitle("Taak \"status opnemen\"")
-                Text(
-                    Labels.taskStatus(statusTask.status) + if (statusTask.helpers.isNotEmpty()) " · ${statusTask.helpers.joinToString { state.memberName(it) }}" else "",
-                    Modifier.clickable { nav.go(Screen.TaskDetail(statusTask.id)) }.padding(vertical = 6.dp),
-                )
+            OutlinedButton(onClick = { dialog = "request" }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, null); Text("  Hulpvraag melden")
             }
 
-            SectionTitle("Tijdlijn")
-            h.history.asReversed().forEach { e ->
-                val revoked = state.members[e.author]?.isRevoked == true
-                Column(Modifier.padding(vertical = 4.dp)) {
-                    Text(e.text)
-                    Hint("${timeText(e.at.wall)} · ${state.memberName(e.author)}" + if (revoked) " (ingetrokken lid)" else "")
+            StepTitle(4, "Klaar met dit huis?")
+            Button(onClick = { emit(HouseContact(h.id)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Icon(Icons.Default.Check, null); Text("  Contact vastleggen", style = MaterialTheme.typography.titleMedium)
+            }
+            Hint("Leg contact vast als je de bewoners gesproken of gezien hebt; de kop toont dan wanneer en door wie.")
+
+            VSpace(8.dp)
+            HorizontalDivider()
+            // Bijzaken ingeklapt, zodat de stappen hierboven het scherm niet hoeven te delen.
+            Collapsible("Foto's (${h.photos.size})", more == "photos", { more = if (more == "photos") null else "photos" }) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    h.photos.forEach { ph ->
+                        BlobImage(repo, ph.ref.preview, Modifier.size(96.dp).clickable { nav.go(Screen.PhotoView(ph.ref, h.address)) })
+                    }
+                    AssistChip(onClick = pickPhoto, label = { Text("+ Foto") })
                 }
-                HorizontalDivider()
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+            Collapsible("Hulpaanbod (${h.helpOffers.size})", more == "offers", { more = if (more == "offers") null else "offers" }) {
+                h.helpOffers.forEach { o ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("• ${o.text}", Modifier.weight(1f))
+                        IconButton(onClick = { emit(HelpOfferRemoved(o.id)) }) { Icon(Icons.Default.Close, "Verwijderen") }
+                    }
+                }
+                TextButton(onClick = { dialog = "offer" }) { Text("+ Hulpaanbod toevoegen") }
+            }
+            Collapsible("Groep ${h.group}", more == "group", { more = if (more == "group") null else "group" }) {
+                OutlinedButton(onClick = { dialog = "group" }) { Text("Groep wijzigen") }
+            }
+            Collapsible("Tijdlijn (${h.history.size})", more == "history", { more = if (more == "history") null else "history" }) {
+                h.history.asReversed().forEach { e ->
+                    val revoked = state.members[e.author]?.isRevoked == true
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        Text(e.text)
+                        Hint("${timeText(e.at.wall)} · ${state.memberName(e.author)}" + if (revoked) " (ingetrokken lid)" else "")
+                    }
+                    HorizontalDivider()
+                }
             }
             VSpace(24.dp)
         }
@@ -200,6 +242,46 @@ fun HouseDetailScreen(repo: Repository, nav: Nav, houseId: String) {
             dismissButton = { TextButton(onClick = { emit(PersonRemoved(p.id)); editPerson = null }) { Text("Bewoner verwijderen") } },
         )
     }
+}
+
+@Composable
+private fun StepTitle(n: Int, text: String) {
+    Text("$n. $text", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+}
+
+/** Grote keuzeknoppen in een raster: alle opties tegelijk zichtbaar, de gekozen optie gevuld in zijn statuskleur. */
+@Composable
+private fun <T> ChoiceGrid(options: List<T>, columns: Int, selected: T, label: (T) -> String, color: (T) -> Color, onPick: (T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { o ->
+                    val c = color(o)
+                    val modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                    if (o == selected) {
+                        Button(
+                            onClick = { onPick(o) }, modifier = modifier,
+                            colors = ButtonDefaults.buttonColors(containerColor = c, contentColor = Color.White),
+                        ) { Icon(Icons.Default.Check, null, Modifier.size(18.dp)); Text(" " + label(o), maxLines = 1) }
+                    } else {
+                        OutlinedButton(onClick = { onPick(o) }, modifier = modifier, border = BorderStroke(1.dp, c.copy(alpha = 0.6f))) {
+                            Text(label(o), color = onBackground(c), maxLines = 1)
+                        }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Collapsible(title: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Inklappen" else "Uitklappen")
+    }
+    if (open) Column(Modifier.padding(bottom = 8.dp)) { content() }
 }
 
 /** Naam van een bewoner in aparte velden; de familienaam is voorgevuld met die van het huishouden. */

@@ -13,6 +13,13 @@ Elk lid SHALL een huis kunnen toevoegen met een locatie op de kaart, een adres, 
 - **WHEN** een lid op de kaart tikt, Groep 3 kiest, als familienaam "Jansen" en als voornamen "Piet", "Ria" en "Tom" invoert
 - **THEN** bestaat er een huis in Groep 3 met drie bewoners met achternaam Jansen
 
+### Requirement: Huisscherm voor gebruik onder stress
+Het huisscherm SHALL bovenaan tonen om welke familie, welk adres en welke groep het gaat, in de ernstkleur van het huis, met wanneer en door wie er laatst contact was. Daaronder SHALL het scherm genummerde stappen tonen: (1) veiligheid van het huis, (2) gezondheid per bewoner, (3) hulpvragen, (4) contact vastleggen. Alle keuzes voor veiligheid en gezondheid SHALL tegelijk zichtbaar zijn als grote knoppen, waarbij de gekozen optie gevuld is in zijn statuskleur. Bijzonderheden van een bewoner SHALL opvallend getoond worden. Foto's, hulpaanbod, groep wijzigen en de tijdlijn SHALL ingeklapt onderaan staan.
+
+#### Scenario: Snel de status van een huis vastleggen
+- **WHEN** een hulpverlener bij een huis aankomt en het huisscherm opent
+- **THEN** kan hij zonder te scrollen binnen een rij of een menu te openen de veiligheid en per bewoner de gezondheid kiezen en daarna met één knop het contact vastleggen
+
 ### Requirement: Huisstatus
 Elk huis SHALL een veiligheidsstatus hebben (onbekend, geëvacueerd, veilig, onveilig) en een laatste contact (datum, tijd en door wie). Een nieuw huis SHALL de veiligheidsstatus onbekend hebben.
 
