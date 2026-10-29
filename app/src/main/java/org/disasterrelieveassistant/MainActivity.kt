@@ -14,13 +14,17 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
 import org.disasterrelieveassistant.transport.Permissions
 import org.disasterrelieveassistant.ui.AppRoot
 import org.disasterrelieveassistant.ui.DraTheme
+import org.disasterrelieveassistant.ui.InitialSyncScreen
 import org.disasterrelieveassistant.ui.Nav
 import org.disasterrelieveassistant.ui.OnboardingScreen
 
@@ -46,8 +50,14 @@ class MainActivity : ComponentActivity() {
                     if (identity == null || creds == null) {
                         OnboardingScreen(repo)
                     } else {
-                        BackHandler(enabled = nav.canGoBack) { nav.back() }
-                        Box(Modifier.fillMaxSize()) { AppRoot(repo, nav, ::requestPermissions) }
+                        val initialSync by repo.initialSyncPending.collectAsState()
+                        var skipped by rememberSaveable { mutableStateOf(false) }
+                        if (initialSync && !skipped) {
+                            InitialSyncScreen(repo, onSkip = { skipped = true })
+                        } else {
+                            BackHandler(enabled = nav.canGoBack) { nav.back() }
+                            Box(Modifier.fillMaxSize()) { AppRoot(repo, nav, ::requestPermissions) }
+                        }
                         androidx.compose.runtime.LaunchedEffect(Unit) { requestPermissions() }
                     }
                 } }

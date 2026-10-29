@@ -189,10 +189,15 @@ fun PeopleTab(repo: Repository, nav: Nav) {
 @Composable
 private fun SelfCheckCard(repo: Repository, state: CommunityState, mine: Person?, nav: Nav) {
     if (mine == null) {
-        Card(Modifier.fillMaxWidth().padding(12.dp).clickable { nav.go(Screen.SelfSetup) }) {
+        // Vóór de eerste synchronisatie is de lijst nog onvolledig: dan zou iemand zichzelf dubbel invoeren.
+        val initialSync by repo.initialSyncPending.collectAsState()
+        Card(Modifier.fillMaxWidth().padding(12.dp).clickable(enabled = !initialSync) { nav.go(Screen.SelfSetup) }) {
             Column(Modifier.padding(12.dp)) {
                 Text("Wie ben jij?", style = MaterialTheme.typography.titleMedium)
-                Hint("Zoek jezelf op of voer jezelf en je gezin in; dan kun je hier je eigen status doorgeven.")
+                Hint(
+                    if (initialSync) "Kan zodra de eerste synchronisatie gelukt is; houd een ander toestel van de community in de buurt."
+                    else "Zoek jezelf op of voer jezelf en je gezin in; dan kun je hier je eigen status doorgeven.",
+                )
             }
         }
         return

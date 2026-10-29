@@ -106,8 +106,10 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
     val me = repo.me
     val settings by repo.settings.flow.collectAsState()
     RadioCheckDialog()
-    // Eén keer vragen wie de gebruiker is, zodra de community bekend is (na aanmaken, of na de eerste sync bij toetreden).
-    val needsSelf = me != null && state.isMember(me) && state.personOf(me) == null && !settings.selfSetupAsked
+    // Eén keer vragen wie de gebruiker is, zodra de community bekend is (na aanmaken, of na de eerste sync bij toetreden:
+    // pas dan is de personenlijst compleet genoeg om zichzelf erin te vinden).
+    val initialSync by repo.initialSyncPending.collectAsState()
+    val needsSelf = me != null && state.isMember(me) && state.personOf(me) == null && !settings.selfSetupAsked && !initialSync
     LaunchedEffect(needsSelf) {
         // Het scherm zet de vlag pas bij verlaten; opnieuw lezen, want na terugkeren kan deze compositie verouderd zijn.
         if (needsSelf && !repo.settings.value.selfSetupAsked) nav.go(Screen.SelfSetup)

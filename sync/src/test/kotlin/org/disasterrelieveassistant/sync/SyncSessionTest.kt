@@ -48,6 +48,21 @@ class SyncSessionTest {
     }
 
     @Test
+    fun `voortgang kent het verwachte aantal events en meldt wanneer alles binnen is`() {
+        val (a, b) = community(2)
+        repeat(30) { a.emit(MarkerAdded("a$it", "fire", "A$it", "", 52.0, 5.0)) }
+        repeat(450) { b.emit(MarkerAdded("b$it", "fire", "B$it", "", 52.0, 5.0)) }
+        val seen = ArrayList<org.disasterrelieveassistant.sync.protocol.SessionProgress>()
+        val (pa) = sync(a, b) { seen += it }
+        assertEquals(450, pa.eventsExpected)
+        assertEquals(450, pa.eventsReceived)
+        assertTrue(pa.eventsComplete)
+        // Het verwachte aantal is bekend voordat de events binnenkomen.
+        assertEquals(450, seen.first { it.eventsReceived > 0 }.eventsExpected)
+        assertTrue(seen.none { it.eventsComplete && it.eventsReceived < 450 })
+    }
+
+    @Test
     fun `niet-lid krijgt geen communitydata`() {
         val (a) = community(1)
         a.emit(MarkerAdded("m1", "fire", "Geheim", "", 52.0, 5.0))

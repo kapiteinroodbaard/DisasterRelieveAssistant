@@ -104,11 +104,15 @@ Is de laatste melding over de gekoppelde persoon ouder dan een per toestel inste
 - **THEN** krijgt Wim een notificatie "Hoe gaat het met jou?", en na "Ik ben in orde" in de notificatie verdwijnt die en is Wims laatste contact zojuist (zelf)
 
 ### Requirement: Zelfregistratie
-Na het aanmaken van een community en na het toetreden (zodra de community via synchronisatie binnen is) SHALL de app één keer vragen "Wie ben jij?". De gebruiker SHALL op naam zoeken in de bestaande personen (zonder op hoofdletters en accenten te letten); bij een treffer koppelt "Dit ben ik" de gebruiker aan die persoon en opent het persoonsscherm om gegevens en status te controleren. Zonder treffer SHALL de gebruiker zichzelf en zijn gezin invoeren, waarbij de eerste persoon aan de gebruiker gekoppeld wordt. Wie dit overslaat SHALL het later vanuit Mensen kunnen doen.
+Na het aanmaken van een community en na het toetreden (zodra de eerste synchronisatie rond is) SHALL de app één keer vragen "Wie ben jij?". Na het toetreden SHALL de app eerst een scherm met een laadbalk tonen dat de eerste synchronisatie volgt (ontvangen van verwachte gegevens); de vraag "Wie ben jij?" SHALL pas komen als een peer al zijn ontbrekende events gestuurd heeft en de community binnen is, zodat de gebruiker zichzelf in een volledige personenlijst kan vinden. De gebruiker MAY dat scherm overslaan; de vraag blijft dan uit tot de synchronisatie gelukt is. De gebruiker SHALL op naam zoeken in de bestaande personen (zonder op hoofdletters en accenten te letten); bij een treffer koppelt "Dit ben ik" de gebruiker aan die persoon en opent het persoonsscherm om gegevens en status te controleren. Zonder treffer SHALL de gebruiker zichzelf en zijn gezin invoeren, waarbij de eerste persoon aan de gebruiker gekoppeld wordt. Wie dit overslaat SHALL het later vanuit Mensen kunnen doen.
 
 #### Scenario: Coordinator registreert zijn gezin
 - **WHEN** Wim een nieuwe community aanmaakt
 - **THEN** vraagt de app wie hij is, voert Wim zichzelf, zijn vrouw en kinderen in op zijn adres, en is Wim daarna gekoppeld aan zijn persoon
+
+#### Scenario: Eerste synchronisatie vóór "Wie ben jij?"
+- **WHEN** Kees de uitnodiging scant en het toestel van de coordinator in de buurt is
+- **THEN** ziet Kees een laadbalk "120 van 450 gegevens ontvangen", en vraagt de app pas wie hij is als alle 450 binnen zijn
 
 #### Scenario: Hulpverlener stond al in de lijst
 - **WHEN** Kees toetreedt terwijl de coordinator "Kees de Boer" al had ingevoerd, en Kees "kees boer" typt

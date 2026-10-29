@@ -15,6 +15,10 @@ import org.disasterrelieveassistant.sync.net.ConnectionClosed
 data class SessionProgress(
     val eventsReceived: Int = 0,
     val eventsSent: Int = 0,
+    /** Events die de peer heeft en wij niet, afgeleid uit zijn id-lijsten; groeit tot zijn [IdListsEnd]. */
+    val eventsExpected: Int = 0,
+    /** De peer heeft al zijn events gestuurd die wij misten (zijn [EventsEnd] is binnen). */
+    val eventsComplete: Boolean = false,
     val chunksReceived: Int = 0,
     val chunksSent: Int = 0,
     val bytesReceived: Long = 0,
@@ -112,6 +116,12 @@ class SyncSession(
             }
             is IdList -> {
                 peerKnown += msg.ids
+                val ours = ourBuckets[msg.bucket].orEmpty().mapTo(HashSet()) { prefix(it.id) }
+                val expected = msg.ids.count { it !in ours }
+                if (expected > 0) {
+                    progress = progress.copy(eventsExpected = progress.eventsExpected + expected)
+                    onProgress(progress)
+                }
                 val missing = ourBuckets[msg.bucket].orEmpty().filter { prefix(it.id) !in peerKnown }
                 pushEvents(missing)
             }
@@ -129,6 +139,8 @@ class SyncSession(
             is EventsEnd -> {
                 eventsPhaseDone = true
                 lastEventCount = node.events.count()
+                progress = progress.copy(eventsComplete = true)
+                onProgress(progress)
                 requestNextBlobs()
             }
             is Locations -> {

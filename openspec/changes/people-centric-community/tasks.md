@@ -58,6 +58,7 @@
 - [x] 8b.4 Notificatie "Hoe gaat het met jou?" bij een verouderde eigen status, met actie "Ik ben in orde"; verifieer op de emulator — geverifieerd met de klok 7 uur vooruit: notificatie verschijnt, "Ik ben in orde" erin legt gezond en zelf-contact vast en de notificatie verdwijnt
 - [x] 8b.5 Hoofdkwartier (`headquarters_set`) bij het aanmaken en in de instellingen, met eigen kaarticoon; verifieer met `PeopleTest` en op de kaart — ingesteld via Instellingen op de emulator; het HQ-icoon met naam staat op de kaart
 - [x] 8b.6 Label en filter "Hulpverlener" in Mensen; verifieer met `PeopleFilterTest`
+- [ ] 8b.7 Na toetreden eerst een laadbalk voor de eerste synchronisatie (`SessionProgress.eventsExpected`/`eventsComplete`, `Repository.initialSyncPending`); "Wie ben jij?" pas daarna; verifieer met `SyncSessionTest` en op twee toestellen
 
 ## 9. Overgenomen uit `add-disaster-coordination-app` en herbeoordeeld
 

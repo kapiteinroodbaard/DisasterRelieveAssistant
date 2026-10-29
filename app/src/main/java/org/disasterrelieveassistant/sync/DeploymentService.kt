@@ -155,6 +155,12 @@ class DeploymentService : Service() {
         es.launch { repo.localChanges.collect { e.poke() } }
         es.launch { repo.settings.flow.collect { e.maxConnections = it.maxConnections } }
         es.launch {
+            // Eerste synchronisatie na toetreden: rond zodra een peer al zijn events gestuurd heeft.
+            e.state.map { s -> (s.sessions.map { it.progress } + s.history.map { it.progress }).count { it.eventsComplete } }
+                .distinctUntilChanged()
+                .collect { complete -> if (complete > 0 && repo.initialSyncPending.value) repo.finishInitialSync() }
+        }
+        es.launch {
             e.state.map { notificationText(it) }.distinctUntilChanged().collect { text ->
                 getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(text))
             }

@@ -180,12 +180,33 @@ class Repository(private val context: Context) {
         saveCredentials(code.communityId, code.key.fromB64())
         clock.observe(code.memberAdded.hlc)
         events.add(code.memberAdded)
-        prefs.edit().putString("pending_community_name", code.communityName).apply()
+        prefs.edit().putString("pending_community_name", code.communityName).putBoolean("initial_sync_pending", true).apply()
+        _initialSyncPending.value = true
         requestReproject()
         localChanges.tryEmit(Unit)
     }
 
     val pendingCommunityName: String? get() = prefs.getString("pending_community_name", null)
+
+    private val _initialSyncPending = MutableStateFlow(prefs.getBoolean("initial_sync_pending", false))
+
+    /**
+     * Na toetreden: de eerste synchronisatie is nog niet rond. Zolang dit waar is toont de app de laadbalk en wordt
+     * nog niet gevraagd wie de gebruiker is (de personenlijst is dan nog niet compleet).
+     */
+    val initialSyncPending: StateFlow<Boolean> = _initialSyncPending
+
+    /**
+     * Na een sessie waarin de peer al zijn ontbrekende events gestuurd heeft: rondt de eerste synchronisatie af,
+     * mits de community daarmee binnen is (een peer die zelf net is toegetreden heeft die misschien nog niet).
+     */
+    fun finishInitialSync() {
+        if (!_initialSyncPending.value) return
+        reprojectNow()
+        if (_state.value.name == null) return
+        prefs.edit().putBoolean("initial_sync_pending", false).apply()
+        _initialSyncPending.value = false
+    }
 
     // --- Wijzigingen ---
 
