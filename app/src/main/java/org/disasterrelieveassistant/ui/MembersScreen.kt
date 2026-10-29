@@ -118,7 +118,7 @@ fun MemberDetailScreen(repo: Repository, nav: Nav, memberId: String) {
                 SectionTitle("Beheer")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (m.role == Role.ADMIN) {
-                        OutlinedButton(onClick = { repo.emit(RoleChanged(m.id, Role.RESCUER)) }) { Text("Maak reddingswerker") }
+                        OutlinedButton(onClick = { repo.emit(RoleChanged(m.id, Role.RESCUER)) }) { Text("Maak hulpverlener") }
                     } else {
                         Button(onClick = { repo.emit(RoleChanged(m.id, Role.ADMIN)) }) { Text("Maak beheerder") }
                     }
@@ -191,7 +191,7 @@ fun AdmitScreen(repo: Repository, nav: Nav) {
             text = {
                 Text(
                     if (already != null && !already.isRevoked) "${c.name} is al lid. Je kunt de uitnodiging opnieuw tonen."
-                    else "${c.name} wordt reddingswerker en krijgt toegang tot alle gegevens van de community, inclusief adressen en gezondheidsinformatie.",
+                    else "${c.name} wordt hulpverlener en krijgt toegang tot alle gegevens van de community, inclusief adressen en gezondheidsinformatie.",
                 )
             },
             confirmButton = {

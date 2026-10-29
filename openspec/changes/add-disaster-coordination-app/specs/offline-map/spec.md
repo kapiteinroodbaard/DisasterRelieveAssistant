@@ -54,3 +54,14 @@ De kaart SHALL de vereiste OpenStreetMap-bronvermelding tonen.
 #### Scenario: Kaart bekijken
 - **WHEN** de kaart getoond wordt
 - **THEN** is de OpenStreetMap-bronvermelding zichtbaar
+
+### Requirement: Beginpositie van de kaart
+De kaart SHALL bij het openen centreren op de huidige of laatst bekende positie van het toestel, op straatniveau (zoom 15). Zonder bekende positie SHALL de kaart de locatie van de gemeenschap, een huis of het midden van het nieuwste kaartpakket tonen, en zodra er een positie is daarheen gaan, tenzij de gebruiker de kaart al zelf verschoven heeft. Een eerder bekeken kaartpositie in dezelfde sessie gaat voor.
+
+#### Scenario: Kaart openen
+- **WHEN** een gebruiker de app opent en het toestel een laatst bekende positie heeft
+- **THEN** toont de kaart die positie op straatniveau, ook als die buiten het midden van het kaartpakket ligt
+
+#### Scenario: Nog geen positie
+- **WHEN** er bij het openen nog geen positie bekend is en de gebruiker de kaart niet aanraakt
+- **THEN** toont de kaart eerst de locatie van de gemeenschap en gaat hij naar de eigen positie zodra die bepaald is

@@ -24,6 +24,7 @@ sealed interface Screen {
     data object ShareApp : Screen
     data object Settings : Screen
     data object Help : Screen
+    data object About : Screen
 }
 
 enum class Tab(val label: String) { MAP("Kaart"), TASKS("Taken"), HOUSES("Huizen"), MORE("Meer") }

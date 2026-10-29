@@ -201,7 +201,7 @@ object Projector {
                 }
                 is HouseGroupSet -> house(b.houseId)?.let {
                     it.group = b.group
-                    note(it, e, "Velddienstgroep: Groep ${b.group}")
+                    note(it, e, "Groep: ${b.group}")
                 }
                 is HouseSafetySet -> house(b.houseId)?.let {
                     it.safety = b.safety

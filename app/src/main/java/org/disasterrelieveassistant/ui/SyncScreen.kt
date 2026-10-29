@@ -70,24 +70,15 @@ fun SyncScreen(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Synchronisatie", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (settings.syncPaused) {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Synchronisatie is gepauzeerd. Je wijzigingen worden verstuurd zodra je hervat.", Modifier.weight(1f))
-                        Button(onClick = { repo.settings.update { it.copy(syncPaused = false) } }) { Text("Hervatten") }
-                    }
-                }
-            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (running) "Inzet actief" else "Inzet gestopt", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (!settings.syncPaused && engine != null) OutlinedButton(onClick = { repo.settings.update { it.copy(syncPaused = true) } }) { Text("Pauzeren") }
                 if (running) OutlinedButton(onClick = { DeploymentService.Control(context).stop() }) { Text("Stoppen") }
                 else Button(onClick = requestPermissions) { Text("Starten") }
             }
-            Hint("Tijdens een actieve inzet synchroniseert de app ook met vergrendeld scherm en deelt hij je locatie.")
+            Hint("Tijdens een actieve inzet synchroniseert de app ook met vergrendeld scherm en deelt hij je locatie. Na stoppen wisselt dit toestel niets uit; je wijzigingen blijven bewaard en worden verstuurd zodra je weer start.")
             InfoRow("Laatste sync", es.lastSuccess?.let { "${ago(it.at)} met ${state.memberName(it.peerId)} (${it.kind.label})" } ?: "nog niet")
             InfoRow("Verbindingen", "${es.sessions.size} open · maximum ${es.maxConnections}" + when {
-                settings.syncPaused -> " · gepauzeerd"
+                engine == null -> ""
                 es.discovering -> " · zoekt"
                 else -> " · zoekt niet (maximum bereikt)"
             })

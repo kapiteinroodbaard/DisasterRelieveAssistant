@@ -88,8 +88,8 @@ Foto's en kaartpakketten SHALL in delen overgedragen worden. Een onderbroken ove
 - **WHEN** de verbinding wegvalt nadat 60% van een kaartpakket is ontvangen
 - **THEN** gaat de overdracht bij de volgende verbinding, met dezelfde of een andere peer, verder vanaf de ontbrekende delen
 
-### Requirement: Controle van Bluetooth, wifi en achtergrondgebruik
-Bij het openen van de app SHALL de app controleren of Bluetooth en wifi aanstaan, of het toestel een herkenbare instelling heeft die Bluetooth of wifi na een aantal minuten automatisch uitzet, en of de app op de achtergrond mag blijven draaien (geen batterijoptimalisatie, geen achtergrondbeperking). Bij een probleem SHALL de app een melding tonen met per probleem een knop naar de juiste instelling.
+### Requirement: Controle van Bluetooth, wifi, locatie en achtergrondgebruik
+Bij het openen van de app SHALL de app controleren of Bluetooth, wifi en de locatieservice aanstaan en of de app locatietoestemming heeft, of het toestel een herkenbare instelling heeft die Bluetooth of wifi na een aantal minuten automatisch uitzet, en of de app op de achtergrond mag blijven draaien (geen batterijoptimalisatie, geen achtergrondbeperking). Bij een probleem SHALL de app een melding tonen met per probleem een knop naar de juiste instelling.
 
 #### Scenario: Bluetooth staat uit
 - **WHEN** een gebruiker de app opent terwijl Bluetooth uitstaat
@@ -99,16 +99,20 @@ Bij het openen van de app SHALL de app controleren of Bluetooth en wifi aanstaan
 - **WHEN** een gebruiker de app opent terwijl batterijoptimalisatie voor de app aanstaat
 - **THEN** toont de app een melding dat synchronisatie op de achtergrond kan stoppen, met een knop om de app vrij te stellen
 
+#### Scenario: Locatie staat uit
+- **WHEN** een gebruiker de app opent terwijl de locatieservice van het toestel uitstaat
+- **THEN** toont de app een melding dat de positie niet gedeeld wordt, met een knop naar de locatie-instellingen; zet de gebruiker locatie aan tijdens een inzet, dan begint het delen vanzelf
+
 #### Scenario: Bluetooth gaat automatisch uit
 - **WHEN** het toestel ingesteld is om Bluetooth na een aantal minuten automatisch uit te zetten
 - **THEN** toont de app een melding om die optie uit te zetten
 
-### Requirement: Synchronisatie pauzeren
-Een gebruiker SHALL synchronisatie kunnen pauzeren en hervatten (in de instellingen en op het synchronisatiescherm) zonder de inzet te stoppen. Tijdens een pauze SHALL het toestel niet zoeken, geen verbindingen opzetten of accepteren en lopende sessies afbreken; locatie, notificaties en lokale invoer SHALL blijven werken. De pauze SHALL zichtbaar zijn in de app en in de notificatie.
+### Requirement: Inzet stoppen en weer starten
+Een gebruiker SHALL de inzet kunnen stoppen en weer starten. Na stoppen SHALL het toestel niet zoeken, geen verbindingen opzetten of accepteren en lopende sessies afbreken; lokale invoer SHALL blijven werken en na het starten verstuurd worden. Er is geen aparte functie om alleen synchronisatie te pauzeren: zonder synchronisatie bereiken locatie en verzoeken niemand, dus dat is in de praktijk gelijk aan stoppen.
 
-#### Scenario: Pauzeren en hervatten
-- **WHEN** een gebruiker synchronisatie pauzeert, een huis toevoegt en daarna hervat
-- **THEN** wisselt het toestel tijdens de pauze niets uit en verstuurt het het huis na het hervatten
+#### Scenario: Stoppen en weer starten
+- **WHEN** een gebruiker de inzet stopt, een huis toevoegt en de inzet weer start
+- **THEN** wisselt het toestel na het stoppen niets uit en verstuurt het het huis na het starten
 
 ### Requirement: Synchronisatiestatus zichtbaar
 De app SHALL tonen wanneer en met wie het toestel laatst synchroniseerde en of er een overdracht loopt.

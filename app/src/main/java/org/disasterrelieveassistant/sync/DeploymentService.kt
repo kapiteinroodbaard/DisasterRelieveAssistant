@@ -101,21 +101,18 @@ class DeploymentService : Service() {
         }.isSuccess
     }
 
-    /** Eenmalig per dienst: locatie, verzoeken, internet en het (her)starten van sync bij pauzeren/hervatten. */
+    /** Eenmalig per dienst: sync, locatie, verzoeken en internet. */
     private fun startService() {
         started = true
         _running.value = true
         scope.launch {
             repo.settings.flow.map { it.locationIntervalSec to it.locationPaused }.distinctUntilChanged().collect { restartLocation() }
         }
-        scope.launch {
-            repo.settings.flow.map { it.syncPaused }.distinctUntilChanged().collect { paused ->
-                if (paused) stopEngine() else startEngine()
-                if (paused) getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification("Inzet actief · synchronisatie gepauzeerd"))
-            }
-        }
+        startEngine()
         scope.launch { watchRequests() }
         watchInternet()
+        // Locatie later aangezet (of uitgezet): providers opnieuw kiezen, anders blijft het delen stil.
+        registerReceiver(providersReceiver, android.content.IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION))
     }
 
     private fun stopEngine() {
@@ -133,7 +130,7 @@ class DeploymentService : Service() {
         if (engine != null) return
         val identity = repo.identity.value ?: return
         val creds = repo.credentials.value ?: return
-        // Eigen scope per engine: pauzeren breekt ook lopende sessies af.
+        // Eigen scope per engine: stoppen breekt ook lopende sessies af.
         val es = CoroutineScope(SupervisorJob(scope.coroutineContext[Job]) + Dispatchers.Default)
         engineScope = es
         val node = AppSyncNode(repo, identity, creds)
@@ -264,8 +261,13 @@ class DeploymentService : Service() {
         }
     }
 
+    private val providersReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = restartLocation()
+    }
+
     override fun onDestroy() {
         runCatching { getSystemService(LocationManager::class.java).removeUpdates(locationListener) }
+        if (started) runCatching { unregisterReceiver(providersReceiver) }
         internetCallback?.let { cb -> runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
         stopEngine()
         _running.value = false

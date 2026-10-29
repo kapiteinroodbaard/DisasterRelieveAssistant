@@ -1,6 +1,10 @@
 package org.disasterrelieveassistant.ui.map
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -56,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +76,7 @@ import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.map.Address
 import org.disasterrelieveassistant.map.AddressIndex
 import org.disasterrelieveassistant.map.MapPackages
+import org.disasterrelieveassistant.map.PlaceSearch
 import org.disasterrelieveassistant.ui.HouseFilterBar
 import org.disasterrelieveassistant.ui.LocalDarkTheme
 import org.disasterrelieveassistant.ui.HouseFilterHolder
@@ -83,7 +89,6 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -117,6 +122,9 @@ private const val SRC_HOUSES = "dra-houses"
 private const val SRC_MARKERS = "dra-markers"
 private const val SRC_MEMBERS = "dra-members"
 private const val SRC_TASKS = "dra-tasks"
+
+/** Straatniveau: huizen en straatnamen leesbaar, en binnen het detailpakket (z13–15). */
+private const val ZOOM_ME = 15.0
 private val CLICKABLE = arrayOf("dra-houses", "dra-markers", "dra-members", "dra-tasks")
 
 /** Gedeelde kaart (specs offline-map, households, map-markers, location-sharing). */
@@ -288,6 +296,7 @@ private class MapController(private val context: Context, private val repo: Repo
     private var dark = false
     private var lastData: Triple<CommunityState, List<LocationRecord>, Int>? = null
     private var cameraSet = false
+    private var userMoved = false
     var onLongPress: (LatLng) -> Unit = {}
     /** Klik op een hulpverlener (lid-id), of null bij een klik ergens anders op de kaart. */
     var onMemberClick: (String?) -> Unit = {}
@@ -303,7 +312,9 @@ private class MapController(private val context: Context, private val repo: Repo
             m.addOnMapClickListener { ll -> onClick(m, ll) }
             m.addOnMapLongClickListener { ll -> onLongPress(ll); true }
             m.addOnCameraMoveListener { onCameraMove() }
-            m.addOnCameraIdleListener { m.cameraPosition.target?.let { t -> nav.mapCamera = Triple(t.latitude, t.longitude, m.cameraPosition.zoom) } }
+            m.addOnCameraMoveStartedListener { reason -> if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) userMoved = true }
+            // Pas onthouden zodra de beginpositie gekozen is; anders bewaren we de standaardcamera van MapLibre.
+            m.addOnCameraIdleListener { if (cameraSet) m.cameraPosition.target?.let { t -> nav.mapCamera = Triple(t.latitude, t.longitude, m.cameraPosition.zoom) } }
             applyStyle()
         }
     }
@@ -380,6 +391,8 @@ private class MapController(private val context: Context, private val repo: Repo
 
     suspend fun update(state: CommunityState, locations: List<LocationRecord>, staleMinutes: Int) {
         lastData = Triple(state, locations, staleMinutes)
+        // De stijl kan geladen zijn voordat er data was; dan alsnog de beginpositie kiezen.
+        if (!cameraSet && style != null) initialCamera()
         // Eerst al het wachten (foto's laden); daarna de stijl pakken en zonder onderbreking bijwerken. Anders kan er
         // tijdens het wachten een nieuwe stijl laden en schrijven we in de oude (crash bij de eerste start).
         val photos = state.markers.values.mapNotNull { it.photo?.preview }.distinctBy { it.hash }
@@ -455,24 +468,44 @@ private class MapController(private val context: Context, private val repo: Repo
         return true
     }
 
+    /**
+     * Beginpositie: eigen (laatst bekende) positie op straatniveau. Zonder bekende positie eerst de locatie van de
+     * gemeenschap, een huis of het midden van het kaartpakket, en vliegen we naar de eigen positie zodra die er is
+     * (zolang de gebruiker de kaart nog niet zelf verschoven heeft).
+     */
     private fun initialCamera() {
         val m = map ?: return
-        val (state, locations, _) = lastData ?: return
-        nav.focus?.let { (lat, lon) -> nav.focus = null; cameraSet = true; m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(17.0).build(); return }
-        nav.mapCamera?.let { (lat, lon, zoom) -> cameraSet = true; m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build(); return }
-        val pkg = state.activeMapPackages.maxByOrNull { it.event.createdAt }
-        val mine = locations.firstOrNull { it.member == repo.me }
-        when {
-            mine != null -> m.cameraPosition = CameraPosition.Builder().target(LatLng(mine.lat, mine.lon)).zoom(15.0).build()
-            pkg != null -> m.moveCamera(
-                CameraUpdateFactory.newLatLngBounds(
-                    LatLngBounds.Builder().include(LatLng(pkg.bbox.south, pkg.bbox.west)).include(LatLng(pkg.bbox.north, pkg.bbox.east)).build(), 40,
-                ),
-            )
-            state.houses.isNotEmpty() -> state.houses.values.first().let { m.cameraPosition = CameraPosition.Builder().target(LatLng(it.lat, it.lon)).zoom(15.0).build() }
-            else -> m.cameraPosition = CameraPosition.Builder().target(LatLng(52.1, 5.1)).zoom(7.0).build()
-        }
+        val (state, _, _) = lastData ?: return
         cameraSet = true
+        nav.focus?.let { (lat, lon) -> nav.focus = null; m.cameraPosition = position(lat, lon, 17.0); return }
+        nav.mapCamera?.let { (lat, lon, zoom) -> m.cameraPosition = position(lat, lon, zoom); return }
+        ownPosition()?.let { (lat, lon) -> m.cameraPosition = position(lat, lon, ZOOM_ME); return }
+        val pkg = state.activeMapPackages.maxByOrNull { it.event.createdAt }
+        m.cameraPosition = when {
+            state.settings.location != null -> state.settings.location!!.let { position(it.lat, it.lon, ZOOM_ME) }
+            state.houses.isNotEmpty() -> state.houses.values.first().let { position(it.lat, it.lon, ZOOM_ME) }
+            pkg != null -> position((pkg.bbox.south + pkg.bbox.north) / 2, (pkg.bbox.west + pkg.bbox.east) / 2, 14.0)
+            else -> position(52.1, 5.1, 7.0)
+        }
+        if (hasLocationPermission()) scope.launch {
+            val fix = PlaceSearch.currentLocation(context) ?: return@launch
+            if (!userMoved) flyTo(fix.latitude, fix.longitude, ZOOM_ME)
+        }
+    }
+
+    private fun position(lat: Double, lon: Double, zoom: Double) = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build()
+
+    private fun hasLocationPermission() =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** Eigen gedeelde positie, anders de laatst bekende positie van het toestel (zonder GPS aan te zetten). */
+    @SuppressLint("MissingPermission")
+    private fun ownPosition(): Pair<Double, Double>? {
+        repo.locations.all().firstOrNull { it.member == repo.me }?.let { return it.lat to it.lon }
+        if (!hasLocationPermission()) return null
+        val lm = context.getSystemService(LocationManager::class.java) ?: return null
+        return lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time }?.let { it.latitude to it.longitude }
     }
 
     /** Schermpositie (pixels in de MapView) van een punt, of null zolang de kaart niet klaar is. */
@@ -484,8 +517,7 @@ private class MapController(private val context: Context, private val repo: Repo
     }
 
     fun centerOnMe() {
-        val mine = repo.locations.all().firstOrNull { it.member == repo.me }
-        if (mine != null) flyTo(mine.lat, mine.lon, 16.0)
+        ownPosition()?.let { (lat, lon) -> flyTo(lat, lon, 16.0) }
     }
 
     private fun hex(c: Color) = String.format("#%06X", 0xFFFFFF and c.toArgb())

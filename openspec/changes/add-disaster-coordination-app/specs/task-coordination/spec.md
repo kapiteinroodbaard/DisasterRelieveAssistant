@@ -83,15 +83,22 @@ Als na synchronisatie meer hulpverleners op een taak zijn aangemeld dan het maxi
 - **THEN** blijven alle 4 aangemeld en toont de taak "4/3 – overboekt"
 
 ### Requirement: WIP-limiet
-Een hulpverlener SHALL op maximaal 2 taken tegelijk zijn aangemeld. Bij 2 lopende taken SHALL hij geen andere taken te zien krijgen, alleen zijn eigen taken, totdat hij een taak afrondt of zich afmeldt.
+Een hulpverlener SHALL op maximaal 2 taken tegelijk zijn aangemeld. Bij 2 lopende taken SHALL hij geen taken meer te zien krijgen die hij kan oppakken, totdat hij een taak afrondt of zich afmeldt.
 
 #### Scenario: Derde taak oppakken
 - **WHEN** een hulpverlener met 2 lopende taken de takenlijst opent
-- **THEN** ziet hij alleen zijn 2 taken met de opties afronden of afmelden
+- **THEN** ziet hij zijn 2 taken met de opties afronden of afmelden en geen taken om op te pakken
 
 #### Scenario: Andere taak openen bij volle WIP
 - **WHEN** een hulpverlener met 2 lopende taken via de kaart of een huis een andere open taak opent
 - **THEN** is de knop "Aanmelden" zichtbaar maar uitgeschakeld, met de melding dat het maximum aantal taken al is toegewezen
+
+### Requirement: Zien waar anderen mee bezig zijn
+De takenlijst van een hulpverlener SHALL onderscheid maken tussen taken die hij kan oppakken ("Kun je oppakken") en lopende taken die vol zijn omdat anderen eraan werken ("Anderen zijn bezig"). Die laatste SHALL grijs getoond worden met de namen van de hulpverleners die eraan werken, ook als de hulpverlener zelf zijn WIP-limiet bereikt heeft, zodat hij weet waar anderen mee bezig zijn.
+
+#### Scenario: Volle taak van een ander
+- **WHEN** een taak met maximaal 2 hulpverleners door Jan en Kees is opgepakt en Piet de takenlijst opent
+- **THEN** staat de taak onder "Anderen zijn bezig" met "Bezig: Jan, Kees" en kan Piet zich er niet voor aanmelden
 
 ### Requirement: Toewijzing door coordinator
 Een beheerder SHALL een taak aan een hulpverlener kunnen toewijzen, ook als die daarmee boven de WIP-limiet komt. De hulpverlener SHALL dan gevraagd worden een taak terug te geven of de overschrijding te accepteren.

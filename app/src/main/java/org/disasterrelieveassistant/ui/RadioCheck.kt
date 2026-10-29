@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.app.ActivityManager
+import android.location.LocationManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.PowerManager
@@ -31,12 +32,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /**
  * Controle bij het openen van de app: staan Bluetooth en wifi aan, zet het toestel Bluetooth of wifi niet
  * automatisch uit na een aantal minuten (zoals GrapheneOS/CalyxOS kunnen), en mag de app op de achtergrond blijven
- * draaien (batterijoptimalisatie en achtergrondbeperking)? Anders stopt de sync zonder dat de gebruiker het merkt.
+ * draaien (batterijoptimalisatie en achtergrondbeperking), en staan locatie en de locatietoestemming aan? Anders stopt de sync zonder dat de gebruiker het merkt.
  */
 object RadioCheck {
     enum class Issue(val text: String) {
@@ -45,6 +47,8 @@ object RadioCheck {
         BLUETOOTH_TIMEOUT("Je toestel zet Bluetooth automatisch uit na een aantal minuten. Zet die optie uit (vaak onder Beveiliging of Bluetooth-instellingen), anders stopt de sync vanzelf."),
         WIFI_TIMEOUT("Je toestel zet wifi automatisch uit na een aantal minuten. Zet die optie uit, anders stopt de sync vanzelf."),
         BATTERY_OPTIMIZED("Batterijoptimalisatie staat aan voor deze app. Android kan de synchronisatie op de achtergrond dan stilleggen. Sta toe dat de app op de achtergrond blijft draaien."),
+        LOCATION_OFF("Locatie staat uit. Zet het aan, anders kunnen anderen niet zien waar je bent en opent de kaart niet op jouw positie."),
+        LOCATION_DENIED("De app mag je locatie niet gebruiken. Sta locatietoegang toe (\"Nauwkeurige locatie\"), anders wordt je positie niet gedeeld."),
         BACKGROUND_RESTRICTED("Achtergrondgebruik is beperkt voor deze app. Dan kan de inzet niet op de achtergrond draaien. Zet bij Batterij het achtergrondgebruik op \"Onbeperkt\"."),
     }
 
@@ -56,6 +60,9 @@ object RadioCheck {
         if (wifi != null && !wifi.isWifiEnabled) out += Issue.WIFI_OFF
         if (bt != null && timeout(context, "bluetooth_off_timeout") > 0) out += Issue.BLUETOOTH_TIMEOUT
         if (wifi != null && timeout(context, "wifi_off_timeout") > 0) out += Issue.WIFI_TIMEOUT
+        val lm = context.getSystemService(LocationManager::class.java)
+        if (lm != null && !LocationManagerCompat.isLocationEnabled(lm)) out += Issue.LOCATION_OFF
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) out += Issue.LOCATION_DENIED
         val pm = context.getSystemService(PowerManager::class.java)
         if (pm != null && !pm.isIgnoringBatteryOptimizations(context.packageName)) out += Issue.BATTERY_OPTIMIZED
         if (context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true) out += Issue.BACKGROUND_RESTRICTED
@@ -83,7 +90,8 @@ object RadioCheck {
         Issue.WIFI_OFF -> Intent(Settings.Panel.ACTION_WIFI)
         Issue.BLUETOOTH_TIMEOUT, Issue.WIFI_TIMEOUT -> Intent(Settings.ACTION_SETTINGS)
         Issue.BATTERY_OPTIMIZED -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
-        Issue.BACKGROUND_RESTRICTED -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+        Issue.LOCATION_OFF -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+        Issue.LOCATION_DENIED, Issue.BACKGROUND_RESTRICTED -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
     }
 }
 
@@ -116,7 +124,15 @@ fun RadioCheckDialog() {
                     TextButton(onClick = {
                         runCatching { context.startActivity(RadioCheck.fixIntent(context, issue)) }
                             .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
-                    }) { Text(if (issue == RadioCheck.Issue.BLUETOOTH_OFF) "Bluetooth aanzetten" else "Instellingen openen") }
+                    }) {
+                        Text(
+                            when (issue) {
+                                RadioCheck.Issue.BLUETOOTH_OFF -> "Bluetooth aanzetten"
+                                RadioCheck.Issue.LOCATION_OFF -> "Locatie aanzetten"
+                                else -> "Instellingen openen"
+                            },
+                        )
+                    }
                 }
             }
         },

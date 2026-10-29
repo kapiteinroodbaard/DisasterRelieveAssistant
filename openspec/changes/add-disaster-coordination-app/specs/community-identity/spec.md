@@ -31,19 +31,19 @@ Bij het aanmaken van een community SHALL de app om de locatie van de gemeenschap
 - **WHEN** een gebruiker met internet een community aanmaakt en "Woerden" als locatie kiest met straal 3 km
 - **THEN** start de app meteen de download van het kaartpakket rond Woerden en haalt hij het weerbericht voor Woerden op
 
-#### Scenario: Reddingswerker wijzigt locatie
-- **WHEN** een reddingswerker een locatiewijziging probeert te maken
+#### Scenario: Hulpverlener wijzigt locatie
+- **WHEN** een hulpverlener een locatiewijziging probeert te maken
 - **THEN** negeren andere toestellen die wijziging
 
 ### Requirement: Rollen
-De app SHALL twee rollen kennen: beheerder en reddingswerker. Nieuwe leden SHALL de rol reddingswerker krijgen. Alleen beheerders SHALL de rol van een ander lid kunnen wijzigen. Beheerders vervullen de coordinatorfuncties.
+De app SHALL twee rollen kennen: beheerder en hulpverlener. Nieuwe leden SHALL de rol hulpverlener krijgen. Alleen beheerders SHALL de rol van een ander lid kunnen wijzigen. Beheerders vervullen de coordinatorfuncties.
 
 #### Scenario: Lid tot beheerder maken
-- **WHEN** een beheerder een reddingswerker tot beheerder maakt
+- **WHEN** een beheerder een hulpverlener tot beheerder maakt
 - **THEN** heeft dat lid na synchronisatie op alle toestellen de rol beheerder
 
-#### Scenario: Reddingswerker probeert rol te wijzigen
-- **WHEN** een reddingswerker probeert de rol van een ander lid te wijzigen
+#### Scenario: Hulpverlener probeert rol te wijzigen
+- **WHEN** een hulpverlener probeert de rol van een ander lid te wijzigen
 - **THEN** staat de app dat niet toe en negeren andere toestellen zo'n wijziging
 
 #### Scenario: Waarschuwing bij één beheerder
@@ -53,9 +53,9 @@ De app SHALL twee rollen kennen: beheerder en reddingswerker. Nieuwe leden SHALL
 ### Requirement: Toetreden via uitnodiging in persoon
 Elk lid SHALL een nieuwe gebruiker kunnen toelaten door in persoon diens identiteits-QR-code te scannen en te bevestigen. De toelating SHALL vastleggen wie uitnodigde. Een toelating SHALL geldig zijn als de uitnodiger op dat moment zelf geldig lid was.
 
-#### Scenario: Reddingswerker laat buurman toe
-- **WHEN** een reddingswerker de identiteits-QR-code van een nieuwe gebruiker scant en bevestigt
-- **THEN** wordt de nieuwe gebruiker lid met rol reddingswerker, ontvangt diens toestel de communitygegevens en zien andere toestellen na synchronisatie wie hem uitnodigde
+#### Scenario: Hulpverlener laat buurman toe
+- **WHEN** een hulpverlener de identiteits-QR-code van een nieuwe gebruiker scant en bevestigt
+- **THEN** wordt de nieuwe gebruiker lid met rol hulpverlener, ontvangt diens toestel de communitygegevens en zien andere toestellen na synchronisatie wie hem uitnodigde
 
 #### Scenario: Toelating bereikt ander deel van het netwerk
 - **WHEN** een toestel wijzigingen van een nieuw lid ontvangt van een peer

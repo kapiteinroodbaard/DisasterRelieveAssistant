@@ -152,14 +152,17 @@ fun HouseNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, suggest
     val settings by repo.settings.flow.collectAsState()
     var address by rememberSaveable { mutableStateOf(suggestedAddress ?: "") }
     var group by rememberSaveable { mutableStateOf(settings.lastGroup) }
-    var names by rememberSaveable { mutableStateOf("") }
+    var family by rememberSaveable { mutableStateOf("") }
+    // Eén veld per voornaam; er staat altijd een leeg veld onderaan voor de volgende bewoner.
+    var given by rememberSaveable { mutableStateOf(listOf("")) }
     var customGroup by rememberSaveable { mutableStateOf("") }
-    val parsed = NameParser.parse(names)
+    val parsed = given.filter { it.isNotBlank() }.map { NameParser.join(it, family) }
+        .ifEmpty { listOfNotNull(family.trim().takeIf { it.isNotEmpty() }) }
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Huis toevoegen", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(address, { address = it }, label = { Text("Adres") }, modifier = Modifier.fillMaxWidth())
-            Text("Velddienstgroep", style = MaterialTheme.typography.titleSmall)
+            Text("Groep", style = MaterialTheme.typography.titleSmall)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 (1..12).forEach { g ->
                     FilterChip(group == g, { group = g }, { Text("$g") })
@@ -170,11 +173,23 @@ fun HouseNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, suggest
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
             }
+            Text("Bewoners", style = MaterialTheme.typography.titleSmall)
             OutlinedTextField(
-                names, { names = it }, label = { Text("Bewoners") }, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Jansen: Piet, Ria, Tom") },
+                family, { family = it }, label = { Text("Familienaam") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Bijv. Jansen") },
             )
-            if (parsed.isNotEmpty()) Hint("Bewoners: " + parsed.joinToString())
+            given.forEachIndexed { i, name ->
+                OutlinedTextField(
+                    name,
+                    { v ->
+                        val next = given.toMutableList().also { it[i] = v }
+                        // Lege velden opruimen, behalve één leeg veld onderaan.
+                        given = next.filter { it.isNotEmpty() } + ""
+                    },
+                    label = { Text("Voornaam bewoner ${i + 1}") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Hint(if (parsed.isNotEmpty()) "Bewoners: " + parsed.joinToString() else "Vul de familienaam in en per gezinslid een voornaam.")
             Hint("Locatie: %.5f, %.5f".format(lat, lon))
             Button(
                 onClick = {

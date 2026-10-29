@@ -13,7 +13,6 @@ data class Settings(
     val locationPaused: Boolean = false,
     val staleMinutes: Int = 5,
     val maxConnections: Int = 4,
-    val syncPaused: Boolean = false,
     val lastGroup: Int = 1,
     val weatherStaleHours: Int = 12,
     val theme: ThemeMode = ThemeMode.SYSTEM,
@@ -40,7 +39,6 @@ class AppSettings(context: Context) {
             locationPaused = prefs.getBoolean("locationPaused", d.locationPaused),
             staleMinutes = prefs.getInt("staleMinutes", d.staleMinutes),
             maxConnections = prefs.getInt("maxConnections", d.maxConnections),
-            syncPaused = prefs.getBoolean("syncPaused", d.syncPaused),
             lastGroup = prefs.getInt("lastGroup", d.lastGroup),
             weatherStaleHours = prefs.getInt("weatherStaleHours", d.weatherStaleHours),
             theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: d.theme,
@@ -61,7 +59,6 @@ class AppSettings(context: Context) {
             .putBoolean("locationPaused", s.locationPaused)
             .putInt("staleMinutes", s.staleMinutes.coerceIn(1, 240))
             .putInt("maxConnections", s.maxConnections.coerceIn(1, 16))
-            .putBoolean("syncPaused", s.syncPaused)
             .remove("appLock") // vervallen app-vergrendeling (tot 1.5)
             .putInt("lastGroup", s.lastGroup)
             .putInt("weatherStaleHours", s.weatherStaleHours.coerceIn(1, 72))

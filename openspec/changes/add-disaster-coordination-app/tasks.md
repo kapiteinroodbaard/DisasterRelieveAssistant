@@ -20,7 +20,7 @@
 - [x] 3.2 Implementeer `community_aangemaakt` en de beheerdersrol van de oprichter; verifieer met unit-tests van de lidmaatschapsprojectie
 - [x] 3.3 Implementeer toetreden: QR van de nieuwe gebruiker scannen, bevestigen, `lid_toegevoegd` met uitnodiger, en overdracht van de community-sleutel via de uitnodigings-QR; verificatie op echte toestellen: zie 17.1
 - [x] 3.4 Implementeer de geldigheidscontrole van de uitnodigingsketen op causaal tijdstip; verifieer met tests voor geldige ketens, ingetrokken uitnodigers en vervalste toelatingen
-- [x] 3.5 Implementeer rollen wijzigen (alleen beheerder) en het advies bij één beheerder; verifieer met tests dat een rolwijziging door een reddingswerker genegeerd wordt
+- [x] 3.5 Implementeer rollen wijzigen (alleen beheerder) en het advies bij één beheerder; verifieer met tests dat een rolwijziging door een hulpverlener genegeerd wordt
 - [x] 3.6 Implementeer intrekken (alleen de persoon zelf, eerdere events gemarkeerd) en het beheerdersoverzicht van nieuwe leden met uitnodigingstak; verifieer met tests en een UI-test
 - [x] 3.7 ~~App-vergrendeling via de schermvergrendeling van het toestel~~ — vervallen in 1.6.0: niet nodig, verwijderd
 
@@ -115,12 +115,14 @@
 - [x] 16.6 Knop "Aanmelden" uitgeschakeld met uitleg bij volle WIP of volle taak, in plaats van verborgen
 - [x] 16.7 Locatie van de gemeenschap bij het aanmaken (Nominatim, huidige locatie of coördinaten); start meteen kaartdownload en weer; beheerder kan wijzigen onder Kaartpakketten
 - [x] 16.9 Navigatie: tabblad, kaartpositie en scrollposities blijven bewaard bij detailschermen; terug na "toon op kaart" keert terug naar het vorige scherm; terug op een ander tabblad gaat eerst naar de kaart; navigatie overleeft een herstart van de activity
-- [x] 16.10 Instelling en knop om synchronisatie te pauzeren en te hervatten
+- [x] 16.10 ~~Instelling en knop om synchronisatie te pauzeren en te hervatten~~ — vervallen in 1.9.0: in de praktijk gelijk aan de inzet stoppen
 - [x] 16.11 Foto's: cameratoestemming vragen vóór de camera (crash), verwerking buiten de schermlevenscyclus ("coroutine scope left the composition"), gekozen foto overleeft een herstart van de activity
 - [x] 16.12 Opstartcontrole uitgebreid met batterijoptimalisatie en achtergrondbeperking, met per probleem een knop
 - [x] 16.13 App delen getest Pixel 9 Pro XL → Pixel Tablet via bestaand wifi en eigen wifi-netwerk (download + SHA-256 gelijk): hotspot-adres op wlan2 gevonden, HTTPS-poging van de browser direct afgewezen, duidelijke melding bij DFS-kanaal, HEAD zonder body, adres live bijgewerkt
 - [x] 16.14 Sync-engine start transports die pas na de start beschikbaar komen (Bluetooth/wifi later aangezet) en herstart uitgevallen transports (Bluetooth uit/aan); advertentie/zoeken alleen naar gestarte transports; melding "Controleer je telefoon" werkt zichzelf bij. Getest Pixel Tablet ↔ Pixel 9 Pro XL via Bluetooth: 63 events en bestandsdelen ontvangen (±30 KB/s)
 - [x] 16.8 Weertabellen met kolomkoppen en eenheden; huizen als huisicoon in ernstkleur op de kaart
+- [x] 16.15 Kaart opent op de eigen (laatst bekende) positie op zoom 15; scherm "Over Rampenhulp" met versie
+- [x] 16.16 Termen: "hulpverlener" i.p.v. "reddingswerker", "groep" i.p.v. "velddienstgroep"; takenlijst toont "Anderen zijn bezig"; opstartcontrole op locatie en locatietoestemming; bewoners met aparte velden voor familienaam en voornamen
 
 - [ ] 16.3 Bereid de F-Droid-metadata voor en verifieer een reproduceerbare build met `fdroid build` lokaal
 

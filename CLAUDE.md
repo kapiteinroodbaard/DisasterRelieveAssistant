@@ -92,5 +92,5 @@ scripts/release.sh patch   # of minor / major
   Maak een back-up van de keystore: zonder dezelfde sleutel kunnen leden geen updates over een bestaande installatie
   heen zetten (ook niet bij het doorgeven van de APK tussen telefoons).
 - De APK heet **`DisasterRelieveAssistant-v<versionName>.apk`** (bijv. `DisasterRelieveAssistant-v1.0.0.apk`). Gradle
-  zet die naam zelf; `scripts/release.sh` kopieert het resultaat naar `dist/`.
+  zet die naam zelf; `scripts/release.sh` kopieert het resultaat naar `dist/` en naar `~/Sync/apps/Apks` (die map synchroniseert naar andere toestellen).
 - Debug-builds heten `DisasterRelieveAssistant-v<versionName>-debug.apk` en zijn niet voor distributie.

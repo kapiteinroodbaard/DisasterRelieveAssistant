@@ -48,9 +48,23 @@ object NameParser {
         val prefix = words.dropLast(1).indexOfFirst { it.lowercase() in PREFIXES }
         return if (prefix >= 0) words.drop(prefix).joinToString(" ") else words.last()
     }
+
+    /** Volledige naam uit aparte velden: ("Piet", "Jansen") → "Piet Jansen"; zonder voornaam alleen de familienaam. */
+    fun join(given: String, family: String): String = listOf(given.trim(), family.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+
+    /** Omgekeerd van [join]: "Jan van der Berg" → ("Jan", "van der Berg"); één woord is de familienaam. */
+    fun split(fullName: String): Pair<String, String> {
+        val full = fullName.trim()
+        val family = familyName(full)
+        return full.removeSuffix(family).trim() to family
+    }
+
+    /** Meest voorkomende familienaam van een huishouden (voorinvulling bij een nieuwe bewoner). */
+    fun householdFamily(names: List<String>): String =
+        names.map { familyName(it) }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: ""
 }
 
-/** Mogelijke dubbele huizen: zelfde velddienstgroep en binnen [maxMeters] van elkaar (spec households). */
+/** Mogelijke dubbele huizen: zelfde groep en binnen [maxMeters] van elkaar (spec households). */
 object DuplicateDetector {
     const val DEFAULT_MAX_METERS = 8.0
 

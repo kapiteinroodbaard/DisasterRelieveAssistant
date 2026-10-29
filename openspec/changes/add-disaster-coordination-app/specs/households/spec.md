@@ -2,15 +2,15 @@
 
 ## Purpose
 
-Houdt bij waar leden van de gemeenschap wonen en hoe het met hen gaat: huizen op de kaart met velddienstgroep, veiligheid, contact, hulpvragen en hulpaanbod, en per bewoner de gezondheidstoestand.
+Houdt bij waar leden van de gemeenschap wonen en hoe het met hen gaat: huizen op de kaart met groep, veiligheid, contact, hulpvragen en hulpaanbod, en per bewoner de gezondheidstoestand.
 
 ## ADDED Requirements
 
 ### Requirement: Huis toevoegen
-Elk lid SHALL een huis kunnen toevoegen met een locatie op de kaart, een adres, een velddienstgroep (Groep 1, Groep 2, ...) en één of meer bewoners. Bewonersnamen SHALL in één invoerveld ingevoerd kunnen worden. De laatst gekozen velddienstgroep SHALL als standaard worden voorgesteld.
+Elk lid SHALL een huis kunnen toevoegen met een locatie op de kaart, een adres, een groep (Groep 1, Groep 2, ...) en één of meer bewoners. Bewoners SHALL ingevoerd worden met één veld voor de familienaam en een apart veld per voornaam (er verschijnt steeds een nieuw leeg voornaamveld); bij een nieuwe bewoner van een bestaand huis SHALL de familienaam van het huishouden voorgevuld zijn. Voornaam en familienaam SHALL ook achteraf apart te wijzigen zijn. De laatst gekozen groep SHALL als standaard worden voorgesteld.
 
 #### Scenario: Snel een huis invoeren
-- **WHEN** een lid op de kaart tikt, Groep 3 kiest en "Jansen: Piet, Ria, Tom" invoert
+- **WHEN** een lid op de kaart tikt, Groep 3 kiest, als familienaam "Jansen" en als voornamen "Piet", "Ria" en "Tom" invoert
 - **THEN** bestaat er een huis in Groep 3 met drie bewoners met achternaam Jansen
 
 ### Requirement: Huisstatus
@@ -60,14 +60,14 @@ Van elk huis en elke bewoner SHALL de geschiedenis van statuswijzigingen zichtba
 - **THEN** ziet hij alle statuswijzigingen in tijdsvolgorde met wie ze maakte
 
 ### Requirement: Filteren voor de coordinator
-De coordinator SHALL huizen op de kaart en in lijsten kunnen filteren op velddienstgroep, veiligheidsstatus, gezondheidsstatus en open hulpvragen.
+De coordinator SHALL huizen op de kaart en in lijsten kunnen filteren op groep, veiligheidsstatus, gezondheidsstatus en open hulpvragen.
 
 #### Scenario: Filter op groep en status
 - **WHEN** de coordinator filtert op Groep 3 en status onbekend
 - **THEN** ziet hij alleen huizen in Groep 3 met onbekende status
 
 ### Requirement: Mogelijke dubbele huizen
-Als twee huizen binnen enkele meters van elkaar in dezelfde velddienstgroep liggen SHALL de coordinator een signaal krijgen en de huizen kunnen samenvoegen, waarbij bewoners, statussen, hulpvragen, foto's en geschiedenis behouden blijven.
+Als twee huizen binnen enkele meters van elkaar in dezelfde groep liggen SHALL de coordinator een signaal krijgen en de huizen kunnen samenvoegen, waarbij bewoners, statussen, hulpvragen, foto's en geschiedenis behouden blijven.
 
 #### Scenario: Twee verkenners voeren hetzelfde huis in
 - **WHEN** twee hulpverleners offline hetzelfde huis invoeren en daarna synchroniseren

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
@@ -42,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import org.disasterrelieveassistant.BuildConfig
 import org.disasterrelieveassistant.core.domain.Labels
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
@@ -77,6 +79,7 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         Screen.ShareApp -> ShareAppScreen(nav)
         Screen.Settings -> SettingsScreen(repo, nav)
         Screen.Help -> HelpScreen(nav)
+        Screen.About -> AboutScreen(repo, nav)
     }
 }
 
@@ -89,8 +92,6 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
     val engine by DeploymentService.engine.collectAsState()
     val engineState = engine?.state?.collectAsState()?.value
     val me = repo.me
-    val syncPaused = repo.settings.flow.collectAsState().value.syncPaused
-    val serviceRunning by DeploymentService.running.collectAsState()
     RadioCheckDialog()
     Scaffold(
         topBar = {
@@ -99,7 +100,6 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                     Column {
                         Text(state.name ?: repo.pendingCommunityName ?: "Rampenhulp", maxLines = 1)
                         val sub = when {
-                            syncPaused && serviceRunning -> "Synchronisatie gepauzeerd"
                             engineState == null -> "Inzet gestopt"
                             engineState.sessions.isNotEmpty() -> "Synchroniseert met ${engineState.sessions.size}…"
                             engineState.lastSuccess != null -> "Laatste sync ${ago(engineState.lastSuccess!!.at)}"
@@ -170,6 +170,7 @@ private fun MoreTab(nav: Nav) {
         MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
         MoreItem("Instellingen", "Locatie, verbindingen, weergave", Icons.Default.Settings, Screen.Settings),
         MoreItem("Hulp en voorbereiding", "Checklist router, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
+        MoreItem("Over Rampenhulp", "Versie ${BuildConfig.VERSION_NAME}, licentie, bronnen", Icons.Default.Info, Screen.About),
     )
     LazyColumn {
         items(items) { i ->

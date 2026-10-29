@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bumpt de versie (semver), bouwt een ondertekende release-APK en kopieert die naar dist/.
+# Bumpt de versie (semver), bouwt een ondertekende release-APK en kopieert die naar dist/ en ~/Sync/apps/Apks.
 # Gebruik: scripts/release.sh patch|minor|major
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,3 +32,12 @@ APKSIGNER=$(ls -d "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
 mkdir -p dist
 cp "$APK" dist/
 echo "Klaar: dist/DisasterRelieveAssistant-v$NEW.apk"
+
+# Ook naar de gesynchroniseerde map, zodat de APK op andere toestellen klaarstaat (overschrijfbaar met DRA_APK_COPY_DIR).
+COPY_DIR="${DRA_APK_COPY_DIR:-$HOME/Sync/apps/Apks}"
+if [ -d "$COPY_DIR" ]; then
+  cp "$APK" "$COPY_DIR/"
+  echo "Gekopieerd naar: $COPY_DIR/DisasterRelieveAssistant-v$NEW.apk"
+else
+  echo "Let op: $COPY_DIR bestaat niet; niet gekopieerd." >&2
+fi

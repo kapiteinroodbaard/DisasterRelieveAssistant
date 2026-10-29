@@ -8,11 +8,11 @@ Bij een ramp vallen stroom, internet en telefonie vaak weg. Informatie over de t
 
 Nieuwe, greenfield Android-app (FOSS, publiceerbaar op F-Droid, zonder Google Play Services en zonder eigen server/VPS):
 
-- Cryptografische identiteit per gebruiker; een community met beheerders en reddingswerkers; toetreden via uitnodiging in persoon (QR) door elk lid.
+- Cryptografische identiteit per gebruiker; een community met beheerders en hulpverleners; toetreden via uitnodiging in persoon (QR) door elk lid.
 - Peer-to-peer synchronisatie van alle communitydata via lokaal wifi (bv. de router op een centrale locatie), Wi-Fi Aware en Bluetooth, met een begrensd aantal gelijktijdige verbindingen en store-and-forward (een telefoon die tussen locaties reist neemt data mee).
 - De app zelf (APK) delen met toestellen zonder internet via lokaal wifi (bestaand netwerk of een eigen wifi-netwerk van de telefoon).
 - Offline OpenStreetMap-kaart en adreszoekfunctie als "kaartpakket" dat vóór de ramp door één persoon gedownload wordt en daarna tussen peers synct (ook via Bluetooth).
-- Huizen van leden op de kaart met velddienstgroep, veiligheidsstatus, laatste contact, hulpvragen en hulpaanbod; personen per huis met gezondheidsstatus.
+- Huizen van leden op de kaart met groep, veiligheidsstatus, laatste contact, hulpvragen en hulpaanbod; personen per huis met gezondheidsstatus.
 - Gedeelde kaartmarkeringen (weg afgesloten, brand, brug ingestort, ...) en foto's gepind op de kaart.
 - Takencoördinatie: automatische "status opnemen"-taken, hulpvragen en communitytaken; prioriteit en maximum aantal hulpverleners door de coordinator; aanmelden, WIP-limiet van 2, statusupdates opvragen en taakupdates.
 - Live locatie van hulpverleners op de kaart, met zichtbare veroudering.
@@ -27,7 +27,7 @@ Buiten scope: privé- en groepschat; synchronisatie via internet; import uit de 
 - `peer-sync`: replicatie van alle communitydata tussen toestellen via LAN, Wi-Fi Aware en Bluetooth, met prioritering en hervatbare overdracht van grote bestanden.
 - `app-distribution`: de app-installatie offline doorgeven aan een ander toestel.
 - `offline-map`: kaartpakket (kaarttegels + adresindex) downloaden, synchroniseren, tonen en adressen zoeken.
-- `households`: huizen en personen van leden van de gemeenschap met hun statussen, velddienstgroep en detectie van dubbele invoer.
+- `households`: huizen en personen van leden van de gemeenschap met hun statussen, groep en detectie van dubbele invoer.
 - `map-markers`: gedeelde kaartmarkeringen en op de kaart gepinde foto's.
 - `task-coordination`: taken, prioritering, aanmelden, WIP-limiet, overboeking, statusupdate-verzoeken en taakupdates.
 - `location-sharing`: periodiek delen en tonen van de locatie van hulpverleners met indicatie van veroudering.

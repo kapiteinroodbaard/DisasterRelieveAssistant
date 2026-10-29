@@ -17,6 +17,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -57,8 +58,7 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
             NumberField("Locatie grijs na (minuten)", s.staleMinutes) { v -> repo.settings.update { it.copy(staleMinutes = v) } }
 
             SectionTitle("Synchronisatie")
-            SwitchRow("Synchronisatie gepauzeerd", s.syncPaused) { v -> repo.settings.update { it.copy(syncPaused = v) } }
-            Hint("Gepauzeerd: dit toestel zoekt geen andere toestellen, accepteert geen verbindingen en wisselt niets uit. Je wijzigingen blijven bewaard en worden verstuurd zodra je hervat.")
+            Hint("Wil je tijdelijk niets uitwisselen? Stop dan de inzet (Synchronisatie → Stoppen). Je wijzigingen blijven bewaard en worden verstuurd zodra je de inzet weer start.")
             NumberField("Maximum open verbindingen", s.maxConnections) { v -> repo.settings.update { it.copy(maxConnections = v) } }
             Hint("Bij dit aantal stopt het toestel met zoeken. Inkomende verbindingen worden altijd geaccepteerd.")
 
@@ -77,8 +77,7 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
             if (repo.me?.let { state.isAdmin(it) } == true) DangerZone(repo)
 
             SectionTitle("Over")
-            Text("Rampenhulp ${BuildConfig.VERSION_NAME} · GPL-3.0-or-later", style = MaterialTheme.typography.bodySmall)
-            Hint("Mijn naam: ${repo.profileName}")
+            OutlinedButton(onClick = { nav.go(Screen.About) }, modifier = Modifier.fillMaxWidth()) { Text("Over Rampenhulp · versie ${BuildConfig.VERSION_NAME}") }
         }
     }
 }

@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -116,8 +117,16 @@ fun TasksTab(repo: Repository, nav: Nav) {
     }
 }
 
+/**
+ * Hulpverleners zien hun eigen taken, de taken die ze kunnen oppakken en (ter info) de taken die al vol zijn omdat
+ * anderen eraan werken; zo zien ze waar anderen mee bezig zijn.
+ */
 @Composable
 private fun RescuerTasks(state: CommunityState, mine: List<Task>, nav: Nav) {
+    val others = state.tasks.values
+        .filter { (it.status == TaskStatus.OPEN || it.status == TaskStatus.IN_PROGRESS) && it !in mine }
+        .sortedWith(taskOrder)
+    val (busy, open) = others.partition { it.isFull }
     LazyColumn(Modifier.fillMaxSize()) {
         item { SectionTitle("Mijn taken (${mine.size}/$WIP_LIMIT)", Modifier.padding(horizontal = 16.dp)) }
         items(mine, key = { "m" + it.id }) { TaskRow(state, it) { nav.go(Screen.TaskDetail(it.id)) } }
@@ -126,23 +135,26 @@ private fun RescuerTasks(state: CommunityState, mine: List<Task>, nav: Nav) {
             item {
                 Card(Modifier.padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Text(
-                        "Je werkt aan $WIP_LIMIT taken. Rond eerst een taak af of meld je af, dan zie je weer andere taken.",
+                        "Je werkt aan $WIP_LIMIT taken. Rond eerst een taak af of meld je af, dan kun je weer andere taken oppakken.",
                         Modifier.padding(12.dp),
                     )
                 }
             }
         } else {
-            val open = state.tasks.values
-                .filter { (it.status == TaskStatus.OPEN || it.status == TaskStatus.IN_PROGRESS) && it !in mine }
-                .sortedWith(taskOrder)
-            item { SectionTitle("Open taken (${open.size})", Modifier.padding(horizontal = 16.dp)) }
-            items(open, key = { it.id }) { TaskRow(state, it) { nav.go(Screen.TaskDetail(it.id)) } }
+            item { SectionTitle("Kun je oppakken (${open.size})", Modifier.padding(horizontal = 16.dp)) }
+            items(open, key = { it.id }) { TaskRow(state, it, showHelpers = true) { nav.go(Screen.TaskDetail(it.id)) } }
+            if (open.isEmpty()) item { Hint("Er zijn nu geen taken waarvoor je je kunt aanmelden.", Modifier.padding(16.dp)) }
+        }
+        if (busy.isNotEmpty()) {
+            item { SectionTitle("Anderen zijn bezig (${busy.size})", Modifier.padding(horizontal = 16.dp)) }
+            item { Hint("Deze taken hebben al genoeg hulpverleners. Ter info: zo zie je waar anderen mee bezig zijn.", Modifier.padding(horizontal = 16.dp)) }
+            items(busy, key = { "b" + it.id }) { TaskRow(state, it, showHelpers = true, dimmed = true) { nav.go(Screen.TaskDetail(it.id)) } }
         }
     }
 }
 
 @Composable
-fun TaskRow(state: CommunityState, t: Task, onClick: () -> Unit) {
+fun TaskRow(state: CommunityState, t: Task, showHelpers: Boolean = false, dimmed: Boolean = false, onClick: () -> Unit) {
     val house = t.houseId?.let { state.houses[it] }
     ListItem(
         leadingContent = {
@@ -152,17 +164,22 @@ fun TaskRow(state: CommunityState, t: Task, onClick: () -> Unit) {
         },
         headlineContent = { Text(t.title, maxLines = 2) },
         supportingContent = {
-            Text(
-                listOfNotNull(
-                    Labels.taskKind(t.kind),
-                    house?.let { "Groep ${it.group}" },
-                    Labels.taskStatus(t.status),
-                    "${t.helpers.size}/${t.maxHelpers}" + if (t.isOverbooked) " – overboekt" else "",
-                ).joinToString(" · "),
-                color = if (t.isOverbooked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column {
+                Text(
+                    listOfNotNull(
+                        Labels.taskKind(t.kind),
+                        house?.let { "Groep ${it.group}" },
+                        Labels.taskStatus(t.status),
+                        "${t.helpers.size}/${t.maxHelpers}" + when { t.isOverbooked -> " – overboekt"; dimmed && t.isFull -> " – vol"; else -> "" },
+                    ).joinToString(" · "),
+                    color = if (t.isOverbooked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (showHelpers && t.helpers.isNotEmpty()) {
+                    Text("Bezig: " + t.helpers.joinToString(", ") { state.memberName(it) }, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                }
+            }
         },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(onClick = onClick).alpha(if (dimmed) 0.6f else 1f),
     )
 }
 

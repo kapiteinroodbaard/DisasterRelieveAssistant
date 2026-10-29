@@ -24,7 +24,7 @@ object Labels {
 
     fun role(r: Role) = when (r) {
         Role.ADMIN -> "Beheerder"
-        Role.RESCUER -> "Reddingswerker"
+        Role.RESCUER -> "Hulpverlener"
     }
 
     fun taskStatus(s: TaskStatus) = when (s) {

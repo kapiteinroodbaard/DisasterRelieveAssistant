@@ -48,6 +48,15 @@ class HouseholdsTest {
     }
 
     @Test
+    fun `aparte velden voor voornaam en familienaam`() {
+        assertEquals("Piet Jansen", NameParser.join(" Piet ", "Jansen"))
+        assertEquals("De Vries", NameParser.join("", "De Vries"))
+        assertEquals("Jan" to "van der Berg", NameParser.split("Jan van der Berg"))
+        assertEquals("" to "De Vries", NameParser.split("De Vries"))
+        assertEquals("Jansen", NameParser.householdFamily(listOf("Piet Jansen", "Ria Jansen", "Ali Yilmaz")))
+    }
+
+    @Test
     fun `familienaam uit volledige naam`() {
         assertEquals("Jansen", NameParser.familyName("Piet Jansen"))
         assertEquals("van der Berg", NameParser.familyName("Jan van der Berg"))

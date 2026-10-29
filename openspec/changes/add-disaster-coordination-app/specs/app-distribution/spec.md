@@ -30,3 +30,10 @@ Het delen van de app SHALL los staan van het lidmaatschap: de ontvanger krijgt a
 #### Scenario: App delen met een niet-lid
 - **WHEN** de app gedeeld wordt met iemand die nog geen lid is
 - **THEN** ontvangt die alleen de app en moet hij nog worden toegelaten om communitydata te krijgen
+
+### Requirement: Versie zichtbaar
+De app SHALL een scherm "Over Rampenhulp" hebben (via Meer en via Instellingen) met de versie (versionName en build), de licentie en de databronnen, zodat leden kunnen vergelijken of hun toestellen dezelfde versie draaien.
+
+#### Scenario: Versies vergelijken
+- **WHEN** twee leden willen weten of ze dezelfde app hebben
+- **THEN** lezen ze onder Meer → Over Rampenhulp elk hun versie af
