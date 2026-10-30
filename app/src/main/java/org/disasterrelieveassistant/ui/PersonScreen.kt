@@ -48,7 +48,7 @@ import org.disasterrelieveassistant.core.event.PersonRemoved
 import org.disasterrelieveassistant.data.Repository
 
 /**
- * Persoonsscherm (spec people): contact, gezondheid, verblijf en behoeften met grote knoppen, kwetsbaarheden opvallend;
+ * Persoonsscherm (spec people): contact, gezondheid, verblijf en behoeften;
  * gegevens, woonadres, koppeling en tijdlijn daaronder.
  */
 @Composable
@@ -80,9 +80,6 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
                         modifier = Modifier.clickable { nav.go(Screen.AddressDetail(p.address!!.key)) },
                     ) else Hint("Geen woonadres")
                     Text("Laatste contact: " + contactText(state, p))
-                    if (p.vulnerabilities.isNotEmpty()) {
-                        Text("Let op: ${p.vulnerabilities.joinToString()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -118,7 +115,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
             }
             Collapsible("Gegevens en woonadres", more == "details", { toggle("details") }) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { dialog = "details" }) { Text("Naam, groep en kwetsbaarheden wijzigen") }
+                    OutlinedButton(onClick = { dialog = "details" }) { Text("Naam en groep wijzigen") }
                     OutlinedButton(onClick = { dialog = "address" }) { Text(if (p.address == null) "Woonadres kiezen" else "Woonadres wijzigen") }
                     if (p.address != null) TextButton(onClick = { repo.emit(PersonAddressSet(p.id, null)) }) { Text("Geen woonadres") }
                     LinkSection(repo, state, p, me, isAdmin)
@@ -143,8 +140,9 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
         "offer" -> TextDialog("Hulpaanbod", "Bijv. onderdak voor 2 personen", multiline = true, onDismiss = { dialog = null }) { t ->
             repo.emit(OfferAdded(newId(), p.id, t)); dialog = null
         }
-        "details" -> DetailsDialog(p, onDismiss = { dialog = null }) { given, family, group, vulns ->
-            repo.emit(PersonDetailsSet(p.id, given, family, group, vulns)); dialog = null
+        "details" -> DetailsDialog(p, onDismiss = { dialog = null }) { given, family, group ->
+            // Kwetsbaarheden zijn uit de app verdwenen maar blijven ongewijzigd in het event (design D2).
+            repo.emit(PersonDetailsSet(p.id, given, family, group, p.vulnerabilities)); dialog = null
         }
         "address" -> AddressPickerDialog(repo, state, "Woonadres", onDismiss = { dialog = null }) { ref, _ ->
             if (ref != null) repo.emit(PersonAddressSet(p.id, ref)); dialog = null
@@ -212,11 +210,10 @@ private fun LinkSection(repo: Repository, state: org.disasterrelieveassistant.co
 }
 
 @Composable
-private fun DetailsDialog(p: Person, onDismiss: () -> Unit, onOk: (String, String, Int, List<String>) -> Unit) {
+private fun DetailsDialog(p: Person, onDismiss: () -> Unit, onOk: (String, String, Int) -> Unit) {
     var given by remember { mutableStateOf(p.givenName) }
     var family by remember { mutableStateOf(p.familyName) }
     var group by remember { mutableStateOf(if (p.group == Person.NO_GROUP) "" else p.group.toString()) }
-    var vulns by remember { mutableStateOf(p.vulnerabilities.joinToString(", ")) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Gegevens") },
@@ -225,12 +222,11 @@ private fun DetailsDialog(p: Person, onDismiss: () -> Unit, onOk: (String, Strin
                 OutlinedTextField(given, { given = it }, label = { Text("Voornaam") }, singleLine = true)
                 OutlinedTextField(family, { family = it }, label = { Text("Familienaam") }, singleLine = true)
                 OutlinedTextField(group, { group = it.filter(Char::isDigit).take(3) }, label = { Text("Groep (leeg = geen groep)") }, singleLine = true)
-                OutlinedTextField(vulns, { vulns = it }, label = { Text("Kwetsbaarheden (met komma's)") })
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onOk(given.trim(), family.trim(), group.toIntOrNull() ?: Person.NO_GROUP, vulns.split(',').map { it.trim() }.filter { it.isNotEmpty() }) },
+                onClick = { onOk(given.trim(), family.trim(), group.toIntOrNull() ?: Person.NO_GROUP) },
                 enabled = given.isNotBlank() || family.isNotBlank(),
             ) { Text("Opslaan") }
         },

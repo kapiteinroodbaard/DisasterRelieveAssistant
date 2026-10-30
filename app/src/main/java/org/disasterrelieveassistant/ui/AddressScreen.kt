@@ -40,7 +40,6 @@ import org.disasterrelieveassistant.core.domain.Labels
 import org.disasterrelieveassistant.core.domain.Person
 import org.disasterrelieveassistant.core.domain.Projector
 import org.disasterrelieveassistant.core.domain.TaskStatus
-import org.disasterrelieveassistant.core.event.AddressCorrected
 import org.disasterrelieveassistant.core.event.AddressPhotoAdded
 import org.disasterrelieveassistant.core.event.AddressSafetySet
 import org.disasterrelieveassistant.core.event.ContactKind
@@ -70,10 +69,8 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
     // Bewoners die bij dit bezoek niet zijn aangetroffen; zij krijgen bij afronden geen contact.
     var absent by rememberSaveable { mutableStateOf(setOf<String>()) }
     var needFor by remember { mutableStateOf<Person?>(null) }
-    var dialog by remember { mutableStateOf<String?>(null) }
     var more by rememberSaveable { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var finished by remember { mutableStateOf(false) }
     val pickPhoto = rememberPhotoPicker(repo, onPhoto = { repo.emit(AddressPhotoAdded(newId(), key, it)) }, onError = { error = it })
     fun toggle(k: String) { more = if (more == k) null else k }
 
@@ -100,7 +97,7 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
             }
 
             StepTitle(1, "Is het pand veilig?")
-            ChoiceGrid(listOf(Safety.SAFE, Safety.UNSAFE, Safety.UNKNOWN), 3, a.safety, Labels::safety, ::safetyColor) { s ->
+            StatusDropdown(listOf(Safety.SAFE, Safety.UNSAFE, Safety.UNKNOWN), a.safety, Labels::safety, ::safetyColor, Modifier.fillMaxWidth()) { s ->
                 if (a.safety != s) repo.emit(AddressSafetySet(key, s))
             }
 
@@ -118,10 +115,7 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                                 Text("Niet\naangetroffen", style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        if (p.vulnerabilities.isNotEmpty()) {
-                            Text("Let op: ${p.vulnerabilities.joinToString()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                        }
-                        PersonStatusEditor(repo, state, p, via, compact = true)
+                        PersonStatusEditor(repo, state, p, via)
                     }
                 }
             }
@@ -147,14 +141,13 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                 onClick = {
                     val kind = if (via) ContactKind.VIA_OTHER else ContactKind.SEEN
                     repo.emitAll(seen.map { PersonContact(it.id, kind) })
-                    finished = true
+                    nav.back()
                 },
                 enabled = seen.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Icon(Icons.Default.Check, null); Text("  Bezoek afronden", style = MaterialTheme.typography.titleMedium) }
             Hint(
-                if (finished) "Contact vastgelegd voor ${seen.joinToString { it.givenName.ifBlank { it.name } }}."
-                else "Legt contact vast met ${seen.size} van ${residents.size} bewoners. Vink \"niet aangetroffen\" aan voor wie er niet was.",
+                "Legt contact vast met ${seen.size} van ${residents.size} bewoners. Vink \"niet aangetroffen\" aan voor wie er niet was.",
             )
 
             VSpace(8.dp)
@@ -167,17 +160,6 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                     AssistChip(onClick = pickPhoto, label = { Text("+ Foto") })
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-            Collapsible("Adres of positie corrigeren", more == "fix", { toggle("fix") }) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Hint("Geldt voor alle bewoners van dit adres.")
-                    OutlinedButton(onClick = { dialog = "label" }) { Text("Adres (tekst) wijzigen") }
-                    val mine = repo.locations.all().firstOrNull { it.member == repo.me }
-                    OutlinedButton(onClick = { mine?.let { repo.emit(AddressCorrected(key, a.label, it.lat, it.lon)) } }, enabled = mine != null) {
-                        Text("Op mijn huidige positie zetten")
-                    }
-                    if (mine == null) Hint("Je positie is niet bekend; start de inzet om je locatie te delen.")
-                }
             }
             Collapsible("Tijdlijn (${a.history.size})", more == "history", { toggle("history") }) {
                 a.history.asReversed().forEach { e ->
@@ -192,7 +174,4 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
         }
     }
     needFor?.let { p -> NeedDialog(repo, p) { needFor = null } }
-    if (dialog == "label") TextDialog("Adres", "Straat, huisnummer, plaats", a.label, onDismiss = { dialog = null }) { t ->
-        repo.emit(AddressCorrected(key, t, a.lat, a.lon)); dialog = null
-    }
 }

@@ -13,6 +13,7 @@ import org.disasterrelieveassistant.core.event.AddressCorrected
 import org.disasterrelieveassistant.core.event.AddressRef
 import org.disasterrelieveassistant.core.event.AddressSafetySet
 import org.disasterrelieveassistant.core.event.CommunityCreated
+import org.disasterrelieveassistant.core.event.CommunityRenamed
 import org.disasterrelieveassistant.core.event.ContactKind
 import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
@@ -127,6 +128,53 @@ class PeopleTest {
         assertEquals(body, EventCodec.decodeBody(json))
         // Zoals een 2.x-toestel het event ontvangt en weer leest.
         assertEquals(body, EventCodec.decodeBody("""{"type":"person_added","personId":"anna","givenName":"Anna","familyName":"de Vries","group":0}"""))
+    }
+
+    // --- usability-feedback ---
+
+    @Test
+    fun `beheerder hernoemt de community, anderen niet`() {
+        emit(admin, CommunityRenamed("  Gemeente Emmen-Noord "))
+        assertEquals("Gemeente Emmen-Noord", state().name)
+        assertTrue(state().activity.any { it.text.contains("Gemeente Emmen-Noord") })
+        emit(jan, CommunityRenamed("Jans club"))
+        emit(admin, CommunityRenamed("   "))
+        assertEquals("Gemeente Emmen-Noord", state().name)
+        val body = CommunityRenamed("Gemeente Emmen-Noord")
+        assertEquals(body, EventCodec.decodeBody(EventCodec.encodeBody(body)))
+    }
+
+    @Test
+    fun `bewerken met de bestaande kwetsbaarheden wist ze niet`() {
+        jansens()
+        val piet = state().people["piet"]!!
+        // Zoals de app bewerkt sinds kwetsbaarheden uit de schermen verdwenen zijn (design D2).
+        emit(admin, PersonDetailsSet("piet", "Pieter", piet.familyName, piet.group, piet.vulnerabilities))
+        assertEquals(listOf("rolstoel"), state().people["piet"]!!.vulnerabilities)
+        assertEquals("Pieter", state().people["piet"]!!.givenName)
+    }
+
+    @Test
+    fun `eigen status verouderd na de termijn`() {
+        emit(admin, PersonAdded("wim", "Wim", "Lenaerts", 1))
+        val hour = 3_600_000L
+        val created = state().people["wim"]!!.createdAt.wall
+        assertFalse(state().people["wim"]!!.selfStatusStale(6, created + 5 * hour)) // nooit gemeld: telt vanaf aanmaken
+        assertTrue(state().people["wim"]!!.selfStatusStale(6, created + 7 * hour))
+        now = created + 7 * hour
+        emit(admin, PersonContact("wim", ContactKind.SELF))
+        val wim = state().people["wim"]!!
+        assertFalse(wim.selfStatusStale(6, now + hour)) // net gemeld
+        assertTrue(wim.selfStatusStale(6, now + 7 * hour))
+    }
+
+    @Test
+    fun `standaardomschrijving legt het adresbezoek uit`() {
+        jansens()
+        val task = state().tasks.values.single { it.kind == TaskKind.STATUS_CHECK }
+        assertTrue(task.description.contains("Tik op de kaart op het adres"))
+        assertTrue(task.description.contains("Bezoek afronden"))
+        assertEquals("Gemeenschapstaak", org.disasterrelieveassistant.core.domain.Labels.taskKind(TaskKind.COMMUNITY))
     }
 
     // --- 2.2 adressleutel ---

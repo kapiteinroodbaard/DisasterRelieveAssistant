@@ -51,9 +51,6 @@ fun org.disasterrelieveassistant.map.Address.toRef() = toIndex().toRef()
 
 fun org.disasterrelieveassistant.map.Address.toIndex() = IndexAddress(street, number, postcode, city, lat, lon)
 
-/** Kort label voor een knop; de volledige tekst staat boven de knoppen. */
-fun whereaboutsButton(w: WhereaboutsKind) = if (w == WhereaboutsKind.AWAY_UNKNOWN) "Weg" else Labels.whereabouts(w)
-
 /** Verblijf als korte tekst: "Thuis", "Sporthal", "bij Ria Jansen" … met toelichting. */
 fun whereaboutsText(state: CommunityState, w: Whereabouts): String {
     val base = when (w.kind) {
@@ -69,19 +66,19 @@ fun contactText(state: CommunityState, p: Person): String =
     p.lastContact?.let { "${ago(it.at.wall)} · ${Labels.contact(it.kind).lowercase()} (${state.memberName(it.by)})" } ?: "nog geen contact"
 
 /**
- * Gezondheid en verblijf van één persoon met grote knoppen. Verblijf op een opvangplek, bij iemand of op een ander adres
+ * Gezondheid en verblijf van één persoon, elk als dropdown. Verblijf op een opvangplek, bij iemand of op een ander adres
  * opent een kiezer. [via] markeert de wijziging als "gehoord via een ander".
  */
 @Composable
-fun PersonStatusEditor(repo: Repository, state: CommunityState, p: Person, via: Boolean, compact: Boolean = false) {
+fun PersonStatusEditor(repo: Repository, state: CommunityState, p: Person, via: Boolean) {
     var picker by remember { mutableStateOf<WhereaboutsKind?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Gezondheid", style = MaterialTheme.typography.labelLarge)
-        ChoiceGrid(HEALTH_ORDER, if (compact) 3 else 2, p.health, Labels::health, ::healthColor, compact) { h ->
+        StatusDropdown(HEALTH_ORDER, p.health, Labels::health, ::healthColor, Modifier.fillMaxWidth()) { h ->
             repo.emit(PersonHealthSet(p.id, h, via))
         }
         Text("Verblijf: " + whereaboutsText(state, p.whereabouts), style = MaterialTheme.typography.labelLarge)
-        ChoiceGrid(WHEREABOUTS_ORDER, if (compact) 3 else 2, p.whereabouts.kind, ::whereaboutsButton, ::whereaboutsColor, compact) { k ->
+        StatusDropdown(WHEREABOUTS_ORDER, p.whereabouts.kind, Labels::whereabouts, ::whereaboutsColor, Modifier.fillMaxWidth()) { k ->
             when (k) {
                 WhereaboutsKind.MARKER, WhereaboutsKind.WITH_PERSON, WhereaboutsKind.ADDRESS -> picker = k
                 else -> repo.emit(PersonWhereaboutsSet(p.id, k, via = via))

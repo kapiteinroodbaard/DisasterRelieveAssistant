@@ -80,6 +80,10 @@ data class HeadquartersRef(val name: String, val label: String, val lat: Double,
 @Serializable @SerialName("headquarters_set")
 data class HeadquartersSet(val headquarters: HeadquartersRef?) : EventBody()
 
+/** Nieuwe naam van de community; alleen door een beheerder (spec community-identity "Communitynaam wijzigen"). */
+@Serializable @SerialName("community_renamed")
+data class CommunityRenamed(val name: String) : EventBody()
+
 // --- Mensen en adressen (spec people, households) ---
 
 @Serializable @SerialName("person_added")

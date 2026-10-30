@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Info
@@ -43,11 +44,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.BuildConfig
 import org.disasterrelieveassistant.core.domain.Labels
+import org.disasterrelieveassistant.core.event.CommunityRenamed
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
 import org.disasterrelieveassistant.ui.map.MapTab
@@ -60,6 +65,7 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     // Per scherm in de stack eigen bewaarde state (scrollpositie, invoer), ook als er een scherm bovenop komt.
     val holder = rememberSaveableStateHolder()
     holder.SaveableStateProvider("${nav.stack.lastIndex}:${nav.current}") { Screens(repo, nav, requestPermissions) }
+    SelfStatusGate(repo, nav)
     // State van schermen die van de stack zijn gehaald vergeten; anders opent een nieuw formulier (zelfde sleutel)
     // met de invoer van de vorige keer.
     val known = remember { HashSet<String>() }
@@ -107,6 +113,8 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
     val engineState = engine?.state?.collectAsState()?.value
     val me = repo.me
     val settings by repo.settings.flow.collectAsState()
+    val isAdmin = me != null && state.isAdmin(me)
+    var renaming by remember { mutableStateOf(false) }
     RadioCheckDialog()
     // Eén keer vragen wie de gebruiker is, zodra de community bekend is (na aanmaken, of na de eerste sync bij toetreden:
     // pas dan is de personenlijst compleet genoeg om zichzelf erin te vinden).
@@ -116,12 +124,22 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
         // Het scherm zet de vlag pas bij verlaten; opnieuw lezen, want na terugkeren kan deze compositie verouderd zijn.
         if (needsSelf && !repo.settings.value.selfSetupAsked) nav.go(Screen.SelfSetup)
     }
+    if (renaming) TextDialog("Naam van de community", "Naam", state.name.orEmpty(), onDismiss = { renaming = false }) { t ->
+        if (t.isNotBlank() && t.trim() != state.name) repo.emit(CommunityRenamed(t.trim()))
+        renaming = false
+    }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text(state.name ?: repo.pendingCommunityName ?: "Rampenhulp", maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(state.name ?: repo.pendingCommunityName ?: "Rampenhulp", maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                            // Communitynaam wijzigen (spec community-identity "Communitynaam wijzigen").
+                            if (isAdmin && state.name != null) IconButton(onClick = { renaming = true }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.Edit, "Naam van de community wijzigen", Modifier.size(18.dp))
+                            }
+                        }
                         val sub = when {
                             engineState == null -> "Inzet gestopt"
                             engineState.sessions.isNotEmpty() -> "Synchroniseert met ${engineState.sessions.size}…"

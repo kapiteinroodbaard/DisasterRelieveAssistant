@@ -94,7 +94,7 @@ fun TasksTab(repo: Repository, nav: Nav) {
     val seen = repo.settings.flow.collectAsState().value.activitySeen
     val unseen = state.activity.count { it.at.wall > seen && it.author != me }
     Scaffold(floatingActionButton = {
-        if (tab != 4) FloatingActionButton(onClick = { nav.go(Screen.TaskNew()) }) { Icon(Icons.Default.Add, "Communitytaak") }
+        if (tab != 4) FloatingActionButton(onClick = { nav.go(Screen.TaskNew()) }) { Icon(Icons.Default.Add, "Gemeenschapstaak") }
     }) { pad ->
         Column(Modifier.padding(pad)) {
             ScrollableTabRow(tab, edgePadding = 0.dp) {
@@ -384,14 +384,14 @@ fun TriageDialog(t: Task?, onDismiss: () -> Unit, onOk: (Int, Int) -> Unit) {
     )
 }
 
-/** Communitytaak aanmaken door de coordinator (spec task-coordination "Taakbronnen"). */
+/** Gemeenschapstaak aanmaken door de coordinator (spec task-coordination "Taakbronnen"). */
 @Composable
 fun TaskNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var triage by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Communitytaak", nav::back)
+        SubScreenBar("Gemeenschapstaak", nav::back)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("Titel") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(description, { description = it }, label = { Text("Omschrijving") }, modifier = Modifier.fillMaxWidth(), minLines = 3)

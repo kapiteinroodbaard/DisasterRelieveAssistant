@@ -71,7 +71,7 @@ object Labels {
     fun taskKind(k: TaskKind) = when (k) {
         TaskKind.STATUS_CHECK -> "Status opnemen"
         TaskKind.NEED -> "Behoefte"
-        TaskKind.COMMUNITY -> "Communitytaak"
+        TaskKind.COMMUNITY -> "Gemeenschapstaak"
     }
 
     fun priority(p: Int?) = when (p) {

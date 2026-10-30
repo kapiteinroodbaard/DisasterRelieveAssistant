@@ -13,6 +13,7 @@ import org.disasterrelieveassistant.core.event.DataCategory
 import org.disasterrelieveassistant.core.event.DataCleared
 import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
+import org.disasterrelieveassistant.core.event.CommunityRenamed
 import org.disasterrelieveassistant.core.event.HeadquartersSet
 import org.disasterrelieveassistant.core.event.Health
 import org.disasterrelieveassistant.core.event.Hlc
@@ -237,6 +238,10 @@ object Projector {
                 is CommunityLocationSet -> if (admin(e.author)) {
                     settings = settings.copy(location = CommunityLocation(b.lat, b.lon, b.label, b.radiusKm))
                     log(e, ActivityCategory.MEMBERS, "zette de locatie van de gemeenschap op ${b.label}")
+                }
+                is CommunityRenamed -> if (admin(e.author) && b.name.isNotBlank() && b.name.trim() != name) {
+                    name = b.name.trim()
+                    log(e, ActivityCategory.MEMBERS, "wijzigde de naam van de community in ${b.name.trim()}")
                 }
                 is HeadquartersSet -> if (admin(e.author) && settings.headquarters != b.headquarters) {
                     settings = settings.copy(headquarters = b.headquarters)
@@ -595,6 +600,7 @@ object Projector {
             "• Gezondheid: gezond, licht of ernstig gewond, vermist of overleden?\n" +
             "• Verblijf: is de bewoner thuis, in de opvang, bij iemand anders of weg zonder dat bekend is waar?\n" +
             "• Behoeften: is er dringend iets nodig, zoals medische zorg, medicijnen, water, voedsel of onderdak?\n" +
-            "Leg ook vast of het pand nog veilig is. Leg dit vast via het adres (\"Bezoek afronden\"). " +
+            "Tik op de kaart op het adres (of kies hieronder \"Adres openen\") om het adresbezoek te openen. " +
+            "Vul daar ook in of het pand nog veilig is en tik op \"Bezoek afronden\". " +
             "De taak rondt zichzelf af zodra er met iedere bewoner contact is geweest."
 }

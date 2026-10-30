@@ -208,9 +208,10 @@ class DeploymentService : Service() {
             val nm = getSystemService(NotificationManager::class.java)
             val mine = repo.me?.let { repo.state.value.personOf(it) }
             val limit = repo.settings.value.selfStatusHours * 3_600_000L
+            val now = System.currentTimeMillis()
             val last = mine?.let { it.lastContact?.at?.wall ?: it.createdAt.wall }
-            val age = last?.let { System.currentTimeMillis() - it }
-            if (mine == null || age == null || age <= limit) {
+            val age = last?.let { now - it }
+            if (mine == null || age == null || !mine.selfStatusStale(repo.settings.value.selfStatusHours, now)) {
                 if (shownFor != null) nm.cancel(SELF_NOTIF_ID)
                 shownFor = null
             } else if (shownFor != last to age / limit && canNotify()) {

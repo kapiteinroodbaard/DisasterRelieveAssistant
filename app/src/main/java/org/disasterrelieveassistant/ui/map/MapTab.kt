@@ -295,7 +295,7 @@ fun MapTab(repo: Repository, nav: Nav) {
                     TextButton(onClick = { longPress = null; nav.go(Screen.PersonNew(ll.latitude, ll.longitude)) }) { Text("Persoon toevoegen") }
                     TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude)) }) { Text("Markering plaatsen") }
                     TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude, photo = true)) }) { Text("Foto pinnen") }
-                    if (isAdmin) TextButton(onClick = { longPress = null; nav.go(Screen.TaskNew(ll.latitude, ll.longitude)) }) { Text("Communitytaak hier") }
+                    if (isAdmin) TextButton(onClick = { longPress = null; nav.go(Screen.TaskNew(ll.latitude, ll.longitude)) }) { Text("Gemeenschapstaak hier") }
                 }
             },
             confirmButton = { TextButton(onClick = { longPress = null }) { Text("Sluiten") } },

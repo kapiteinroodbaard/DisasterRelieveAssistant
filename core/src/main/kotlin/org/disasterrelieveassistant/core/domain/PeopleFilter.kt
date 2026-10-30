@@ -22,7 +22,6 @@ data class PeopleFilter(
     val need: NeedCategory? = null,
     /** Groepnummer, of [Person.NO_GROUP] voor "Zonder groep". */
     val group: Int? = null,
-    val vulnerable: Boolean = false,
     /** Alleen personen die hulpverlener zijn (gekoppeld aan een lid). */
     val helper: Boolean = false,
 ) {
@@ -43,7 +42,6 @@ data class PeopleFilter(
         if (markerId != null && p.whereabouts.markerId != markerId) return false
         if (need != null && p.openNeeds.none { it.category == need }) return false
         if (group != null && p.group != group) return false
-        if (vulnerable && p.vulnerabilities.isEmpty()) return false
         if (helper && !p.isHelper) return false
         return true
     }

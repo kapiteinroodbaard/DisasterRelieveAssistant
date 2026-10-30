@@ -146,6 +146,9 @@ data class Person(
     val isHelper get() = linkedMember != null
     val openNeeds get() = needs.filter { it.open }
 
+    /** Laatste melding (of aanmaken) ouder dan [hours]: tijd voor "Hoe gaat het met jou?" (spec people "Zelf status doorgeven"). */
+    fun selfStatusStale(hours: Int, now: Long): Boolean = now - (lastContact?.at?.wall ?: createdAt.wall) > hours * 3_600_000L
+
     /** Ernstigste zorg (kleur in lijst en op de kaart). */
     val severity: Severity
         get() = when {

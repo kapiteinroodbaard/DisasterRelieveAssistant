@@ -79,7 +79,6 @@ class PeopleFilterTest {
     fun `filters op verblijf, behoefte, kwetsbaarheid en snelfilters`() {
         assertEquals(listOf("Ria"), names(PeopleFilter(whereabouts = WhereaboutsKind.MARKER, markerId = "hal")))
         assertEquals(listOf("Ria"), names(PeopleFilter(need = NeedCategory.MEDICATION)))
-        assertEquals(listOf("Ria"), names(PeopleFilter(vulnerable = true)))
         assertEquals(listOf("Piet", "Ria"), names(PeopleFilter(care = true)))
         assertEquals(listOf("Piet", "Ria", "Tom", "Ali"), names(PeopleFilter(unknown = true)))
         assertEquals(listOf("Ali"), names(PeopleFilter(unknown = true, health = Health.HEALTHY)))

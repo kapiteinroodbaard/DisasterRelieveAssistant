@@ -1,8 +1,11 @@
 package org.disasterrelieveassistant.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,12 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,6 +51,48 @@ fun Modifier.verticalScrollable(): Modifier = composed { verticalScroll(remember
 @Composable
 fun StepTitle(n: Int, text: String) {
     Text("$n. $text", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+}
+
+/**
+ * Statuskeuze als dropdown (change usability-feedback, design D1): het veld toont de gekozen waarde in zijn
+ * statuskleur, het menu alle opties met hun kleur.
+ */
+@Composable
+fun <T> StatusDropdown(
+    options: List<T>,
+    selected: T?,
+    label: (T) -> String,
+    color: (T) -> Color,
+    modifier: Modifier = Modifier,
+    onPick: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        val c = selected?.let(color) ?: MaterialTheme.colorScheme.outline
+        OutlinedButton(
+            onClick = { open = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            border = BorderStroke(1.5.dp, c),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+        ) {
+            Box(Modifier.size(14.dp).background(c, CircleShape))
+            Text(
+                "  " + (selected?.let(label) ?: "Kiezen"), Modifier.weight(1f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
+            )
+            Icon(Icons.Default.ArrowDropDown, null)
+        }
+        DropdownMenu(open, { open = false }) {
+            options.forEach { o ->
+                DropdownMenuItem(
+                    text = { Text(label(o), fontWeight = if (o == selected) FontWeight.Bold else FontWeight.Normal) },
+                    leadingIcon = { Box(Modifier.size(14.dp).background(color(o), CircleShape)) },
+                    trailingIcon = { if (o == selected) Icon(Icons.Default.Check, null) },
+                    onClick = { open = false; onPick(o) },
+                )
+            }
+        }
+    }
 }
 
 /**
