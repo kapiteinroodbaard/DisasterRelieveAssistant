@@ -13,14 +13,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import org.disasterrelieveassistant.core.domain.CommunityLocation
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.map.MapPackages
@@ -41,7 +44,19 @@ import java.util.Locale
 fun MapPackagesScreen(repo: Repository, nav: Nav) {
     val state by repo.state.collectAsState()
     val dl by MapPackages.download.collectAsState()
-    @Suppress("UNUSED_VARIABLE") val version by repo.blobVersion.collectAsState()
+    val version by repo.blobVersion.collectAsState()
+    // blobVersion telt alleen bij een complete blob; zolang een actief pakket onvolledig is elke 2 s opnieuw tellen.
+    var tick by remember { mutableIntStateOf(0) }
+    val missing = remember(state.mapPackages, version, tick) {
+        state.mapPackages.flatMap { it.blobs }.associate { it.hash to repo.blobs.missingChunks(it).size }
+    }
+    val receiving = state.mapPackages.any { p -> !p.superseded && p.blobs.any { (missing[it.hash] ?: 0) > 0 } }
+    LaunchedEffect(receiving) {
+        while (receiving) {
+            delay(2_000)
+            tick++
+        }
+    }
     val home = state.settings.location
     val isAdmin = repo.me?.let { state.isAdmin(it) } == true
     var name by rememberSaveable { mutableStateOf(home?.label?.substringBefore(',') ?: "") }
@@ -61,9 +76,9 @@ fun MapPackagesScreen(repo: Repository, nav: Nav) {
                         Text(p.event.name + if (p.superseded) " (vervangen door nieuwer pakket)" else "", style = MaterialTheme.typography.titleSmall)
                         Hint("${timeText(p.event.createdAt)} · ${p.event.source} · door ${state.memberName(p.publishedBy)}")
                         parts.forEach { (label, ref) ->
-                            val missing = repo.blobs.missingChunks(ref).size
-                            val pct = 100 * (ref.chunks.size - missing) / maxOf(1, ref.chunks.size)
-                            InfoRow(label.replaceFirstChar { it.uppercase() }, if (missing == 0) "compleet (${ref.size / 1024} KB)" else "$pct% (${ref.size / 1024} KB)")
+                            val left = missing[ref.hash] ?: 0
+                            val pct = 100 * (ref.chunks.size - left) / maxOf(1, ref.chunks.size)
+                            InfoRow(label.replaceFirstChar { it.uppercase() }, if (left == 0) "compleet (${ref.size / 1024} KB)" else "$pct% (${ref.size / 1024} KB)")
                         }
                     }
                 }

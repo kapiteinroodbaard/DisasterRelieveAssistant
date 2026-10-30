@@ -7,6 +7,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -45,6 +46,7 @@ import org.disasterrelieveassistant.sync.engine.Transport
 import org.disasterrelieveassistant.transport.BleTransport
 import org.disasterrelieveassistant.transport.LanTransport
 import org.disasterrelieveassistant.transport.WifiAwareTransport
+import org.disasterrelieveassistant.ui.RadioCheck
 
 /**
  * Voorgronddienst tijdens een actieve inzet (design D5, D7, risico "achtergrondwerk"):
@@ -117,6 +119,7 @@ class DeploymentService : Service() {
         watchInternet()
         // Locatie later aangezet (of uitgezet): providers opnieuw kiezen, anders blijft het delen stil.
         registerReceiver(providersReceiver, android.content.IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION))
+        registerReceiver(bluetoothReceiver, android.content.IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
     }
 
     private fun stopEngine() {
@@ -316,9 +319,45 @@ class DeploymentService : Service() {
         override fun onReceive(context: Context, intent: Intent) = restartLocation()
     }
 
+    /**
+     * Bluetooth gaat uit tijdens de inzet, door de gebruiker of door een automatisch-uit-optie (zoals in GrapheneOS na
+     * 10 minuten zonder verbonden apparaat). Die optie is voor apps niet leesbaar en de app mag Bluetooth niet zelf
+     * aanzetten, dus melden met een knop die het weer aanzet; de melding verdwijnt zodra Bluetooth weer aan is.
+     */
+    private val bluetoothReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
+                BluetoothAdapter.STATE_OFF -> notifyBluetoothOff()
+                BluetoothAdapter.STATE_ON -> getSystemService(NotificationManager::class.java).cancel(BT_NOTIF_ID)
+            }
+        }
+    }
+
+    private fun notifyBluetoothOff() {
+        if (!canNotify()) return
+        val enable = PendingIntent.getActivity(
+            this, 3, RadioCheck.fixIntent(this, RadioCheck.Issue.BLUETOOTH_OFF).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = "Telefoons in de buurt kunnen nu geen gegevens uitwisselen. Gaat Bluetooth vaker vanzelf uit, " +
+            "zet dan de optie uit die Bluetooth automatisch uitschakelt (Bluetooth-instellingen)."
+        val n = Notification.Builder(this, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Bluetooth staat uit")
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(enable)
+            .setAutoCancel(true)
+            .addAction(Notification.Action.Builder(null, "Bluetooth aanzetten", enable).build())
+            .build()
+        getSystemService(NotificationManager::class.java).notify(BT_NOTIF_ID, n)
+    }
+
     override fun onDestroy() {
         runCatching { getSystemService(LocationManager::class.java).removeUpdates(locationListener) }
         if (started) runCatching { unregisterReceiver(providersReceiver) }
+        if (started) runCatching { unregisterReceiver(bluetoothReceiver) }
+        getSystemService(NotificationManager::class.java).cancel(BT_NOTIF_ID)
         internetCallback?.let { cb -> runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
         stopEngine()
         _running.value = false
@@ -360,6 +399,7 @@ class DeploymentService : Service() {
     companion object {
         const val NOTIF_ID = 1
         const val SELF_NOTIF_ID = 2
+        const val BT_NOTIF_ID = 3
         const val CHANNEL_SERVICE = "deployment"
         const val CHANNEL_ALERTS = "alerts"
         const val CHANNEL_SELF = "self_status"
