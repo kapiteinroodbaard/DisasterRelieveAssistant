@@ -28,4 +28,4 @@
 
 ## 6. Integratie
 
-- [ ] 6.1 Bouw met `scripts/release.sh minor` en controleer op twee echte toestellen dat de nieuwe communitynaam en een status gekozen via dropdown na synchronisatie bij het andere toestel aankomen, en dat de popup op een gekoppeld toestel verschijnt na het verstrijken van de termijn
+- [x] 6.1 Bouw met `scripts/release.sh minor` en controleer op twee echte toestellen dat de nieuwe communitynaam en een status gekozen via dropdown na synchronisatie bij het andere toestel aankomen, en dat de popup op een gekoppeld toestel verschijnt na het verstrijken van de termijn — geverifieerd met 2.6.0 op Pixel 9 Pro XL (beheerder) en Pixel Tablet, sync via Wi-Fi Aware: de naam "Emmen Emmerdennen Test" en gezondheid "Lichtgewond" (via dropdown, Anna Jansen) kwamen op de tablet aan; met de termijn op 1 uur verscheen op de gekoppelde Pixel direct de popup ("laatste melding 3 u 19 min geleden"), terug sloot hem niet, "Ik ben in orde" wel. Daarna naam, status en termijn teruggezet

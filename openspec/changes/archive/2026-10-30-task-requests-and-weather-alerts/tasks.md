@@ -29,7 +29,7 @@
 
 ## 5. Specs en documentatie
 
-- [ ] 5.1 Archiveer eerst `import-contacts` en `usability-feedback`; werk na afronden CLAUDE.md bij (takenlimiet, land en regio voor weerswaarschuwingen) — CLAUDE.md is bijgewerkt; archiveren wacht op de integratietests van die changes
+- [x] 5.1 Archiveer eerst `import-contacts` en `usability-feedback`; werk na afronden CLAUDE.md bij (takenlimiet, land en regio voor weerswaarschuwingen) — CLAUDE.md is bijgewerkt; beide changes zijn eerst gearchiveerd
 
 ## 6. Integratie
 

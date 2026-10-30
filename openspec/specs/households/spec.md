@@ -13,15 +13,19 @@ Van elk adres SHALL de geschiedenis zichtbaar zijn van wijzigingen aan het pand 
 - **THEN** ziet hij de wijzigingen aan het pand en aan zijn bewoners in tijdsvolgorde met wie ze maakte
 
 ### Requirement: Adresbezoek voor gebruik onder stress
-Het adresscherm SHALL bovenaan tonen om welk adres en welke familie(s) het gaat, in de ernstkleur van het adres, met de bewoondheid en het laatste contact met een van de bewoners. Daaronder SHALL het scherm genummerde stappen tonen: (1) veiligheid van het pand, (2) per bewoner contact, gezondheid en verblijf, (3) behoeften per bewoner, (4) bezoek afronden. Alle keuzes voor veiligheid, gezondheid en verblijf SHALL tegelijk zichtbaar zijn als grote knoppen, waarbij de gekozen optie gevuld is in zijn statuskleur. Kwetsbaarheden van een bewoner SHALL opvallend getoond worden. Foto's van het pand en de tijdlijn SHALL ingeklapt onderaan staan.
+Het adresscherm SHALL bovenaan tonen om welk adres en welke familie(s) het gaat, in de ernstkleur van het adres, met de bewoondheid en het laatste contact met een van de bewoners. Daaronder SHALL het scherm genummerde stappen tonen: (1) veiligheid van het pand, (2) per bewoner contact, gezondheid en verblijf, (3) behoeften per bewoner, (4) bezoek afronden. Veiligheid, gezondheid en verblijf SHALL elk met een dropdownmenu gekozen worden, waarbij de gekozen waarde zichtbaar is in zijn statuskleur. "Bezoek afronden" SHALL het contact vastleggen en het adresscherm sluiten. Foto's van het pand en de tijdlijn SHALL ingeklapt onderaan staan.
 
 #### Scenario: Snel de status van een adres vastleggen
 - **WHEN** een hulpverlener bij een adres aankomt en het adresscherm opent
-- **THEN** kan hij zonder te scrollen binnen een rij of een menu te openen de veiligheid en per bewoner de gezondheid en het verblijf kiezen en daarna met één knop het bezoek afronden
+- **THEN** kiest hij de veiligheid en per bewoner de gezondheid en het verblijf elk uit een dropdownmenu en rondt hij daarna met één knop het bezoek af
 
 #### Scenario: Bezoek afronden legt contact vast
 - **WHEN** een hulpverlener het bezoek afrondt nadat hij Piet en Ria heeft gezien
 - **THEN** hebben Piet en Ria laatste contact zojuist door die hulpverlener, en bewoners voor wie hij "niet aangetroffen" koos niet
+
+#### Scenario: Bezoek afronden sluit het scherm
+- **WHEN** een hulpverlener die het adres vanaf de kaart opende op "Bezoek afronden" tikt
+- **THEN** is het contact vastgelegd en staat hij weer op de kaart
 
 ### Requirement: Veiligheid van het pand
 Elk adres SHALL een veiligheidsstatus van het pand hebben (onbekend, veilig, onveilig). Een nieuw adres SHALL veiligheid onbekend hebben. De veiligheid gaat over het gebouw; "geëvacueerd" is geen pandstatus meer maar volgt uit het verblijf van de bewoners.
@@ -73,10 +77,3 @@ De bewoondheid van een adres SHALL worden afgeleid uit het verblijf van de bewon
 #### Scenario: Logeerders
 - **WHEN** Piet en Ria thuis zijn en Tom bij Ria verblijft
 - **THEN** is Kerkstraat 4 bewoond met 3 aanwezigen
-
-### Requirement: Adrespositie corrigeren
-Een lid SHALL de positie of het label van een adres kunnen corrigeren; de correctie SHALL gelden voor alle bewoners van dat adres.
-
-#### Scenario: Pin staat aan de verkeerde kant van de straat
-- **WHEN** een hulpverlener de positie van Kerkstraat 4 verplaatst
-- **THEN** staat het icoon voor alle bewoners op de nieuwe positie
