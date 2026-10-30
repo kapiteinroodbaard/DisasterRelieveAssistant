@@ -1,6 +1,7 @@
 package org.disasterrelieveassistant
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +28,7 @@ import org.disasterrelieveassistant.ui.DraTheme
 import org.disasterrelieveassistant.ui.InitialSyncScreen
 import org.disasterrelieveassistant.ui.Nav
 import org.disasterrelieveassistant.ui.OnboardingScreen
+import org.disasterrelieveassistant.ui.Screen
 
 class MainActivity : ComponentActivity() {
     private lateinit var repo: Repository
@@ -41,6 +43,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         repo = Repository.get(this)
         DeploymentService.createChannels(this)
+        openScreen(intent)
         setContent {
             val settings by repo.settings.flow.collectAsState()
             DraTheme(settings.theme) {
@@ -63,6 +66,19 @@ class MainActivity : ComponentActivity() {
                 } }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openScreen(intent)
+    }
+
+    /** Een notificatie kan een scherm openen, bijv. het weerscherm bij een weerswaarschuwing. */
+    private fun openScreen(intent: Intent?) {
+        when (intent?.getStringExtra(EXTRA_SCREEN)) {
+            SCREEN_WEATHER -> if (nav.current != Screen.Weather) nav.go(Screen.Weather)
+        }
+        intent?.removeExtra(EXTRA_SCREEN)
     }
 
     private fun missing(perms: List<String>) = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
@@ -98,5 +114,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Navigatie overleeft een herstart van de activity (zie [Nav]). */
         private val nav = Nav()
+        const val EXTRA_SCREEN = "screen"
+        const val SCREEN_WEATHER = "weather"
     }
 }

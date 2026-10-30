@@ -47,6 +47,7 @@ import org.disasterrelieveassistant.core.event.TaskCreated
 import org.disasterrelieveassistant.core.event.TaskDescriptionSet
 import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.TaskLeft
+import org.disasterrelieveassistant.core.event.TaskLimitSet
 import org.disasterrelieveassistant.core.event.TaskTriaged
 import org.disasterrelieveassistant.core.event.TaskUpdatePosted
 import org.disasterrelieveassistant.core.event.WeatherFetched
@@ -107,6 +108,7 @@ object Projector {
     ) {
         var priority: Int? = null
         var maxHelpers = DEFAULT_MAX_HELPERS
+        var openSince: Hlc? = null
         val helpers = ArrayList<String>()
         val updates = ArrayList<TaskUpdate>()
         var completedAt: Hlc? = null
@@ -188,9 +190,12 @@ object Projector {
             val id = statusTaskId(key)
             val t = tasks[id]
             if (t == null) {
-                tasks[id] = MTask(id, TaskKind.STATUS_CHECK, "Status opnemen", STATUS_CHECK_DESCRIPTION, key, null, null, null, e.hlc, e.author)
+                tasks[id] = MTask(id, TaskKind.STATUS_CHECK, "Status opnemen", STATUS_CHECK_DESCRIPTION, key, null, null, null, e.hlc, e.author).apply {
+                    priority = STATUS_CHECK_PRIORITY; maxHelpers = STATUS_CHECK_MAX_HELPERS; openSince = e.hlc
+                }
             } else if (t.completedAt != null && (p.contact == null || p.contact!!.at < t.createdAt)) {
                 t.completedAt = null; t.completedBy = null; t.completionNote = ""
+                if (t.helpers.isEmpty()) t.openSince = e.hlc
                 log(e, ActivityCategory.TASK, "heropende \"status opnemen\" (nieuwe bewoner ${p.name})", taskId = id, addressKey = key)
             }
         }
@@ -242,6 +247,13 @@ object Projector {
                 is CommunityRenamed -> if (admin(e.author) && b.name.isNotBlank() && b.name.trim() != name) {
                     name = b.name.trim()
                     log(e, ActivityCategory.MEMBERS, "wijzigde de naam van de community in ${b.name.trim()}")
+                }
+                is TaskLimitSet -> if (admin(e.author)) {
+                    val limit = b.limit.coerceIn(1, MAX_TASK_LIMIT)
+                    if (limit != settings.taskLimit) {
+                        settings = settings.copy(taskLimit = limit)
+                        log(e, ActivityCategory.MEMBERS, "zette de takenlimiet op $limit")
+                    }
                 }
                 is HeadquartersSet -> if (admin(e.author) && settings.headquarters != b.headquarters) {
                     settings = settings.copy(headquarters = b.headquarters)
@@ -374,6 +386,7 @@ object Projector {
                 }
                 is TaskTriaged -> if (admin(e.author)) tasks[b.taskId]?.let {
                     val first = it.priority == null
+                    if (first && it.helpers.isEmpty()) it.openSince = e.hlc
                     it.priority = b.priority.coerceIn(1, 5)
                     it.maxHelpers = b.maxHelpers.coerceAtLeast(1)
                     val what = if (first) "gaf prioriteit" else "wijzigde de prioriteit naar"
@@ -386,14 +399,17 @@ object Projector {
                     }
                 }
                 is TaskLeft -> tasks[b.taskId]?.let {
-                    if (it.helpers.remove(e.author)) log(e, ActivityCategory.TASK, "meldde zich af voor: ${it.title}", taskId = it.id)
+                    if (it.helpers.remove(e.author)) {
+                        if (it.helpers.isEmpty()) it.openSince = e.hlc
+                        log(e, ActivityCategory.TASK, "meldde zich af voor: ${it.title}", taskId = it.id)
+                    }
                     it.pendingAssignments.remove(e.author)
                 }
                 is TaskAssigned -> if (admin(e.author)) tasks[b.taskId]?.let { t ->
                     if (t.completedAt == null && active(b.member) && b.member !in t.helpers) {
                         val load = tasks.values.count { it.completedAt == null && b.member in it.helpers }
                         t.helpers += b.member
-                        if (load >= WIP_LIMIT) t.pendingAssignments += b.member
+                        if (load >= settings.taskLimit) t.pendingAssignments += b.member
                         val who = if (b.member == e.author) "zichzelf" else members[b.member]!!.name
                         log(e, ActivityCategory.TASK, "wees taak toe aan $who: ${t.title}", taskId = t.id)
                     }
@@ -562,7 +578,7 @@ object Projector {
             t.priority, t.maxHelpers, t.helpers.toList(), t.updates.toList(), t.completedAt, t.completedBy,
             t.completionNote,
             t.statusRequests.values.map { StatusRequest(it.id, it.at, it.by, it.recipients, it.received.toSet(), it.answered.toSet()) },
-            t.pendingAssignments.toSet(),
+            t.pendingAssignments.toSet(), t.openSince,
         )
     }
 

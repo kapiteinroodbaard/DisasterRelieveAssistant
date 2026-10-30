@@ -162,15 +162,21 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                         selected = tab == t,
                         onClick = { nav.selectTab(t) },
                         icon = {
-                            Icon(
-                                when (t) {
-                                    Tab.MAP -> Icons.Default.Map
-                                    Tab.TASKS -> Icons.AutoMirrored.Filled.List
-                                    Tab.PEOPLE -> Icons.Default.People
-                                    Tab.MORE -> Icons.Default.Menu
-                                },
-                                t.label,
-                            )
+                            // Beheerders zien hoeveel verzoeken op hun prioriteit wachten (spec task-coordination).
+                            val requests = if (t == Tab.TASKS && me != null && state.isAdmin(me)) {
+                                state.tasks.values.count { it.status == org.disasterrelieveassistant.core.domain.TaskStatus.NEW }
+                            } else 0
+                            androidx.compose.material3.BadgedBox(badge = { if (requests > 0) androidx.compose.material3.Badge { Text("$requests") } }) {
+                                Icon(
+                                    when (t) {
+                                        Tab.MAP -> Icons.Default.Map
+                                        Tab.TASKS -> Icons.AutoMirrored.Filled.List
+                                        Tab.PEOPLE -> Icons.Default.People
+                                        Tab.MORE -> Icons.Default.Menu
+                                    },
+                                    t.label,
+                                )
+                            }
                         },
                         label = { Text(t.label) },
                     )

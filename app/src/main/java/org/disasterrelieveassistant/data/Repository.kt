@@ -18,6 +18,9 @@ import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.core.domain.Projector
 import org.disasterrelieveassistant.core.event.CommunityCreated
 import org.disasterrelieveassistant.core.event.CommunityLocationSet
+import org.disasterrelieveassistant.core.event.CommunitySettings
+import org.disasterrelieveassistant.core.weather.MeteoRegions
+import org.disasterrelieveassistant.core.weather.WarningArea
 import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
 import org.disasterrelieveassistant.core.event.HeadquartersRef
@@ -48,6 +51,14 @@ class Repository(private val context: Context) {
     val locations by lazy { SqlLocationStore(db) }
     val blobs by lazy { FileBlobStore(File(context.filesDir, "blobs")) }
     val importMemory by lazy { ImportMemory(File(context.filesDir, "contact-import.json")) }
+    /** MeteoAlarm-landen en -regio's, offline meegeleverd (spec weather-info "Waarschuwingsregio"). */
+    val meteoRegions by lazy {
+        MeteoRegions.parse(context.assets.open("weather/regions.json").use { it.readBytes().decodeToString() })
+    }
+
+    /** Het gebied waarvoor waarschuwingen gelden, uit de gemeenschapsinstellingen. */
+    fun warningArea(s: CommunityState = state.value): WarningArea =
+        WarningArea.of(meteoRegions, s.settings.meteoAlarmCountry, s.settings.meteoAlarmRegion, s.settings.meteoAlarmRegionName)
     val clock = HlcClock()
 
     private val _identity = MutableStateFlow(loadIdentity())
@@ -147,12 +158,15 @@ class Repository(private val context: Context) {
     }
 
     /** Spec community-identity "Community aanmaken": de aanmaker wordt beheerder. */
-    fun createCommunity(name: String, location: CommunityLocation, headquarters: HeadquartersRef? = null) {
+    fun createCommunity(
+        name: String, location: CommunityLocation, headquarters: HeadquartersRef? = null, warnings: CommunitySettings? = null,
+    ) {
         val id = _identity.value ?: error("geen identiteit")
         val communityId = UUID.randomUUID().toString()
         saveCredentials(communityId, Crypto.randomBytes(32))
         emit(CommunityCreated(communityId, name.trim(), profileName))
         headquarters?.let { emit(HeadquartersSet(it)) }
+        warnings?.let { emit(it) }
         setCommunityLocation(location)
     }
 

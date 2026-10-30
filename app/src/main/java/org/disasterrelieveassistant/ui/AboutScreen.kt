@@ -43,7 +43,7 @@ fun AboutScreen(repo: Repository, nav: Nav) {
             SectionTitle("Databronnen")
             Text("Kaart: © OpenStreetMap-bijdragers, via Protomaps.")
             Text("Adressen: OpenStreetMap via Overpass; plaatsen zoeken via Nominatim.")
-            Text("Weer: Open-Meteo; waarschuwingen: MeteoAlarm.")
+            Text("Weer: Open-Meteo; waarschuwingen en regio's: MeteoAlarm (EUMETNET), CC BY 4.0.")
         }
     }
 }

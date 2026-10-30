@@ -22,11 +22,12 @@ import javax.xml.parsers.DocumentBuilderFactory
 /** Open-Meteo (KNMI-modellen) en MeteoAlarm, zonder API-key (design D10). */
 object WeatherParsers {
 
-    fun openMeteoUrl(base: String, lat: Double, lon: Double) =
+    /** [model]: `knmi_seamless` voor Nederland, elders `best_match` (design D1 van task-requests-and-weather-alerts). */
+    fun openMeteoUrl(base: String, lat: Double, lon: Double, model: String = "knmi_seamless") =
         "$base?latitude=%.4f&longitude=%.4f".format(java.util.Locale.ROOT, lat, lon) +
             "&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code" +
             "&daily=temperature_2m_min,temperature_2m_max,precipitation_sum,wind_speed_10m_max,weather_code,sunrise,sunset" +
-            "&models=knmi_seamless&timezone=auto&forecast_days=4&timeformat=unixtime"
+            "&models=$model&timezone=auto&forecast_days=4&timeformat=unixtime"
 
     data class Forecast(val hours: List<WeatherHour>, val days: List<WeatherDay>, val utcOffsetSeconds: Int)
 
@@ -84,6 +85,10 @@ object WeatherParsers {
             fun atom(name: String) = e.getElementsByTagNameNS("http://www.w3.org/2005/Atom", name).item(0)?.textContent?.trim().orEmpty()
             val geocode = e.getElementsByTagNameNS(cap, "geocode").item(0) as? Element
             val code = geocode?.getElementsByTagName("value")?.item(0)?.textContent?.trim().orEmpty()
+            val links = e.getElementsByTagNameNS("http://www.w3.org/2005/Atom", "link")
+            val emma = (0 until links.length).firstNotNullOfOrNull { j ->
+                EMMA_LINK.find((links.item(j) as Element).getAttribute("href"))?.groupValues?.get(1)
+            }.orEmpty()
             val expires = parseTime(capText("expires"))
             if (expires != null && expires < now) continue
             if (capText("status").isNotEmpty() && capText("status") != "Actual") continue
@@ -97,6 +102,7 @@ object WeatherParsers {
                 expires = expires,
                 title = atom("title"),
                 polygon = capText("polygon"),
+                emmaId = emma,
             )
         }
         return out
@@ -118,15 +124,43 @@ object WeatherParsers {
         return inside
     }
 
-    /** Waarschuwingen voor de plek van de community: polygoon bevat het punt, of de gekozen regiocode komt overeen. */
-    fun relevant(warnings: List<WeatherWarning>, lat: Double?, lon: Double?, regionCode: String?): List<WeatherWarning> =
-        warnings.filter { w ->
+    private val EMMA_LINK = Regex("geocode=EMMA_ID:([A-Za-z0-9]+)")
+
+    /**
+     * Waarschuwingen voor de plek van de community: polygoon bevat het punt, anders komt de gekozen regio overeen op
+     * code (geocode of EMMA_ID uit de link) of op naam (design D2).
+     */
+    fun relevant(
+        warnings: List<WeatherWarning>, lat: Double?, lon: Double?, regionCode: String?, regionName: String? = null,
+    ): List<WeatherWarning> {
+        val name = regionName?.let(::normalize)?.takeIf { it.isNotEmpty() }
+        return warnings.filter { w ->
             when {
                 w.polygon.isNotBlank() && lat != null && lon != null -> polygonContains(w.polygon, lat, lon)
-                !regionCode.isNullOrBlank() -> w.areaCode == regionCode
+                !regionCode.isNullOrBlank() -> w.areaCode.equals(regionCode, true) || w.emmaId.equals(regionCode, true) ||
+                    (name != null && normalize(w.areaName) == name)
                 else -> false
             }
         }
+    }
+
+    /** Waarschuwingen voor het gebied van de gemeenschap; leeg als er geen regio of locatie is om op te koppelen. */
+    fun local(warnings: List<WeatherWarning>, lat: Double?, lon: Double?, area: WarningArea): List<WeatherWarning> = when (area) {
+        is WarningArea.Region -> relevant(warnings, lat, lon, area.code, area.name)
+        is WarningArea.Location -> relevant(warnings, lat, lon, null)
+        else -> emptyList()
+    }
+
+    private fun normalize(s: String) =
+        java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase().trim()
+
+    /** Ernst als getal: 0 onbekend/groen, 1 geel, 2 oranje, 3 rood. */
+    fun severityRank(severity: String) = when (severity) {
+        "Moderate" -> 1
+        "Severe" -> 2
+        "Extreme" -> 3
+        else -> 0
+    }
 
     private fun parseTime(s: String): Long? = runCatching { OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()
 

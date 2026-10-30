@@ -31,9 +31,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import org.disasterrelieveassistant.core.event.CommunitySettings
+import org.disasterrelieveassistant.core.event.WeatherFetched
 import org.disasterrelieveassistant.core.event.WeatherWarning
 import org.disasterrelieveassistant.core.weather.Sun
+import org.disasterrelieveassistant.core.weather.WarningArea
 import org.disasterrelieveassistant.core.weather.WeatherParsers
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.weather.WeatherFetcher
@@ -55,10 +56,11 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
     val settings by repo.settings.flow.collectAsState()
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
-    var regions by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var picking by remember { mutableStateOf(false) }
     val w = state.weather
     val point = w?.let { it.lat to it.lon } ?: WeatherFetcher.communityPoint(repo)
     val isAdmin = repo.me?.let { state.isAdmin(it) } == true
+    val area = repo.warningArea(state)
 
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Weer", nav::back)
@@ -74,6 +76,17 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
                     }
                 }
             } ?: Hint("Nog geen locatie bekend om zonstanden te berekenen.")
+
+            // Herinnering voor de coordinator zolang er geen land of regio is (spec weather-info "Waarschuwingsregio").
+            if (isAdmin && (area is WarningArea.NoCountry || area is WarningArea.NoRegion)) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Kies de waarschuwingsregio van de gemeenschap", fontWeight = FontWeight.Bold)
+                        Text("Dan toont de app de weerswaarschuwingen voor jullie gebied en krijgt iedereen een melding als er een bijkomt. Dit geldt voor alle leden.")
+                        Button(onClick = { picking = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Regio kiezen") }
+                    }
+                }
+            }
 
             if (w == null) {
                 Hint("Nog geen weerbericht. Zodra een toestel even internet heeft, wordt het weer opgehaald en gedeeld.")
@@ -91,16 +104,7 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
                 }
 
                 SectionTitle("Waarschuwingen")
-                val local = WeatherParsers.relevant(w.warnings, w.lat, w.lon, state.settings.meteoAlarmRegion)
-                val other = w.warnings - local.toSet()
-                when {
-                    !w.warningsFetched -> Hint("Waarschuwingen konden niet worden opgehaald.")
-                    local.isEmpty() -> Text("Geen waarschuwingen voor dit gebied.")
-                }
-                local.forEach { WarningCard(it) }
-                if (other.isNotEmpty()) {
-                    Hint("Elders in het land: " + other.map { "${it.areaName} (${WeatherParsers.severityLabel(it.severity).lowercase()})" }.distinct().joinToString())
-                }
+                Warnings(w, area, state.settings.location?.let { it.lat to it.lon })
                 Hint("Bron waarschuwingen: MeteoAlarm (EUMETNET), CC BY 4.0.")
 
                 SectionTitle("Komende uren")
@@ -137,32 +141,57 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
                     status = "Ophalen…"
                     scope.launch { status = WeatherFetcher.fetch(repo).fold({ "Bijgewerkt" }, { "Mislukt: ${it.message}" }) }
                 }) { Text("Nu ophalen (internet)") }
-                if (isAdmin) OutlinedButton(onClick = {
-                    scope.launch { regions = WeatherFetcher.regions(repo).getOrElse { status = "Regio's ophalen mislukt: ${it.message}"; null } }
-                }) { Text("Regio kiezen") }
+                if (isAdmin) OutlinedButton(onClick = { picking = true }) { Text("Regio kiezen") }
             }
             status?.let { Hint(it) }
-            state.settings.meteoAlarmRegionName?.let { Hint("Gekozen waarschuwingsregio: $it") }
+            Hint("Waarschuwingsregio: " + areaText(area))
         }
     }
 
-    regions?.let { list ->
-        AlertDialog(
-            onDismissRequest = { regions = null },
-            title = { Text("Waarschuwingsregio") },
-            text = {
-                if (list.isEmpty()) Text("De feed bevat nu geen regio's met een code. Waarschuwingen met een gebied (polygoon) worden automatisch op de plek van de community gefilterd.")
-                else LazyColumn {
-                    items(list) { (code, name) ->
-                        Text("$name ($code)", Modifier.fillMaxWidth().clickable {
-                            repo.emit(CommunitySettings(state.settings.meteoAlarmCountry ?: WeatherFetcher.DEFAULT_COUNTRY, code, name))
-                            regions = null
-                        }.padding(vertical = 10.dp))
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { regions = null }) { Text("Sluiten") } },
-        )
+    if (picking) {
+        WarningRegionDialog(
+            repo.meteoRegions,
+            repo.meteoRegions.country(state.settings.meteoAlarmCountry) ?: repo.meteoRegions.guessCountry(state.settings.location?.label),
+            onDismiss = { picking = false },
+        ) {
+            repo.emit(it)
+            picking = false
+            // Meteen de waarschuwingen van het (nieuwe) land ophalen als er internet is.
+            scope.launch { WeatherFetcher.fetch(repo) }
+        }
+    }
+}
+
+private fun areaText(area: WarningArea) = when (area) {
+    WarningArea.NoCountry -> "nog geen land gekozen"
+    WarningArea.NoCoverage -> "buiten MeteoAlarm (geen waarschuwingen)"
+    is WarningArea.NoRegion -> "${area.country?.name ?: "land"}, nog geen regio gekozen"
+    is WarningArea.Region -> area.name + (area.country?.let { " (${it.name})" } ?: "")
+    is WarningArea.Location -> "op de locatie van de gemeenschap" + (area.country?.let { " (${it.name})" } ?: "")
+}
+
+/** Waarschuwingen voor het gebied, die van de rest van het land, of uitleg waarom er geen zijn (spec weather-info). */
+@Composable
+private fun Warnings(w: WeatherFetched, area: WarningArea, location: Pair<Double, Double>?) {
+    val lat = location?.first ?: w.lat
+    val lon = location?.second ?: w.lon
+    when {
+        area == WarningArea.NoCountry -> { Text("Nog geen land gekozen voor weerswaarschuwingen."); return }
+        area == WarningArea.NoCoverage -> { Text("Voor dit gebied zijn geen weerswaarschuwingen beschikbaar; MeteoAlarm dekt alleen Europa."); return }
+        !w.warningsFetched -> { Hint("Waarschuwingen konden niet worden opgehaald."); return }
+    }
+    if (area is WarningArea.NoRegion) {
+        Text("Nog geen waarschuwingsregio gekozen. Deze waarschuwingen gelden ergens in het land en zijn mogelijk van toepassing:")
+        if (w.warnings.isEmpty()) Text("Geen waarschuwingen in het land.")
+        w.warnings.sortedByDescending { WeatherParsers.severityRank(it.severity) }.forEach { WarningCard(it) }
+        return
+    }
+    val local = WeatherParsers.local(w.warnings, lat, lon, area)
+    val other = w.warnings - local.toSet()
+    if (local.isEmpty()) Text("Geen waarschuwingen voor dit gebied.")
+    local.sortedByDescending { WeatherParsers.severityRank(it.severity) }.forEach { WarningCard(it) }
+    if (other.isNotEmpty()) {
+        Hint("Elders in het land: " + other.map { "${it.areaName} (${WeatherParsers.severityLabel(it.severity).lowercase()})" }.distinct().joinToString())
     }
 }
 
@@ -186,7 +215,11 @@ private fun WarningCard(w: WeatherWarning) {
         Column(Modifier.padding(12.dp)) {
             Text("${WeatherParsers.severityLabel(w.severity)}: ${w.event}", fontWeight = FontWeight.Bold)
             Text(w.areaName)
-            Hint("Geldig " + (w.onset?.let { timeText(it) } ?: "nu") + " tot " + (w.expires?.let { timeText(it) } ?: "onbekend"))
+            val upcoming = w.onset?.let { it > System.currentTimeMillis() } == true
+            Hint(
+                (if (upcoming) "Vanaf ${timeText(w.onset!!)}" else "Geldig " + (w.onset?.let { timeText(it) } ?: "nu")) +
+                    " tot " + (w.expires?.let { timeText(it) } ?: "onbekend"),
+            )
         }
     }
 }

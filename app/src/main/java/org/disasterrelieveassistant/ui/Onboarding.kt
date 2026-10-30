@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.CommunityLocation
+import org.disasterrelieveassistant.core.event.CommunitySettings
 import org.disasterrelieveassistant.core.event.HeadquartersRef
 import org.disasterrelieveassistant.data.Invites
 import org.disasterrelieveassistant.data.Repository
@@ -80,6 +81,8 @@ private fun CreateCommunity(repo: Repository, onBack: () -> Unit) {
     var location by remember { mutableStateOf<CommunityLocation?>(null) }
     var hasHq by remember { mutableStateOf<Boolean?>(null) }
     var hq by remember { mutableStateOf<HeadquartersRef?>(null) }
+    var warnings by remember { mutableStateOf<CommunitySettings?>(null) }
+    var picking by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Community aanmaken", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Gemeenschap Stadje") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -92,13 +95,24 @@ private fun CreateCommunity(repo: Repository, onBack: () -> Unit) {
             FilterChip(hasHq == false, { hasHq = false; hq = null }, { Text("Nee, nog niet") })
         }
         if (hasHq == true) HeadquartersPicker(repo, null) { hq = it }
+        Text("Weerswaarschuwingen", style = MaterialTheme.typography.titleMedium)
+        Hint("Kies land en regio (bijv. provincie) waarvoor de app weerswaarschuwingen toont en meldt. Dit kan ook later op het weerscherm.")
+        warnings?.let { Text(repo.meteoRegions.describe(it)) }
+        OutlinedButton(onClick = { picking = true }) { Text(if (warnings == null) "Land en regio kiezen" else "Wijzigen") }
         Button(
-            onClick = { location?.let { repo.createCommunity(name, it, hq.takeIf { hasHq == true }) } },
+            onClick = { location?.let { repo.createCommunity(name, it, hq.takeIf { hasHq == true }, warnings) } },
             enabled = name.isNotBlank() && location != null && hasHq != null && (hasHq == false || hq != null),
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Aanmaken") }
         Hint("Met internet worden daarna meteen de kaart van het gebied en het weerbericht opgehaald. Daarna vraagt de app wie jij en je gezin zijn.")
         TextButton(onClick = onBack) { Text("Terug") }
+    }
+    if (picking) {
+        WarningRegionDialog(
+            repo.meteoRegions,
+            warnings?.let { repo.meteoRegions.country(it.meteoAlarmCountry) } ?: repo.meteoRegions.guessCountry(location?.label),
+            onDismiss = { picking = false },
+        ) { warnings = it; picking = false }
     }
 }
 

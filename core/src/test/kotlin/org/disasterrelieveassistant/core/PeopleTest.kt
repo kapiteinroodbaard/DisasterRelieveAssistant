@@ -177,6 +177,30 @@ class PeopleTest {
         assertEquals("Gemeenschapstaak", org.disasterrelieveassistant.core.domain.Labels.taskKind(TaskKind.COMMUNITY))
     }
 
+    @Test
+    fun `status opnemen is direct op te pakken en houdt aangepaste prioriteit bij heropenen`() {
+        jansens()
+        val id = Projector.statusTaskId(kerkstraat.key)
+        var t = state().tasks[id]!!
+        assertEquals(TaskStatus.OPEN, t.status)
+        assertEquals(2, t.priority)
+        assertEquals(1, t.maxHelpers)
+        assertEquals(t.createdAt, t.openSince)
+        emit(admin, org.disasterrelieveassistant.core.event.TaskTriaged(id, 4, 2))
+        t = state().tasks[id]!!
+        assertEquals(4, t.priority)
+        assertEquals(2, t.maxHelpers)
+        assertTrue(state().activity.any { it.text.startsWith("wijzigde de prioriteit naar") })
+        emit(kees, PersonContact("piet", ContactKind.SEEN))
+        emit(kees, PersonContact("ria", ContactKind.SEEN))
+        assertEquals(TaskStatus.DONE, state().tasks[id]!!.status)
+        emit(jan, PersonAdded("tom", "Tom", "Jansen", 3, address = kerkstraat))
+        t = state().tasks[id]!!
+        assertEquals(TaskStatus.OPEN, t.status)
+        assertEquals(4, t.priority)
+        assertEquals(state().people["tom"]!!.createdAt, t.openSince)
+    }
+
     // --- 2.2 adressleutel ---
 
     @Test

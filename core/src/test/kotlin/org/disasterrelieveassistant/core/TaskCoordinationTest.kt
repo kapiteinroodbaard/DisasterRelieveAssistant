@@ -21,6 +21,8 @@ import org.disasterrelieveassistant.core.event.TaskCompleted
 import org.disasterrelieveassistant.core.event.TaskCreated
 import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.TaskLeft
+import org.disasterrelieveassistant.core.event.TaskLimitSet
+import org.disasterrelieveassistant.core.domain.DEFAULT_TASK_LIMIT
 import org.disasterrelieveassistant.core.event.TaskTriaged
 import org.disasterrelieveassistant.core.event.TaskUpdatePosted
 import org.junit.Assert.assertEquals
@@ -98,6 +100,46 @@ class TaskCoordinationTest {
         // Toewijzing onder de limiet vraagt niets.
         emit(admin, TaskAssigned("t1", r[1].id))
         assertTrue(state().pendingAssignmentsOf(r[1].id).isEmpty())
+    }
+
+    @Test
+    fun `takenlimiet alleen door beheerder, begrensd en gebruikt bij toewijzing`() {
+        assertEquals(DEFAULT_TASK_LIMIT, state().settings.taskLimit)
+        emit(r[0], TaskLimitSet(5))
+        assertEquals(2, state().settings.taskLimit)
+        emit(admin, TaskLimitSet(3))
+        assertEquals(3, state().settings.taskLimit)
+        assertTrue(state().activity.any { it.text == "zette de takenlimiet op 3" })
+        emit(admin, TaskLimitSet(0))
+        assertEquals(1, state().settings.taskLimit)
+        emit(admin, TaskLimitSet(11))
+        assertEquals(10, state().settings.taskLimit)
+        emit(admin, TaskLimitSet(3))
+        listOf("t1", "t2", "t3", "t4").forEach { emit(admin, TaskCreated(it, it, "")); emit(admin, TaskTriaged(it, 3, 2)) }
+        emit(r[0], TaskJoined("t1")); emit(r[0], TaskJoined("t2"))
+        emit(admin, TaskAssigned("t3", r[0].id))
+        assertTrue(state().pendingAssignmentsOf(r[0].id).isEmpty()) // 2 < 3
+        emit(admin, TaskAssigned("t4", r[0].id))
+        assertEquals(listOf("t4"), state().pendingAssignmentsOf(r[0].id).map { it.id }) // 3 >= 3
+        val e = Event.create(admin, clock.tick(), TaskLimitSet(4))
+        assertEquals("task_limit_set", e.type)
+        assertEquals(TaskLimitSet(4), e.decode())
+    }
+
+    @Test
+    fun `open sinds volgt triage en laatste afmelding`() {
+        emit(admin, TaskCreated("t", "Water halen", ""))
+        assertEquals(null, state().tasks["t"]!!.openSince)
+        val triage = emit(admin, TaskTriaged("t", 2, 2))
+        assertEquals(triage.hlc, state().tasks["t"]!!.openSince)
+        emit(r[0], TaskJoined("t")); emit(r[1], TaskJoined("t"))
+        emit(admin, TaskTriaged("t", 1, 2))
+        assertEquals(triage.hlc, state().tasks["t"]!!.openSince)
+        emit(r[0], TaskLeft("t"))
+        assertEquals(triage.hlc, state().tasks["t"]!!.openSince)
+        val last = emit(r[1], TaskLeft("t"))
+        assertEquals(last.hlc, state().tasks["t"]!!.openSince)
+        assertEquals("Verzoek", org.disasterrelieveassistant.core.domain.Labels.taskStatus(TaskStatus.NEW))
     }
 
     @Test

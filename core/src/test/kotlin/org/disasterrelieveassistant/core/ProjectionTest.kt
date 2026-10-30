@@ -79,7 +79,7 @@ class ProjectionTest {
         val t = s.tasks["need:q1"]!!
         assertEquals(TaskStatus.IN_PROGRESS, t.status)
         assertEquals(listOf(r1.id, r2.id), t.helpers)
-        assertEquals(TaskStatus.NEW, s.tasks[Projector.statusTaskId(home.key)]!!.status)
+        assertEquals(TaskStatus.OPEN, s.tasks[Projector.statusTaskId(home.key)]!!.status)
     }
 
     @Test

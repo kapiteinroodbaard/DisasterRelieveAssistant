@@ -3,6 +3,7 @@ package org.disasterrelieveassistant.weather
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.disasterrelieveassistant.core.event.WeatherFetched
+import org.disasterrelieveassistant.core.weather.MeteoRegions
 import org.disasterrelieveassistant.core.weather.WeatherParsers
 import org.disasterrelieveassistant.data.Repository
 import java.net.HttpURLConnection
@@ -13,8 +14,6 @@ import java.net.URL
  * Open-Meteo levert de verwachting (KNMI-modellen), MeteoAlarm de waarschuwingen; beide zonder API-key.
  */
 object WeatherFetcher {
-    const val DEFAULT_COUNTRY = "netherlands"
-
     /**
      * De plek waarvoor het weer geldt: de locatie van de gemeenschap, anders het midden van het nieuwste kaartpakket,
      * de eigen locatie of het eerste huis.
@@ -45,30 +44,25 @@ object WeatherFetcher {
         runCatching {
             val (lat, lon) = communityPoint(repo) ?: error("Geen locatie bekend voor het weer")
             val settings = repo.settings.value
-            val forecast = WeatherParsers.parseOpenMeteo(get(WeatherParsers.openMeteoUrl(settings.openMeteoUrl, lat, lon)))
-            val country = repo.state.value.settings.meteoAlarmCountry ?: DEFAULT_COUNTRY
-            val warnings = runCatching {
-                WeatherParsers.parseMeteoAlarm(get(settings.meteoAlarmUrl + country).byteInputStream())
+            // Zonder gekozen land (of buiten MeteoAlarm) geen waarschuwingsfeed; het land kiest de coordinator (design D1).
+            val chosen = repo.state.value.settings.meteoAlarmCountry?.takeIf { it.isNotBlank() }
+            val country = chosen?.takeIf { it != MeteoRegions.NO_COVERAGE }
+            // KNMI-modellen alleen voor Nederland (of zolang er nog geen land gekozen is); elders het beste lokale model.
+            val model = if (chosen == null || chosen == "netherlands") "knmi_seamless" else "best_match"
+            val forecast = WeatherParsers.parseOpenMeteo(get(WeatherParsers.openMeteoUrl(settings.openMeteoUrl, lat, lon, model)))
+            val warnings = country?.let { c ->
+                runCatching { WeatherParsers.parseMeteoAlarm(get(settings.meteoAlarmUrl + c).byteInputStream()) }
             }
             val event = WeatherFetched(
                 lat = lat, lon = lon, fetchedAt = System.currentTimeMillis(),
                 hours = forecast.hours.filter { it.time >= System.currentTimeMillis() - 3_600_000 }.take(48),
                 days = forecast.days,
-                warnings = warnings.getOrDefault(emptyList()),
-                warningsFetched = warnings.isSuccess,
-                source = "Open-Meteo (KNMI) · MeteoAlarm ($country)",
+                warnings = warnings?.getOrNull().orEmpty(),
+                warningsFetched = warnings?.isSuccess == true,
+                source = (if (model == "knmi_seamless") "Open-Meteo (KNMI)" else "Open-Meteo") + (country?.let { " · MeteoAlarm ($it)" } ?: ""),
             )
             withContext(Dispatchers.Main) { repo.emit(event) }
             event
-        }
-    }
-
-    /** Alle regio's in de feed van nu, voor de keuze van de beheerder. */
-    suspend fun regions(repo: Repository): Result<List<Pair<String, String>>> = withContext(Dispatchers.IO) {
-        runCatching {
-            val country = repo.state.value.settings.meteoAlarmCountry ?: DEFAULT_COUNTRY
-            WeatherParsers.parseMeteoAlarm(get(repo.settings.value.meteoAlarmUrl + country).byteInputStream(), now = 0)
-                .filter { it.areaCode.isNotBlank() }.map { it.areaCode to it.areaName }.distinct().sortedBy { it.second }
         }
     }
 }

@@ -84,6 +84,10 @@ data class HeadquartersSet(val headquarters: HeadquartersRef?) : EventBody()
 @Serializable @SerialName("community_renamed")
 data class CommunityRenamed(val name: String) : EventBody()
 
+/** Takenlimiet: maximaal aantal taken tegelijk per hulpverlener; alleen door een beheerder (spec task-coordination). */
+@Serializable @SerialName("task_limit_set")
+data class TaskLimitSet(val limit: Int) : EventBody()
+
 // --- Mensen en adressen (spec people, households) ---
 
 @Serializable @SerialName("person_added")
@@ -204,7 +208,7 @@ data class TaskLeft(val taskId: String) : EventBody()
 @Serializable @SerialName("task_assigned")
 data class TaskAssigned(val taskId: String, val member: String) : EventBody()
 
-/** Antwoord van de hulpverlener op een toewijzing boven de WIP-limiet. */
+/** Antwoord van de hulpverlener op een toewijzing boven de takenlimiet. */
 @Serializable @SerialName("assignment_resolved")
 data class AssignmentResolved(val taskId: String, val returnedTaskId: String? = null) : EventBody()
 
@@ -240,6 +244,8 @@ data class WeatherWarning(
     val title: String,
     /** CAP-polygoon "lat,lon lat,lon ..." als de feed die geeft; anders leeg en geldt [areaCode]. */
     val polygon: String = "",
+    /** MeteoAlarm-regio uit de link (`geocode=EMMA_ID:BE007`), als [areaCode] een andere code (bijv. NUTS2) is. */
+    val emmaId: String = "",
 )
 
 @Serializable @SerialName("weather_fetched")

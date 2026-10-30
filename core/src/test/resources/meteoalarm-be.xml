@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <link rel="hub" href="https://pubsubhubbub.appspot.com/"/>
+  <link type="application/atom+xml" rel="self" href="https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-belgium"/>
+  <link type="text/html" rel="alternate" href="https://meteoalarm.org"/>
+  <rights>Copyright © 2026 MeteoAlarm.Org. Licensed under terms equivalent to CC BY 4.0, with additional requirements for redistributing outlined in our Terms and Conditions.</rights>
+  <generator>MeteoAlarm Producer Server</generator>
+  <logo>https://feeds.meteoalarm.org/images/logo.svg</logo>
+  <author>
+    <name>meteoalarm.org</name>
+    <uri>https://meteoalarm.org</uri>
+    <email>meteoalarm@geosphere.at</email>
+  </author>
+  <id>tag:meteoalarm.org,2021-02-19:BE</id>
+  <title>MeteoAlarm - Alerting Europe for Extreme Weather</title>
+  <updated>2026-10-30T14:31:29.273737Z</updated>
+  <entry>
+    <cap:geocode>
+      <valueName>NUTS2</valueName>
+      <value>BE22</value>
+    </cap:geocode>
+    <link title="Limburg" href="https://meteoalarm.org?geocode=EMMA_ID:BE007" hreflang="en"/>
+    <cap:areaDesc>Limburg</cap:areaDesc>
+    <cap:event>Yellow warning for fog</cap:event>
+    <cap:sent>2026-10-30T10:00:00+00:00</cap:sent>
+    <cap:expires>2026-10-30T10:00:00+00:00</cap:expires>
+    <cap:onset>2026-10-30T04:00:00+00:00</cap:onset>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:severity>Moderate</cap:severity>
+    <cap:urgency>Immediate</cap:urgency>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.56.0.BE.20261030045603.1618977</cap:identifier>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/b1296506-322a-44f8-8d46-7582a060a6ea"/>
+    <link title="Belgium" rel="related" href="https://meteoalarm.org?region=BE" hreflang="en"/>
+    <author>
+      <name>meteoalarm.org</name>
+      <uri>https://meteoalarm.org</uri>
+    </author>
+    <published>2026-10-30T10:00:00Z</published>
+    <id>https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/b1296506-322a-44f8-8d46-7582a060a6ea?index_info=2&amp;index_area=0&amp;index_geocode=0</id>
+    <title>Yellow Fog Warning issued for Belgium - Limburg</title>
+    <updated>2026-10-30T10:00:00Z</updated>
+  </entry>
+  <entry>
+    <cap:geocode>
+      <valueName>NUTS2</valueName>
+      <value>BE21</value>
+    </cap:geocode>
+    <link title="Antwerp" href="https://meteoalarm.org?geocode=EMMA_ID:BE002" hreflang="en"/>
+    <cap:areaDesc>Antwerp</cap:areaDesc>
+    <cap:event>Yellow warning for fog</cap:event>
+    <cap:sent>2026-10-30T10:00:00+00:00</cap:sent>
+    <cap:expires>2026-10-30T10:00:00+00:00</cap:expires>
+    <cap:onset>2026-10-30T04:00:00+00:00</cap:onset>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:severity>Moderate</cap:severity>
+    <cap:urgency>Immediate</cap:urgency>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.56.0.BE.20261030045603.1618976</cap:identifier>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/8279ba0b-3dca-4fd9-a918-7aaa73b8269b"/>
+    <link title="Belgium" rel="related" href="https://meteoalarm.org?region=BE" hreflang="en"/>
+    <author>
+      <name>meteoalarm.org</name>
+      <uri>https://meteoalarm.org</uri>
+    </author>
+    <published>2026-10-30T10:00:00Z</published>
+    <id>https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/8279ba0b-3dca-4fd9-a918-7aaa73b8269b?index_info=2&amp;index_area=0&amp;index_geocode=0</id>
+    <title>Yellow Fog Warning issued for Belgium - Antwerp</title>
+    <updated>2026-10-30T10:00:00Z</updated>
+  </entry>
+  <entry>
+    <cap:geocode>
+      <valueName>NUTS2</valueName>
+      <value>BE23</value>
+    </cap:geocode>
+    <link title="East Flanders" href="https://meteoalarm.org?geocode=EMMA_ID:BE003" hreflang="en"/>
+    <cap:areaDesc>East Flanders</cap:areaDesc>
+    <cap:event>Yellow warning for fog</cap:event>
+    <cap:sent>2026-10-30T10:00:00+00:00</cap:sent>
+    <cap:expires>2026-10-30T10:00:00+00:00</cap:expires>
+    <cap:onset>2026-10-30T04:00:00+00:00</cap:onset>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:severity>Moderate</cap:severity>
+    <cap:urgency>Immediate</cap:urgency>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.56.0.BE.20261030045603.1618975</cap:identifier>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/c34f3a9e-451e-4948-adee-027b3fc9a3b8"/>
+    <link title="Belgium" rel="related" href="https://meteoalarm.org?region=BE" hreflang="en"/>
+    <author>
+      <name>meteoalarm.org</name>
+      <uri>https://meteoalarm.org</uri>
+    </author>
+    <published>2026-10-30T10:00:00Z</published>
+    <id>https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/c34f3a9e-451e-4948-adee-027b3fc9a3b8?index_info=2&amp;index_area=0&amp;index_geocode=0</id>
+    <title>Yellow Fog Warning issued for Belgium - East Flanders</title>
+    <updated>2026-10-30T10:00:00Z</updated>
+  </entry>
+  <entry>
+    <cap:geocode>
+      <valueName>NUTS2</valueName>
+      <value>BE21</value>
+    </cap:geocode>
+    <link title="Antwerp" href="https://meteoalarm.org?geocode=EMMA_ID:BE002" hreflang="en"/>
+    <cap:areaDesc>Antwerp</cap:areaDesc>
+    <cap:event>Yellow warning for fog</cap:event>
+    <cap:sent>2026-10-30T05:00:00+00:00</cap:sent>
+    <cap:expires>2026-10-30T10:00:00+00:00</cap:expires>
+    <cap:onset>2026-10-30T04:00:00+00:00</cap:onset>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:severity>Moderate</cap:severity>
+    <cap:urgency>Immediate</cap:urgency>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.56.0.BE.20261030045603.1618973</cap:identifier>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/5b23e253-85de-4885-bfcf-6e280cc335ce"/>
+    <link title="Belgium" rel="related" href="https://meteoalarm.org?region=BE" hreflang="en"/>
+    <author>
+      <name>meteoalarm.org</name>
+      <uri>https://meteoalarm.org</uri>
+    </author>
+    <published>2026-10-30T05:00:00Z</published>
+    <id>https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/5b23e253-85de-4885-bfcf-6e280cc335ce?index_info=2&amp;index_area=0&amp;index_geocode=0</id>
+    <title>Yellow Fog Warning issued for Belgium - Antwerp</title>
+    <updated>2026-10-30T05:00:00Z</updated>
+  </entry>
+  <entry>
+    <cap:geocode>
+      <valueName>NUTS2</valueName>
+      <value>BE22</value>
+    </cap:geocode>
+    <link title="Limburg" href="https://meteoalarm.org?geocode=EMMA_ID:BE007" hreflang="en"/>
+    <cap:areaDesc>Limburg</cap:areaDesc>
+    <cap:event>Yellow warning for fog</cap:event>
+    <cap:sent>2026-10-30T05:00:00+00:00</cap:sent>
+    <cap:expires>2026-10-30T10:00:00+00:00</cap:expires>
+    <cap:onset>2026-10-30T04:00:00+00:00</cap:onset>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:severity>Moderate</cap:severity>
+    <cap:urgency>Immediate</cap:urgency>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.56.0.BE.20261030045603.1618974</cap:identifier>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/96616e74-e209-4a9e-9d30-72eeb50d1c03"/>
+    <link title="Belgium" rel="related" href="https://meteoalarm.org?region=BE" hreflang="en"/>
+    <author>
+      <name>meteoalarm.org</name>
+      <uri>https://meteoalarm.org</uri>
+    </author>
+    <published>2026-10-30T05:00:00Z</published>
+    <id>https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/96616e74-e209-4a9e-9d30-72eeb50d1c03?index_info=2&amp;index_area=0&amp;index_geocode=0</id>
+    <title>Yellow Fog Warning issued for Belgium - Limburg</title>
+    <updated>2026-10-30T05:00:00Z</updated>
+  </entry>
+  <entry>
+    <cap:geocode>
+      <valueName>NUTS2</valueName>
+      <value>BE23</value>
+    </cap:geocode>
+    <link title="East Flanders" href="https://meteoalarm.org?geocode=EMMA_ID:BE003" hreflang="en"/>
+    <cap:areaDesc>East Flanders</cap:areaDesc>
+    <cap:event>Yellow warning for fog</cap:event>
+    <cap:sent>2026-10-30T05:00:00+00:00</cap:sent>
+    <cap:expires>2026-10-30T10:00:00+00:00</cap:expires>
+    <cap:onset>2026-10-30T04:00:00+00:00</cap:onset>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:severity>Moderate</cap:severity>
+    <cap:urgency>Immediate</cap:urgency>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.56.0.BE.20261030045603.1618972</cap:identifier>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/694dc91a-b80d-41ee-a771-1e53c9ba5ca1"/>
+    <link title="Belgium" rel="related" href="https://meteoalarm.org?region=BE" hreflang="en"/>
+    <author>
+      <name>meteoalarm.org</name>
+      <uri>https://meteoalarm.org</uri>
+    </author>
+    <published>2026-10-30T05:00:00Z</published>
+    <id>https://feeds.meteoalarm.org/api/v1/warnings/feeds-belgium/694dc91a-b80d-41ee-a771-1e53c9ba5ca1?index_info=2&amp;index_area=0&amp;index_geocode=0</id>
+    <title>Yellow Fog Warning issued for Belgium - East Flanders</title>
+    <updated>2026-10-30T05:00:00Z</updated>
+  </entry>
+</feed>

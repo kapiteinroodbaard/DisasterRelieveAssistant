@@ -62,7 +62,7 @@ object Labels {
     }
 
     fun taskStatus(s: TaskStatus) = when (s) {
-        TaskStatus.NEW -> "Nieuw"
+        TaskStatus.NEW -> "Verzoek"
         TaskStatus.OPEN -> "Open"
         TaskStatus.IN_PROGRESS -> "In uitvoering"
         TaskStatus.DONE -> "Afgerond"

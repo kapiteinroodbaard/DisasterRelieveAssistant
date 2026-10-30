@@ -55,6 +55,13 @@ DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uits
   uit `AddressKeys` op genormaliseerd adres). Bewoondheid, aanwezigen en ernst zijn afgeleid; "status opnemen" is een taak
   per adres die zichzelf afrondt. Filters voor scherm Mensen en kaart: `PeopleFilter`. Een hulpverlener (`Member`) kan aan
   een persoon gekoppeld zijn (`member_person_linked`).
+- **Taken**: status is afgeleid (verzoek = nog geen prioriteit, open, in uitvoering, afgerond). "Status opnemen" krijgt in
+  de projector standaard P2 en 1 hulpverlener, behoeften en gemeenschapstaken beginnen als verzoek. De takenlimiet
+  (max. taken tegelijk per hulpverlener) is een gemeenschapsinstelling (`task_limit_set`, `Settings.taskLimit`, default 2).
+- **Weer**: Open-Meteo plus de MeteoAlarm-feed van het land dat de coordinator kiest (`community_settings`). Land- en
+  regiolijst zitten offline in `assets/weather/regions.json` (`scripts/gen_meteo_regions.py` uit de MeteoAlarm-geocodes);
+  `WarningArea` + `WeatherParsers.local` bepalen welke waarschuwingen lokaal zijn (code, EMMA_ID uit de link, naam, of
+  polygoon). `DeploymentService.watchWeather` meldt nieuwe/zwaardere lokale waarschuwingen.
 - **Locaties** zijn geen events maar `LocationRecord` (laatste waarde per lid, ondertekend).
 - **Sync** (`sync`): `SecureChannel` (HMAC op community-sleutel + Ed25519, daarna AES-GCM) → `SyncSession` (uurblok-
   samenvattingen, events, daarna blob-delen in prioriteit; nieuwe events gaan voor). `SyncEngine` kiest peers
@@ -67,7 +74,7 @@ DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uits
   samen; de stijl (`assets/map/style.json`, gegenereerd met `@protomaps/basemaps`) en glyphs/sprites zitten offline in
   de assets.
 - **Dienst**: `DeploymentService` (voorgrond, partial wakelock) draait de sync-engine, deelt locatie, haalt weer op zodra
-  er internet is en meldt statusverzoeken/toewijzingen.
+  er internet is en meldt statusverzoeken/toewijzingen en weerswaarschuwingen.
 - UI: Compose, simpele back stack in `ui/Nav.kt`; geen ViewModels, schermen lezen `Repository` direct.
 
 ## Emulator-tips

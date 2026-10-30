@@ -50,11 +50,11 @@ data class CommunityState(
     fun peopleAt(markerId: String): List<Person> =
         people.values.filter { it.whereabouts.kind == WhereaboutsKind.MARKER && it.whereabouts.markerId == markerId }
 
-    /** Taken waarop [memberId] actief is aangemeld (telt voor de WIP-limiet). */
+    /** Taken waarop [memberId] actief is aangemeld (telt voor de takenlimiet). */
     fun activeTasksOf(memberId: String): List<Task> =
         tasks.values.filter { it.status != TaskStatus.DONE && memberId in it.helpers }
 
-    /** Toewijzingen waarover [memberId] nog moet beslissen (boven de WIP-limiet). */
+    /** Toewijzingen waarover [memberId] nog moet beslissen (boven de takenlimiet). */
     fun pendingAssignmentsOf(memberId: String): List<Task> =
         tasks.values.filter { memberId in it.pendingAssignments && it.status != TaskStatus.DONE }
 
@@ -72,6 +72,8 @@ data class Settings(
     val meteoAlarmRegionName: String? = null,
     val location: CommunityLocation? = null,
     val headquarters: HeadquartersRef? = null,
+    /** Maximaal aantal taken tegelijk per hulpverlener (spec task-coordination "Takenlimiet"). */
+    val taskLimit: Int = DEFAULT_TASK_LIMIT,
 )
 
 data class CommunityLocation(val lat: Double, val lon: Double, val label: String, val radiusKm: Double)
@@ -248,6 +250,8 @@ data class Task(
     val completionNote: String,
     val statusRequests: List<StatusRequest>,
     val pendingAssignments: Set<String>,
+    /** Sinds wanneer de taak open staat zonder hulpverleners (laatste triage of afmelding); null als hij nooit open was. */
+    val openSince: Hlc? = null,
 ) {
     val status: TaskStatus
         get() = when {
@@ -285,5 +289,9 @@ data class MapPackage(val event: MapPackagePublished, val publishedBy: String, v
     val blobs: List<BlobRef> get() = listOfNotNull(event.overview, event.addresses, event.detail)
 }
 
-const val WIP_LIMIT = 2
+const val DEFAULT_TASK_LIMIT = 2
+const val MAX_TASK_LIMIT = 10
 const val DEFAULT_MAX_HELPERS = 2
+/** "Status opnemen" is direct op te pakken, zonder triage door de coordinator (design D5). */
+const val STATUS_CHECK_PRIORITY = 2
+const val STATUS_CHECK_MAX_HELPERS = 1

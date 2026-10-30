@@ -39,6 +39,7 @@ import org.disasterrelieveassistant.MainActivity
 import org.disasterrelieveassistant.R
 import org.disasterrelieveassistant.core.event.StatusRequestReceived
 import org.disasterrelieveassistant.core.location.LocationRecord
+import org.disasterrelieveassistant.core.weather.WeatherParsers
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.engine.EngineState
 import org.disasterrelieveassistant.sync.engine.SyncEngine
@@ -116,6 +117,7 @@ class DeploymentService : Service() {
         startEngine()
         scope.launch { watchRequests() }
         scope.launch { watchSelfStatus() }
+        scope.launch { watchWeather() }
         watchInternet()
         // Locatie later aangezet (of uitgezet): providers opnieuw kiezen, anders blijft het delen stil.
         registerReceiver(providersReceiver, android.content.IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION))
@@ -236,6 +238,49 @@ class DeploymentService : Service() {
             withTimeoutOrNull(5 * 60_000L) { repo.state.drop(1).first() }
         }
     }
+
+    /**
+     * Melding bij een nieuwe of zwaardere weerswaarschuwing voor het gebied van de gemeenschap, ook als die via
+     * synchronisatie binnenkomt (spec weather-info "Melding bij een weerswaarschuwing", design D4). Per gebied, soort
+     * en niveau één melding zolang de waarschuwing geldt; de sleutels overleven een herstart.
+     */
+    private suspend fun watchWeather() {
+        val prefs = getSharedPreferences("weather_alerts", MODE_PRIVATE)
+        repo.state.map { it.weather to repo.warningArea(it) }.distinctUntilChanged().collect { (w, area) ->
+            if (w == null) return@collect
+            val now = System.currentTimeMillis()
+            val loc = repo.state.value.settings.location
+            val seen = prefs.getString("seen", "").orEmpty().lines().mapNotNull { line ->
+                val (k, exp) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
+                exp.toLongOrNull()?.takeIf { it > now }?.let { k to it }
+            }.toMap(LinkedHashMap())
+            val local = WeatherParsers.local(w.warnings, loc?.lat ?: w.lat, loc?.lon ?: w.lon, area)
+                .filter { WeatherParsers.severityRank(it.severity) >= 1 && (it.expires ?: Long.MAX_VALUE) > now }
+            for (warning in local.sortedByDescending { WeatherParsers.severityRank(it.severity) }) {
+                val key = "${warning.areaName}|${warning.event}|${warning.severity}"
+                val until = warning.expires ?: (now + 24 * 3_600_000L)
+                if (key in seen) { seen[key] = maxOf(seen[key]!!, until); continue }
+                seen[key] = until
+                if (!canNotify()) continue
+                val period = (warning.onset?.takeIf { it > now }?.let { "vanaf ${shortTime(it)}" } ?: "nu geldig") +
+                    (warning.expires?.let { " tot ${shortTime(it)}" } ?: "")
+                val text = "${warning.event} · ${warning.areaName} · $period"
+                val n = Notification.Builder(this, CHANNEL_WEATHER)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle("Weerswaarschuwing: ${WeatherParsers.severityLabel(warning.severity)}")
+                    .setContentText(text)
+                    .setStyle(Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(openApp(MainActivity.SCREEN_WEATHER))
+                    .setAutoCancel(true)
+                    .build()
+                getSystemService(NotificationManager::class.java).notify(key.hashCode(), n)
+            }
+            prefs.edit().putString("seen", seen.entries.toList().takeLast(200).joinToString("\n") { "${it.key}\t${it.value}" }).apply()
+        }
+    }
+
+    private fun shortTime(t: Long) =
+        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(t))
 
     private fun canNotify() =
         Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -366,8 +411,10 @@ class DeploymentService : Service() {
         super.onDestroy()
     }
 
-    private fun openApp() = PendingIntent.getActivity(
-        this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    private fun openApp(screen: String? = null) = PendingIntent.getActivity(
+        this, if (screen == null) 0 else screen.hashCode(),
+        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .apply { screen?.let { putExtra(MainActivity.EXTRA_SCREEN, it) } },
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -404,6 +451,7 @@ class DeploymentService : Service() {
         const val CHANNEL_SERVICE = "deployment"
         const val CHANNEL_ALERTS = "alerts"
         const val CHANNEL_SELF = "self_status"
+        const val CHANNEL_WEATHER = "weather_warnings"
         const val ACTION_STOP = "stop"
 
         private val _running = MutableStateFlow(false)
@@ -425,6 +473,7 @@ class DeploymentService : Service() {
             nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Actieve inzet", NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_ALERTS, "Verzoeken en toewijzingen", NotificationManager.IMPORTANCE_HIGH))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_SELF, "Hoe gaat het met jou?", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_WEATHER, "Weerswaarschuwingen", NotificationManager.IMPORTANCE_HIGH))
         }
     }
 }

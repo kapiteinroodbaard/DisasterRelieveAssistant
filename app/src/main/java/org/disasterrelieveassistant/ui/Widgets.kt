@@ -64,6 +64,8 @@ fun <T> StatusDropdown(
     label: (T) -> String,
     color: (T) -> Color,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    placeholder: String = "Kiezen",
     onPick: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -71,13 +73,14 @@ fun <T> StatusDropdown(
         val c = selected?.let(color) ?: MaterialTheme.colorScheme.outline
         OutlinedButton(
             onClick = { open = true },
+            enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             border = BorderStroke(1.5.dp, c),
             contentPadding = PaddingValues(horizontal = 12.dp),
         ) {
             Box(Modifier.size(14.dp).background(c, CircleShape))
             Text(
-                "  " + (selected?.let(label) ?: "Kiezen"), Modifier.weight(1f),
+                "  " + (selected?.let(label) ?: placeholder), Modifier.weight(1f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
             )
             Icon(Icons.Default.ArrowDropDown, null)

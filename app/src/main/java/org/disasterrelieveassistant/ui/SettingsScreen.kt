@@ -37,6 +37,8 @@ import org.disasterrelieveassistant.core.event.DataCategory
 import org.disasterrelieveassistant.core.event.DataCleared
 import org.disasterrelieveassistant.core.event.HeadquartersRef
 import org.disasterrelieveassistant.core.event.HeadquartersSet
+import org.disasterrelieveassistant.core.event.TaskLimitSet
+import org.disasterrelieveassistant.core.domain.MAX_TASK_LIMIT
 import org.disasterrelieveassistant.ui.map.HeadquartersPicker
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.data.ThemeMode
@@ -83,6 +85,17 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
             val state by repo.state.collectAsState()
             val isAdmin = repo.me?.let { state.isAdmin(it) } == true
             HeadquartersSection(repo, state.settings.headquarters, isAdmin, nav)
+            // Takenlimiet: gemeenschapsinstelling van de coordinator (spec task-coordination "Takenlimiet").
+            SectionTitle("Takenlimiet")
+            if (isAdmin) {
+                val outline = androidx.compose.material3.MaterialTheme.colorScheme.outline
+                StatusDropdown((1..MAX_TASK_LIMIT).toList(), state.settings.taskLimit, { "$it taken tegelijk" }, { outline }, Modifier.fillMaxWidth()) { n ->
+                    if (n != state.settings.taskLimit) repo.emit(TaskLimitSet(n))
+                }
+                Hint("Maximaal aantal taken waaraan een hulpverlener tegelijk werkt. Geldt voor de hele gemeenschap. Bij een lagere limiet blijft iedereen aangemeld, maar pakt niemand een nieuwe taak op tot hij onder de limiet zit.")
+            } else {
+                Hint("Je werkt aan maximaal ${state.settings.taskLimit} taken tegelijk. De coordinator stelt dit in.")
+            }
             if (isAdmin) DangerZone(repo)
 
             SectionTitle("Over")
