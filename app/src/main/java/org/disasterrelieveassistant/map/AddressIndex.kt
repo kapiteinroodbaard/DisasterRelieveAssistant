@@ -123,13 +123,18 @@ object AddressIndex {
 
     private fun row(c: android.database.Cursor) = Address(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getDouble(4), c.getDouble(5))
 
+    /** Staat er een actief kaartpakket met adresindex op dit toestel? */
+    fun available(repo: Repository): Boolean = runCatching { databases(repo).isNotEmpty() }.getOrDefault(false)
+
     /** Zoekt op straat, huisnummer, postcode en plaats (prefixen), bijv. "kerkstr 12". */
-    fun search(repo: Repository, text: String, limit: Int = 30): List<Address> {
+    fun search(repo: Repository, text: String, limit: Int = 30): List<Address> = search(databases(repo), text, limit)
+
+    fun search(dbs: List<SQLiteDatabase>, text: String, limit: Int = 30): List<Address> {
         val tokens = text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
         if (tokens.isEmpty()) return emptyList()
         val match = tokens.joinToString(" ") { "$it*" }
         val out = LinkedHashMap<String, Address>()
-        for (db in databases(repo)) {
+        for (db in dbs) {
             db.rawQuery(
                 "SELECT street, number, postcode, city, lat, lon FROM addr WHERE id IN (SELECT rowid FROM addr_fts WHERE content MATCH ?) LIMIT ?",
                 arrayOf(match, (limit * 3).toString()),

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.core.domain.Labels
+import org.disasterrelieveassistant.core.domain.Person
 import org.disasterrelieveassistant.core.domain.StatusRequest
 import org.disasterrelieveassistant.core.domain.Task
 import org.disasterrelieveassistant.core.domain.TaskStatus
@@ -169,7 +170,7 @@ fun TaskRow(state: CommunityState, t: Task, showHelpers: Boolean = false, dimmed
                 Text(
                     listOfNotNull(
                         Labels.taskKind(t.kind),
-                        group?.let { "Groep $it" },
+                        group?.let { Person.groupLabel(it) },
                         Labels.taskStatus(t.status),
                         "${t.helpers.size}/${t.maxHelpers}" + when { t.isOverbooked -> " – overboekt"; dimmed && t.isFull -> " – vol"; else -> "" },
                     ).joinToString(" · "),

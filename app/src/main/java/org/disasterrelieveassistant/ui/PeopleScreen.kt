@@ -121,7 +121,7 @@ fun PeopleFilterPanel(state: CommunityState) {
         ChipRow {
             Text("Groep", style = MaterialTheme.typography.labelMedium)
             state.people.values.map { it.group }.distinct().sorted().forEach { g ->
-                FilterChip(f.group == g, { set(f.copy(group = if (f.group == g) null else g)) }, { Text("$g") })
+                FilterChip(f.group == g, { set(f.copy(group = if (f.group == g) null else g)) }, { Text(if (g == Person.NO_GROUP) "Zonder groep" else "$g") })
             }
             FilterChip(f.vulnerable, { set(f.copy(vulnerable = !f.vulnerable)) }, { Text("Kwetsbaar") })
             FilterChip(f.helper, { set(f.copy(helper = !f.helper)) }, { Text("Hulpverlener") })
@@ -238,7 +238,7 @@ fun PersonRow(state: CommunityState, p: Person, onClick: () -> Unit) {
             Column {
                 val health = if (p.health == Health.UNKNOWN) "Gezondheid onbekend" else Labels.health(p.health)
                 val where = if (p.whereabouts.kind == WhereaboutsKind.UNKNOWN) "verblijf onbekend" else whereaboutsText(state, p.whereabouts)
-                Text("$health · $where · Groep ${p.group}", maxLines = 2)
+                Text("$health · $where · ${p.groupLabel}", maxLines = 2)
                 if (p.openNeeds.isNotEmpty()) Text(
                     "Nodig: " + p.openNeeds.joinToString { Labels.need(it.category).lowercase() },
                     color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, maxLines = 1,
@@ -349,6 +349,7 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
             }
             Text("Groep", style = MaterialTheme.typography.titleSmall)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(group == Person.NO_GROUP, { group = Person.NO_GROUP; customGroup = "" }, { Text("geen") })
                 (1..12).forEach { g -> FilterChip(group == g, { group = g }, { Text("$g") }) }
                 OutlinedTextField(
                     customGroup, { customGroup = it.filter(Char::isDigit).take(3); customGroup.toIntOrNull()?.let { g -> group = g } },

@@ -248,7 +248,7 @@ object Projector {
                     val p = MPerson(b.personId, b.givenName.trim(), b.familyName.trim(), b.group, b.vulnerabilities, b.address?.key, e.hlc, e.author)
                     b.address?.let { touch(it) }
                     people[p.id] = p
-                    note(p, e, "toegevoegd (Groep ${b.group}" + (b.address?.let { ", ${addresses[it.key]!!.label}" } ?: "") + ")")
+                    note(p, e, "toegevoegd (${Person.groupLabel(b.group)}" +(b.address?.let { ", ${addresses[it.key]!!.label}" } ?: "") + ")")
                     b.address?.let { ensureStatusTask(it.key, p, e) }
                 }
                 is PersonDetailsSet -> people[b.personId]?.let { p ->

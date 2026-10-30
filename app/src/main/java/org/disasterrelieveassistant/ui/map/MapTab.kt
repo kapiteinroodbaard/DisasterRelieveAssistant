@@ -79,6 +79,8 @@ import org.disasterrelieveassistant.map.AddressIndex
 import org.disasterrelieveassistant.map.MapPackages
 import org.disasterrelieveassistant.map.PlaceSearch
 import org.disasterrelieveassistant.ui.PeopleFilterPanel
+import org.disasterrelieveassistant.ui.ContactImportHolder
+import org.disasterrelieveassistant.ui.pinnedImportAddress
 import org.disasterrelieveassistant.ui.LocalDarkTheme
 import org.disasterrelieveassistant.ui.PeopleFilterHolder
 import org.disasterrelieveassistant.ui.SHELTER_KINDS
@@ -217,6 +219,18 @@ fun MapTab(repo: Repository, nav: Nav) {
                 Card { Text(if (state.activeMapPackages.any { it.event.addresses != null }) "Geen adres gevonden" else "Geen adresindex: download een kaartpakket", Modifier.padding(12.dp)) }
             }
             if (showFilters) Card(Modifier.padding(top = 4.dp)) { PeopleFilterPanel(state) }
+            ContactImportHolder.pinFor?.let { row ->
+                // Prikmodus van de contactimport (spec people "Controlelijst bij importeren").
+                Card(Modifier.padding(top = 4.dp)) {
+                    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Houd de kaart lang ingedrukt op de woning van ${row.entry.givenName} ${row.entry.familyName}".trim(),
+                            Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(onClick = { ContactImportHolder.pinFor = null; nav.back() }) { Text("Annuleren") }
+                    }
+                }
+            }
             if (state.activeMapPackages.isEmpty()) {
                 Card(Modifier.padding(top = 4.dp)) {
                     Text(
@@ -248,7 +262,29 @@ fun MapTab(repo: Repository, nav: Nav) {
         ) { Icon(Icons.Default.MyLocation, "Mijn locatie") }
     }
 
-    longPress?.let { ll ->
+    val pinFor = ContactImportHolder.pinFor
+    if (pinFor != null) longPress?.let { ll ->
+        var label by remember(ll) { mutableStateOf(pinFor.entry.homeAddress ?: AddressIndex.nearestLabel(repo, ll.latitude, ll.longitude) ?: "") }
+        AlertDialog(
+            onDismissRequest = { longPress = null },
+            title = { Text("Adres van ${pinFor.entry.givenName} ${pinFor.entry.familyName}".trim()) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AddressIndex.nearestLabel(repo, ll.latitude, ll.longitude)?.let { Text("In de buurt: $it", style = MaterialTheme.typography.bodySmall) }
+                    OutlinedTextField(label, { label = it }, label = { Text("Adres of naam van de plek") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ContactImportHolder.resolve(repo, pinFor, pinnedImportAddress(pinFor, label, ll.latitude, ll.longitude))
+                    ContactImportHolder.pinFor = null
+                    longPress = null
+                    nav.back()
+                }) { Text("Hier woont het") }
+            },
+            dismissButton = { TextButton(onClick = { longPress = null }) { Text("Annuleren") } },
+        )
+    } else longPress?.let { ll ->
         val isAdmin = repo.me?.let { state.isAdmin(it) } == true
         AlertDialog(
             onDismissRequest = { longPress = null },

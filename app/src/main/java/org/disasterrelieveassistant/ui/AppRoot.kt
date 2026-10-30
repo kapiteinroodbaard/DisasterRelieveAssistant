@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Info
@@ -88,6 +89,7 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         Screen.Weather -> WeatherScreen(repo, nav)
         Screen.Sync -> SyncScreen(repo, nav, requestPermissions)
         Screen.MapPackages -> MapPackagesScreen(repo, nav)
+        Screen.ContactImport -> ContactImportScreen(repo, nav)
         Screen.ShareApp -> ShareAppScreen(nav)
         Screen.Settings -> SettingsScreen(repo, nav)
         Screen.Help -> HelpScreen(nav)
@@ -172,7 +174,7 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                     Tab.MAP -> MapTab(repo, nav)
                     Tab.TASKS -> TasksTab(repo, nav)
                     Tab.PEOPLE -> PeopleTab(repo, nav)
-                    Tab.MORE -> MoreTab(nav)
+                    Tab.MORE -> MoreTab(nav, me?.let { state.isAdmin(it) } == true)
                 }
             }
         }
@@ -182,12 +184,13 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
 private data class MoreItem(val label: String, val sub: String, val icon: ImageVector, val screen: Screen)
 
 @Composable
-private fun MoreTab(nav: Nav) {
-    val items = listOf(
+private fun MoreTab(nav: Nav, isAdmin: Boolean) {
+    val items = listOfNotNull(
         MoreItem("Hulpverleners", "Wie de app gebruikt: toelaten, rollen", Icons.Default.Groups, Screen.Members),
         MoreItem("Weer", "Verwachting, waarschuwingen, zon", Icons.Default.Cloud, Screen.Weather),
         MoreItem("Synchronisatie", "Status, peers, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
         MoreItem("Kaartpakketten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
+        if (isAdmin) MoreItem("Mensen importeren", "Leden uit je contacten, vooraf voorbereiden", Icons.Default.Contacts, Screen.ContactImport) else null,
         MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
         MoreItem("Instellingen", "Locatie, verbindingen, weergave", Icons.Default.Settings, Screen.Settings),
         MoreItem("Hulp en voorbereiding", "Checklist router, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),

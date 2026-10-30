@@ -20,6 +20,7 @@ data class PeopleFilter(
     /** Specifieke opvangplek (bij [whereabouts] MARKER). */
     val markerId: String? = null,
     val need: NeedCategory? = null,
+    /** Groepnummer, of [Person.NO_GROUP] voor "Zonder groep". */
     val group: Int? = null,
     val vulnerable: Boolean = false,
     /** Alleen personen die hulpverlener zijn (gekoppeld aan een lid). */

@@ -22,8 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import org.disasterrelieveassistant.core.domain.AddressKeys
 import org.disasterrelieveassistant.core.domain.CommunityState
+import org.disasterrelieveassistant.core.domain.IndexAddress
 import org.disasterrelieveassistant.core.domain.Labels
 import org.disasterrelieveassistant.core.domain.Person
 import org.disasterrelieveassistant.core.domain.Whereabouts
@@ -47,8 +47,9 @@ val WHEREABOUTS_ORDER = listOf(
 )
 
 /** Adres uit de offline adresindex als [AddressRef] (design D1). */
-fun org.disasterrelieveassistant.map.Address.toRef() =
-    AddressRef(AddressKeys.fromIndex(street, number, postcode, city), label, lat, lon)
+fun org.disasterrelieveassistant.map.Address.toRef() = toIndex().toRef()
+
+fun org.disasterrelieveassistant.map.Address.toIndex() = IndexAddress(street, number, postcode, city, lat, lon)
 
 /** Kort label voor een knop; de volledige tekst staat boven de knoppen. */
 fun whereaboutsButton(w: WhereaboutsKind) = if (w == WhereaboutsKind.AWAY_UNKNOWN) "Weg" else Labels.whereabouts(w)

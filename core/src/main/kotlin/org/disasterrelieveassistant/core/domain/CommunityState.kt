@@ -141,6 +141,7 @@ data class Person(
     val createdBy: String,
 ) {
     val name get() = NameParser.join(givenName, familyName)
+    val groupLabel get() = groupLabel(group)
     /** Gekoppeld aan een hulpverlener (gebruiker van de app). */
     val isHelper get() = linkedMember != null
     val openNeeds get() = needs.filter { it.open }
@@ -154,6 +155,16 @@ data class Person(
             health == Health.UNKNOWN -> Severity.UNKNOWN
             else -> Severity.OK
         }
+
+    companion object {
+        /**
+         * Groep 0 betekent "geen groep" (spec people). Het veld blijft een verplichte Int in de events, zodat oudere
+         * versies personen zonder groep blijven lezen.
+         */
+        const val NO_GROUP = 0
+
+        fun groupLabel(group: Int) = if (group == NO_GROUP) "Geen groep" else "Groep $group"
+    }
 }
 
 /** Bewoondheid van een adres, afgeleid uit het verblijf van de bewoners (spec households). */

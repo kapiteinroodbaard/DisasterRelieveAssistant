@@ -29,6 +29,7 @@ sealed interface Screen {
     data object Weather : Screen
     data object Sync : Screen
     data object MapPackages : Screen
+    data object ContactImport : Screen
     data object ShareApp : Screen
     data object Settings : Screen
     data object Help : Screen

@@ -78,7 +78,7 @@ fun SelfSetupScreen(repo: Repository, nav: Nav) {
                             Text(p.name, style = MaterialTheme.typography.titleMedium)
                             Hint(
                                 listOfNotNull(
-                                    "Groep ${p.group}",
+                                    p.groupLabel,
                                     p.address?.label ?: "geen woonadres",
                                     if (p.health != Health.UNKNOWN) Labels.health(p.health) else null,
                                 ).joinToString(" · "),

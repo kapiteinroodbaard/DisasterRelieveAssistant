@@ -47,6 +47,7 @@ class Repository(private val context: Context) {
     val events by lazy { SqlEventStore(db) }
     val locations by lazy { SqlLocationStore(db) }
     val blobs by lazy { FileBlobStore(File(context.filesDir, "blobs")) }
+    val importMemory by lazy { ImportMemory(File(context.filesDir, "contact-import.json")) }
     val clock = HlcClock()
 
     private val _identity = MutableStateFlow(loadIdentity())
@@ -91,7 +92,7 @@ class Repository(private val context: Context) {
         val cleared = s.dataClearedAt?.toString()
         if (cleared != null && cleared != prefs.getString("cleaned_after", null)) {
             prefs.edit().putString("cleaned_after", cleared).apply()
-            scope.launch(Dispatchers.IO) { collectGarbage() }
+            scope.launch(Dispatchers.IO) { collectGarbage(); importMemory.clear() }
         }
     }
 

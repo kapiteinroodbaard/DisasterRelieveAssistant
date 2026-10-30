@@ -4,6 +4,7 @@ import org.disasterrelieveassistant.core.crypto.Identity
 import org.disasterrelieveassistant.core.domain.AddressKeys
 import org.disasterrelieveassistant.core.domain.NameParser
 import org.disasterrelieveassistant.core.domain.Occupancy
+import org.disasterrelieveassistant.core.domain.Person
 import org.disasterrelieveassistant.core.domain.Projector
 import org.disasterrelieveassistant.core.domain.Severity
 import org.disasterrelieveassistant.core.domain.TaskKind
@@ -102,6 +103,30 @@ class PeopleTest {
         val template = events.last()
         events += template.copy(type = "house_created", body = """{"type":"house_created","houseId":"h","lat":1.0,"lon":2.0,"address":"x","group":1,"persons":[]}""")
         assertEquals(setOf("piet", "ria"), state().people.keys)
+    }
+
+    // --- import-contacts 1: groep optioneel ---
+
+    @Test
+    fun `persoon zonder groep en later een groep`() {
+        emit(admin, PersonAdded("anna", "Anna", "de Vries", Person.NO_GROUP, address = kerkstraat))
+        val anna = state().people["anna"]!!
+        assertEquals(Person.NO_GROUP, anna.group)
+        assertEquals("Geen groep", anna.groupLabel)
+        assertEquals("toegevoegd (Geen groep, Kerkstraat 4, Stadje)", anna.history.single().text)
+
+        emit(admin, PersonDetailsSet("anna", "Anna", "de Vries", 2))
+        assertEquals("Groep 2", state().people["anna"]!!.groupLabel)
+    }
+
+    @Test
+    fun `persoon zonder groep blijft leesbaar in het bestaande eventformaat`() {
+        val body = PersonAdded("anna", "Anna", "de Vries", Person.NO_GROUP)
+        val json = EventCodec.encodeBody(body)
+        assertTrue(json.contains("\"group\":0"))
+        assertEquals(body, EventCodec.decodeBody(json))
+        // Zoals een 2.x-toestel het event ontvangt en weer leest.
+        assertEquals(body, EventCodec.decodeBody("""{"type":"person_added","personId":"anna","givenName":"Anna","familyName":"de Vries","group":0}"""))
     }
 
     // --- 2.2 adressleutel ---

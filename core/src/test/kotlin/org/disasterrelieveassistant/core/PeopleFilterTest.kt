@@ -2,6 +2,7 @@ package org.disasterrelieveassistant.core
 
 import org.disasterrelieveassistant.core.crypto.Identity
 import org.disasterrelieveassistant.core.domain.PeopleFilter
+import org.disasterrelieveassistant.core.domain.Person
 import org.disasterrelieveassistant.core.domain.PeopleFilter.ContactFilter
 import org.disasterrelieveassistant.core.domain.Projector
 import org.disasterrelieveassistant.core.event.AddressRef
@@ -64,6 +65,14 @@ class PeopleFilterTest {
         assertEquals(listOf("Piet"), names(PeopleFilter(group = 3, contact = ContactFilter.STALE, contactHours = 12)))
         assertEquals(listOf("Tom"), names(PeopleFilter(contact = ContactFilter.NEVER)))
         assertEquals(listOf("Piet", "Ria", "Tom", "Ali"), names(PeopleFilter(contact = ContactFilter.STALE, contactHours = 1)))
+    }
+
+    @Test
+    fun `wie heeft nog geen groep`() {
+        emit(PersonAdded("anna", "Anna", "de Vries", Person.NO_GROUP))
+        emit(PersonAdded("kees", "Kees", "Bakker", Person.NO_GROUP))
+        assertEquals(listOf("Kees", "Anna"), names(PeopleFilter(group = Person.NO_GROUP)))
+        assertEquals(listOf("Tom"), names(PeopleFilter(group = 5)))
     }
 
     @Test

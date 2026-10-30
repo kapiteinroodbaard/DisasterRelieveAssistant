@@ -74,7 +74,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = severityColor(p.severity).copy(alpha = 0.15f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(p.name, style = MaterialTheme.typography.headlineSmall)
-                    Text("Groep ${p.group}" + (p.linkedMember?.let { " · hulpverlener ${state.memberName(it)}" } ?: ""))
+                    Text(p.groupLabel + (p.linkedMember?.let { " · hulpverlener ${state.memberName(it)}" } ?: ""))
                     if (p.address != null) Text(
                         p.address!!.label, color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clickable { nav.go(Screen.AddressDetail(p.address!!.key)) },
@@ -215,7 +215,7 @@ private fun LinkSection(repo: Repository, state: org.disasterrelieveassistant.co
 private fun DetailsDialog(p: Person, onDismiss: () -> Unit, onOk: (String, String, Int, List<String>) -> Unit) {
     var given by remember { mutableStateOf(p.givenName) }
     var family by remember { mutableStateOf(p.familyName) }
-    var group by remember { mutableStateOf(p.group.toString()) }
+    var group by remember { mutableStateOf(if (p.group == Person.NO_GROUP) "" else p.group.toString()) }
     var vulns by remember { mutableStateOf(p.vulnerabilities.joinToString(", ")) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -224,13 +224,13 @@ private fun DetailsDialog(p: Person, onDismiss: () -> Unit, onOk: (String, Strin
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(given, { given = it }, label = { Text("Voornaam") }, singleLine = true)
                 OutlinedTextField(family, { family = it }, label = { Text("Familienaam") }, singleLine = true)
-                OutlinedTextField(group, { group = it.filter(Char::isDigit).take(3) }, label = { Text("Groep") }, singleLine = true)
+                OutlinedTextField(group, { group = it.filter(Char::isDigit).take(3) }, label = { Text("Groep (leeg = geen groep)") }, singleLine = true)
                 OutlinedTextField(vulns, { vulns = it }, label = { Text("Kwetsbaarheden (met komma's)") })
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onOk(given.trim(), family.trim(), group.toIntOrNull() ?: p.group, vulns.split(',').map { it.trim() }.filter { it.isNotEmpty() }) },
+                onClick = { onOk(given.trim(), family.trim(), group.toIntOrNull() ?: Person.NO_GROUP, vulns.split(',').map { it.trim() }.filter { it.isNotEmpty() }) },
                 enabled = given.isNotBlank() || family.isNotBlank(),
             ) { Text("Opslaan") }
         },
