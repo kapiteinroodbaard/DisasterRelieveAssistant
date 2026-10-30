@@ -5,76 +5,78 @@ Houdt bij waar leden van de gemeenschap wonen en hoe het met hen gaat: huizen op
 
 ## Requirements
 
-### Requirement: Huis toevoegen
-Elk lid SHALL een huis kunnen toevoegen met een locatie op de kaart, een adres, een groep (Groep 1, Groep 2, ...) en één of meer bewoners. Bewoners SHALL ingevoerd worden met één veld voor de familienaam en een apart veld per voornaam (er verschijnt steeds een nieuw leeg voornaamveld); bij een nieuwe bewoner van een bestaand huis SHALL de familienaam van het huishouden voorgevuld zijn. Voornaam en familienaam SHALL ook achteraf apart te wijzigen zijn. De laatst gekozen groep SHALL als standaard worden voorgesteld.
-
-#### Scenario: Snel een huis invoeren
-- **WHEN** een lid op de kaart tikt, Groep 3 kiest, als familienaam "Jansen" en als voornamen "Piet", "Ria" en "Tom" invoert
-- **THEN** bestaat er een huis in Groep 3 met drie bewoners met achternaam Jansen
-
-### Requirement: Huisscherm voor gebruik onder stress
-Het huisscherm SHALL bovenaan tonen om welke familie, welk adres en welke groep het gaat, in de ernstkleur van het huis, met wanneer en door wie er laatst contact was. Daaronder SHALL het scherm genummerde stappen tonen: (1) veiligheid van het huis, (2) gezondheid per bewoner, (3) hulpvragen, (4) contact vastleggen. Alle keuzes voor veiligheid en gezondheid SHALL tegelijk zichtbaar zijn als grote knoppen, waarbij de gekozen optie gevuld is in zijn statuskleur. Bijzonderheden van een bewoner SHALL opvallend getoond worden. Foto's, hulpaanbod, groep wijzigen en de tijdlijn SHALL ingeklapt onderaan staan.
-
-#### Scenario: Snel de status van een huis vastleggen
-- **WHEN** een hulpverlener bij een huis aankomt en het huisscherm opent
-- **THEN** kan hij zonder te scrollen binnen een rij of een menu te openen de veiligheid en per bewoner de gezondheid kiezen en daarna met één knop het contact vastleggen
-
-### Requirement: Huisstatus
-Elk huis SHALL een veiligheidsstatus hebben (onbekend, geëvacueerd, veilig, onveilig) en een laatste contact (datum, tijd en door wie). Een nieuw huis SHALL de veiligheidsstatus onbekend hebben.
-
-#### Scenario: Status bijwerken na bezoek
-- **WHEN** een hulpverlener na een bezoek de veiligheidsstatus op onveilig zet
-- **THEN** toont het huis veiligheidsstatus onveilig met het laatste contact op dat moment door die hulpverlener
-
-### Requirement: Gezondheidsstatus per persoon
-Elke bewoner SHALL een gezondheidsstatus hebben: onbekend, gezond, lichtgewond, zwaargewond, overleden of vermist. Een bewoner SHALL een vrij tekstveld voor bijzonderheden hebben (bv. rolstoel, insuline).
-
-#### Scenario: Gezin met één gewonde
-- **WHEN** een hulpverlener bij een gezin van drie de vader op zwaargewond en de anderen op gezond zet
-- **THEN** toont het huis per bewoner de juiste gezondheidsstatus
-
-### Requirement: Hulpvragen en hulpaanbod
-Een huis SHALL nul of meer hulpvragen en nul of meer hulpaanbiedingen kunnen hebben, elk als vrij invulbaar tekstveld. Elke hulpvraag SHALL als afzonderlijke taak bij de coordinator binnenkomen.
-
-#### Scenario: Hulpvraag registreren
-- **WHEN** een hulpverlener bij een huis de hulpvraag "Water nodig voor 3 personen" toevoegt
-- **THEN** verschijnt er een nieuwe taak voor dat huis in het overzicht van de coordinator
-
-#### Scenario: Hulpaanbod registreren
-- **WHEN** een hulpverlener bij een huis het hulpaanbod "Onderdak voor 2 personen, heeft aggregaat" invoert
-- **THEN** is dat aanbod na synchronisatie bij het huis zichtbaar en ontstaat er geen taak
-
-### Requirement: Foto's bij een huis
-Bij een huis SHALL foto's toegevoegd kunnen worden die gesynchroniseerd en op volledig scherm vergroot bekeken kunnen worden.
-
-#### Scenario: Foto van ingestort huis
-- **WHEN** een hulpverlener een foto bij een huis toevoegt
-- **THEN** kunnen andere leden na synchronisatie de foto bij dat huis zien en vergroten
-
-### Requirement: Huis op de kaart
-Huizen SHALL op de kaart worden getoond met een klein huisicoon, in een kleur die de meest ernstige status van het huis en zijn bewoners weergeeft.
-
-#### Scenario: Huis met vermiste bewoner
-- **WHEN** een bewoner van een huis op vermist staat
-- **THEN** toont het huis-icoon op de kaart die ernstige status
-
 ### Requirement: Statusgeschiedenis
-Van elk huis en elke bewoner SHALL de geschiedenis van statuswijzigingen zichtbaar zijn met tijdstip en auteur.
+Van elk adres SHALL de geschiedenis zichtbaar zijn van wijzigingen aan het pand en van de bewoners, met tijdstip en auteur.
 
 #### Scenario: Tijdlijn bekijken
-- **WHEN** een gebruiker de geschiedenis van een huis opent
-- **THEN** ziet hij alle statuswijzigingen in tijdsvolgorde met wie ze maakte
+- **WHEN** een gebruiker de geschiedenis van een adres opent
+- **THEN** ziet hij de wijzigingen aan het pand en aan zijn bewoners in tijdsvolgorde met wie ze maakte
 
-### Requirement: Filteren voor de coordinator
-De coordinator SHALL huizen op de kaart en in lijsten kunnen filteren op groep, veiligheidsstatus, gezondheidsstatus en open hulpvragen.
+### Requirement: Adresbezoek voor gebruik onder stress
+Het adresscherm SHALL bovenaan tonen om welk adres en welke familie(s) het gaat, in de ernstkleur van het adres, met de bewoondheid en het laatste contact met een van de bewoners. Daaronder SHALL het scherm genummerde stappen tonen: (1) veiligheid van het pand, (2) per bewoner contact, gezondheid en verblijf, (3) behoeften per bewoner, (4) bezoek afronden. Alle keuzes voor veiligheid, gezondheid en verblijf SHALL tegelijk zichtbaar zijn als grote knoppen, waarbij de gekozen optie gevuld is in zijn statuskleur. Kwetsbaarheden van een bewoner SHALL opvallend getoond worden. Foto's van het pand en de tijdlijn SHALL ingeklapt onderaan staan.
 
-#### Scenario: Filter op groep en status
-- **WHEN** de coordinator filtert op Groep 3 en status onbekend
-- **THEN** ziet hij alleen huizen in Groep 3 met onbekende status
+#### Scenario: Snel de status van een adres vastleggen
+- **WHEN** een hulpverlener bij een adres aankomt en het adresscherm opent
+- **THEN** kan hij zonder te scrollen binnen een rij of een menu te openen de veiligheid en per bewoner de gezondheid en het verblijf kiezen en daarna met één knop het bezoek afronden
 
-### Requirement: Mogelijke dubbele huizen
-Als twee huizen binnen enkele meters van elkaar in dezelfde groep liggen SHALL de coordinator een signaal krijgen en de huizen kunnen samenvoegen, waarbij bewoners, statussen, hulpvragen, foto's en geschiedenis behouden blijven.
+#### Scenario: Bezoek afronden legt contact vast
+- **WHEN** een hulpverlener het bezoek afrondt nadat hij Piet en Ria heeft gezien
+- **THEN** hebben Piet en Ria laatste contact zojuist door die hulpverlener, en bewoners voor wie hij "niet aangetroffen" koos niet
 
-#### Scenario: Twee verkenners voeren hetzelfde huis in
-- **WHEN** twee hulpverleners offline hetzelfde huis invoeren en daarna synchroniseren
-- **THEN** krijgt de coordinator een signaal "mogelijk dubbel" en kan hij de twee samenvoegen tot één huis
+### Requirement: Veiligheid van het pand
+Elk adres SHALL een veiligheidsstatus van het pand hebben (onbekend, veilig, onveilig). Een nieuw adres SHALL veiligheid onbekend hebben. De veiligheid gaat over het gebouw; "geëvacueerd" is geen pandstatus meer maar volgt uit het verblijf van de bewoners.
+
+#### Scenario: Pand onveilig
+- **WHEN** een hulpverlener bij Kerkstraat 4 de veiligheid op onveilig zet
+- **THEN** toont het adres pand onveilig en blijven verblijf en gezondheid van de bewoners ongewijzigd
+
+### Requirement: Foto's bij een adres
+Bij een adres SHALL foto's van het pand toegevoegd kunnen worden die gesynchroniseerd en op volledig scherm vergroot bekeken kunnen worden.
+
+#### Scenario: Foto van ingestort pand
+- **WHEN** een hulpverlener een foto bij een adres toevoegt
+- **THEN** kunnen andere leden na synchronisatie de foto bij dat adres zien en vergroten
+
+### Requirement: Adres op de kaart
+Een adres SHALL op de kaart verschijnen zodra minstens één persoon er als woonadres naar verwijst, en verdwijnen zodra er niemand meer woont. Het icoon SHALL de bewoondheid tonen, het aantal mensen dat er nu aanwezig is, en een kleur die de ernstigste zorg van de bewoners en het pand weergeeft.
+
+#### Scenario: Adres ontstaat met de eerste bewoner
+- **WHEN** voor Tom het woonadres Dorpsweg 12 wordt gekozen en er nog niemand anders woont
+- **THEN** verschijnt er een icoon op Dorpsweg 12 zonder dat iemand een pin heeft geplaatst
+
+#### Scenario: Laatste bewoner verhuist
+- **WHEN** Tom een ander woonadres krijgt
+- **THEN** verdwijnt het icoon op Dorpsweg 12
+
+#### Scenario: Bewoner vermist
+- **WHEN** een bewoner van een adres op vermist staat
+- **THEN** toont het adresicoon die ernstige status
+
+### Requirement: Adres als eigenschap van een persoon
+Een woonadres SHALL gekozen worden uit de offline adresindex, of, als het daar niet in staat, eenmalig op de kaart geprikt worden met een vrij label. Medebewoners SHALL "zelfde adres als" een bestaande persoon kunnen kiezen. Personen die hetzelfde adres uit de index kiezen SHALL automatisch op hetzelfde adres wonen, ook als ze op verschillende toestellen zijn ingevoerd.
+
+#### Scenario: Twee toestellen, hetzelfde adres
+- **WHEN** twee hulpverleners offline elk een bewoner invoeren met adres "Kerkstraat 4" uit de adresindex en daarna synchroniseren
+- **THEN** is er één adres Kerkstraat 4 met beide bewoners en één icoon op de kaart
+
+#### Scenario: Adres niet in de index
+- **WHEN** een boerderij niet in de adresindex staat en de coordinator het punt op de kaart prikt met label "Hoeve De Linde"
+- **THEN** kunnen medebewoners via "zelfde adres als" op hetzelfde adres worden gezet
+
+### Requirement: Bewoondheid van een adres
+De bewoondheid van een adres SHALL worden afgeleid uit het verblijf van de bewoners: bewoond (minstens één persoon thuis of bij iemand op dit adres), verlaten (van alle bewoners bekend dat ze elders of weg zijn), deels bekend (sommigen thuis of weg, van anderen onbekend) of onbekend (van niemand bekend). Personen die bij een bewoner van dit adres verblijven SHALL meetellen als aanwezig.
+
+#### Scenario: Verlaten woning
+- **WHEN** Piet in de sporthal verblijft en Ria bij haar zus
+- **THEN** is Kerkstraat 4 verlaten met 0 aanwezigen
+
+#### Scenario: Logeerders
+- **WHEN** Piet en Ria thuis zijn en Tom bij Ria verblijft
+- **THEN** is Kerkstraat 4 bewoond met 3 aanwezigen
+
+### Requirement: Adrespositie corrigeren
+Een lid SHALL de positie of het label van een adres kunnen corrigeren; de correctie SHALL gelden voor alle bewoners van dat adres.
+
+#### Scenario: Pin staat aan de verkeerde kant van de straat
+- **WHEN** een hulpverlener de positie van Kerkstraat 4 verplaatst
+- **THEN** staat het icoon voor alle bewoners op de nieuwe positie
