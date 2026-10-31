@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -30,6 +31,7 @@ import org.disasterrelieveassistant.core.crypto.hexToBytes
 import org.disasterrelieveassistant.core.crypto.toHex
 import org.disasterrelieveassistant.sync.engine.AwareRoles
 import org.disasterrelieveassistant.sync.engine.PeerAdvert
+import org.disasterrelieveassistant.sync.engine.ReattachPolicy
 import org.disasterrelieveassistant.sync.engine.Transport
 import org.disasterrelieveassistant.sync.engine.TransportKind
 import org.disasterrelieveassistant.sync.engine.TransportListener
@@ -92,8 +94,12 @@ class WifiAwareTransport(
     /** Peers met een lagere tag (die ons bellen), per node-tag: krijgen "P" als onze digest verandert. */
     private val callers = HashMap<String, PeerHandle>() // alleen op de Aware-handler
 
-    /** Initiator: wachten op "R" per peer (handle van het abonnement). */
-    private val readyWaiters = ConcurrentHashMap<PeerHandle, CompletableDeferred<Unit>>()
+    /** Initiator: wachten op "R" per peer (handle van het abonnement); false als de "C" niet verzonden kon worden. */
+    private val readyWaiters = ConcurrentHashMap<PeerHandle, CompletableDeferred<Boolean>>()
+
+    /** Openstaande "C"-berichten per message-id, om een mislukte verzending aan de wachtende peer te koppelen. */
+    private val connectMessages = ConcurrentHashMap<Int, PeerHandle>()
+    private val messageIds = AtomicInteger()
 
     /** Responder: hooguit één openstaande aanvraag per peer (handle van de publicatie). */
     private val responders = ConcurrentHashMap<PeerHandle, ServerSocket>()
@@ -108,8 +114,20 @@ class WifiAwareTransport(
         }
     }
 
-    /** Opeenvolgende mislukte verbindingen; bij [REATTACH_AFTER] wordt Aware opnieuw gekoppeld (design D7). */
-    private val failures = AtomicInteger()
+    /** Wanneer opnieuw koppelen (change aware-per-peer-recovery): per peer, met rustperiode, niet tijdens verbindingen. */
+    private val policy = ReattachPolicy()
+
+    /** Aware-verbindingen die nog niet gesloten zijn. */
+    private val openConnections = AtomicInteger()
+
+    /** Verbinding die meetelt in [openConnections] zolang hij open is. */
+    private fun tracked(input: java.io.InputStream, output: java.io.OutputStream, onClose: () -> Unit): Connection {
+        openConnections.incrementAndGet()
+        return StreamConnection("Wi-Fi Aware", input, output) {
+            openConnections.decrementAndGet()
+            onClose()
+        }
+    }
 
     override fun start(listener: TransportListener) {
         this.listener = listener
@@ -139,8 +157,10 @@ class WifiAwareTransport(
         handler.post { known.clear(); callers.clear() }
         readyWaiters.values.forEach { it.cancel() }
         readyWaiters.clear()
+        connectMessages.clear()
         responders.values.forEach { runCatching { it.close() } }
         responders.clear()
+        (lingeringOut.keys + lingeringIn.keys).toSet().forEach { releaseNow(lingeringOut, it); releaseNow(lingeringIn, it) }
         runCatching { publish?.close() }
         runCatching { subscribe?.close() }
         runCatching { session?.close() }
@@ -152,9 +172,9 @@ class WifiAwareTransport(
      * Zelfherstel: peer-handles worden ongeldig als Aware zijn MAC-adres wisselt, en dan mislukt elke poging. Opnieuw
      * koppelen geeft nieuwe sessies en een verse ontdekking, zoals een herstart van de inzet.
      */
-    private fun reattach() {
+    private fun reattach(reason: String) {
         if (listener == null) return
-        log("Wi-Fi Aware: opnieuw koppelen na $REATTACH_AFTER mislukte pogingen")
+        log("Wi-Fi Aware: opnieuw koppelen ($reason)")
         detach()
         handler.post { attach() }
     }
@@ -213,7 +233,12 @@ class WifiAwareTransport(
                     text.startsWith(POKE_MSG) && text.length >= 1 + 16 + 12 -> onPoke(text.substring(1, 17), text.substring(17, 29))
                 }
             }
-            override fun onMessageSendFailed(messageId: Int) = log("Wi-Fi Aware: antwoord niet verzonden")
+            override fun onMessageSendFailed(messageId: Int) {
+                log("Wi-Fi Aware: antwoord niet verzonden")
+                if (policy.replyFailed(System.currentTimeMillis(), openConnections.get())) reattach("antwoorden komen niet aan")
+            }
+
+            override fun onMessageSendSucceeded(messageId: Int) = policy.replyOk()
             override fun onSessionTerminated() { log("Wi-Fi Aware: publicatie beëindigd"); publish = null }
         }, handler)
     }
@@ -255,10 +280,15 @@ class WifiAwareTransport(
             }
 
             override fun onMessageReceived(peer: PeerHandle, message: ByteArray) {
-                if (String(message) == READY_MSG) readyWaiters.remove(peer)?.complete(Unit)
+                if (String(message) == READY_MSG) readyWaiters.remove(peer)?.complete(true)
             }
 
-            override fun onMessageSendFailed(messageId: Int) = log("Wi-Fi Aware: bericht niet verzonden")
+            override fun onMessageSendSucceeded(messageId: Int) { connectMessages.remove(messageId) }
+
+            override fun onMessageSendFailed(messageId: Int) {
+                val peer = connectMessages.remove(messageId)
+                if (peer == null) log("Wi-Fi Aware: bericht niet verzonden") else readyWaiters[peer]?.complete(false)
+            }
             override fun onSessionTerminated() {
                 log("Wi-Fi Aware: abonnement beëindigd")
                 subscribe = null; known.clear(); callers.clear()
@@ -266,12 +296,36 @@ class WifiAwareTransport(
         }, handler)
     }
 
+    /** Datapaden die na een sessie nog even blijven staan, per peer; aparte lijsten voor bellen en antwoorden. */
+    private val lingeringOut = ConcurrentHashMap<PeerHandle, Pair<ConnectivityManager.NetworkCallback, Runnable>>()
+    private val lingeringIn = ConcurrentHashMap<PeerHandle, Pair<ConnectivityManager.NetworkCallback, Runnable>>()
+
     /**
      * Datapad pas na [LINGER_MS] vrijgeven: wie als eerste klaar is, breekt anders de verbinding af terwijl de ander de
      * sessie nog afsluit ("Software caused connection abort").
      */
-    private fun releaseLater(cb: ConnectivityManager.NetworkCallback) {
-        handler.postDelayed({ runCatching { connectivity.unregisterNetworkCallback(cb) } }, LINGER_MS)
+    private fun releaseLater(
+        lingering: ConcurrentHashMap<PeerHandle, Pair<ConnectivityManager.NetworkCallback, Runnable>>,
+        peer: PeerHandle,
+        cb: ConnectivityManager.NetworkCallback,
+    ) {
+        val release = Runnable {
+            lingering.remove(peer)
+            runCatching { connectivity.unregisterNetworkCallback(cb) }
+        }
+        lingering.put(peer, cb to release)?.let { (old, task) -> handler.removeCallbacks(task); runCatching { connectivity.unregisterNetworkCallback(old) } }
+        handler.postDelayed(release, LINGER_MS)
+    }
+
+    /**
+     * Een nieuwe verbinding met dezelfde peer: het nog staande datapad meteen vrijgeven. Anders koppelt Android de nieuwe
+     * aanvraag aan dat datapad, met de poort van de vorige sessie (ECONNREFUSED; change aware-per-peer-recovery, D3).
+     */
+    private fun releaseNow(lingering: ConcurrentHashMap<PeerHandle, Pair<ConnectivityManager.NetworkCallback, Runnable>>, peer: PeerHandle) {
+        lingering.remove(peer)?.let { (cb, task) ->
+            handler.removeCallbacks(task)
+            runCatching { connectivity.unregisterNetworkCallback(cb) }
+        }
     }
 
     /** Een peer die wij bellen meldt een nieuwe digest: meteen doorgeven, dan belt de engine bij de volgende ronde. */
@@ -291,6 +345,7 @@ class WifiAwareTransport(
             runCatching { p.sendMessage(peer, 0, READY_MSG.toByteArray()) }
             return
         }
+        releaseNow(lingeringIn, peer)
         val server = ServerSocket(0)
         responders[peer] = server
         val spec = WifiAwareNetworkSpecifier.Builder(p, peer)
@@ -305,8 +360,9 @@ class WifiAwareTransport(
             try {
                 server.soTimeout = 30_000
                 val s = server.accept()
-                listener?.onIncoming(StreamConnection("Wi-Fi Aware", s.getInputStream(), s.getOutputStream()) {
-                    s.close(); releaseLater(cb)
+                policy.replyOk()
+                listener?.onIncoming(tracked(s.getInputStream(), s.getOutputStream()) {
+                    s.close(); releaseLater(lingeringIn, peer, cb)
                 }, kind)
             } catch (e: Exception) {
                 runCatching { connectivity.unregisterNetworkCallback(cb) }
@@ -321,12 +377,11 @@ class WifiAwareTransport(
         val sub = subscribe ?: throw ConnectionClosed("Wi-Fi Aware niet actief")
         val peer = advert.handle as? PeerHandle ?: throw ConnectionClosed("geen Aware-peer")
         // Eerst moet de responder zijn aanvraag hebben klaarstaan; anders weigert het framework ons datapad.
-        val ready = CompletableDeferred<Unit>()
-        readyWaiters[peer] = ready
-        sub.sendMessage(peer, 0, CONNECT_MSG.toByteArray())
-        val confirmed = withTimeoutOrNull(READY_TIMEOUT_MS) { ready.await() } != null
-        readyWaiters.remove(peer, ready)
-        if (!confirmed) log("Wi-Fi Aware: geen antwoord van ${advert.nodeTag}, toch verbinden")
+        releaseNow(lingeringOut, peer)
+        if (!sendConnect(sub, peer, advert.nodeTag)) {
+            connectFailed(advert)
+            throw ConnectionClosed("Aware-bericht niet verzonden")
+        }
         val spec = WifiAwareNetworkSpecifier.Builder(sub, peer).setPskPassphrase(passphrase).build()
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE).setNetworkSpecifier(spec).build()
         val path = CompletableDeferred<Pair<Network, WifiAwareNetworkInfo>>()
@@ -341,7 +396,6 @@ class WifiAwareTransport(
         connectivity.requestNetwork(request, cb)
         return try {
             val (network, info) = withTimeout(15_000) { path.await() }
-            failures.set(0)
             withContext(Dispatchers.IO) {
                 // Link-local adres heeft de interface (scope) nodig, anders EINVAL bij connect.
                 val ifName = connectivity.getLinkProperties(network)?.interfaceName
@@ -350,17 +404,48 @@ class WifiAwareTransport(
                     ?.let { Inet6Address.getByAddress(null, raw.address, it) } ?: raw
                 val socket: Socket = network.socketFactory.createSocket()
                 socket.connect(InetSocketAddress(address, info.port), 5_000)
-                StreamConnection("Wi-Fi Aware", socket.getInputStream(), socket.getOutputStream()) {
-                    socket.close(); releaseLater(cb)
+                policy.connected(advert.nodeTag)
+                tracked(socket.getInputStream(), socket.getOutputStream()) {
+                    socket.close(); releaseLater(lingeringOut, peer, cb)
                 }
             }
         } catch (e: Exception) {
             runCatching { connectivity.unregisterNetworkCallback(cb) }
-            if (failures.incrementAndGet() >= REATTACH_AFTER) {
-                failures.set(0)
-                handler.post { reattach() }
-            }
+            connectFailed(advert)
             throw e
+        }
+    }
+
+    /**
+     * "C" sturen en op "R" wachten. Mislukt de verzending (vaak vlak na een vorige sessie, terwijl het datapad nog
+     * afgebroken wordt), dan na [RESEND_MS] opnieuw; zonder verzonden "C" heeft het datapad geen zin. Verzonden maar
+     * geen "R" binnen [READY_TIMEOUT_MS]: toch verbinden, het antwoord kan verloren zijn gegaan.
+     */
+    private suspend fun sendConnect(sub: SubscribeDiscoverySession, peer: PeerHandle, node: String): Boolean {
+        repeat(CONNECT_ATTEMPTS) { attempt ->
+            val ready = CompletableDeferred<Boolean>()
+            readyWaiters[peer] = ready
+            val id = messageIds.incrementAndGet()
+            connectMessages[id] = peer
+            sub.sendMessage(peer, id, CONNECT_MSG.toByteArray())
+            val result = withTimeoutOrNull(READY_TIMEOUT_MS) { ready.await() }
+            readyWaiters.remove(peer, ready)
+            connectMessages.remove(id)
+            when (result) {
+                true -> return true
+                null -> { log("Wi-Fi Aware: geen antwoord van $node, toch verbinden"); return true }
+                false -> {
+                    log("Wi-Fi Aware: verbindingsverzoek aan $node niet verzonden (poging ${attempt + 1})")
+                    delay(RESEND_MS)
+                }
+            }
+        }
+        return false
+    }
+
+    private fun connectFailed(advert: PeerAdvert) {
+        if (policy.connectFailed(advert.nodeTag, System.currentTimeMillis(), openConnections.get())) {
+            handler.post { reattach("3 mislukte pogingen naar ${advert.nodeTag}") }
         }
     }
 
@@ -371,9 +456,10 @@ class WifiAwareTransport(
         /** "P" + node-tag (16 hex) + digest (12 hex): onze data is veranderd. */
         private const val POKE_MSG = "P"
         private const val READY_TIMEOUT_MS = 8_000L
+        private const val CONNECT_ATTEMPTS = 3
+        private const val RESEND_MS = 1_000L
         private const val REFRESH_MS = 30_000L
         private const val LINGER_MS = 3_000L
-        private const val REATTACH_AFTER = 3
         private const val KNOWN_MAX_AGE_MS = 10 * 60_000L
     }
 }

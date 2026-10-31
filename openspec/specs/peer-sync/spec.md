@@ -38,7 +38,7 @@ Toestellen op hetzelfde wifi-netwerk SHALL elkaar automatisch vinden en synchron
 - **THEN** kan een gebruiker de netwerk-QR-code van een ander toestel scannen om alsnog te synchroniseren
 
 ### Requirement: Synchronisatie zonder wifi-netwerk
-Toestellen zonder gemeenschappelijk wifi-netwerk SHALL elkaar in de nabijheid vinden en synchroniseren via Wi-Fi Aware wanneer beide dit ondersteunen, en anders via Bluetooth. Zolang twee toestellen bij elkaar in de buurt zijn SHALL de app blijven proberen te synchroniseren, zonder dat de gebruiker de inzet opnieuw hoeft te starten. Over Wi-Fi Aware SHALL steeds één van beide toestellen de verbinding starten, zodat ze elkaar niet tegelijk proberen te bereiken.
+Toestellen zonder gemeenschappelijk wifi-netwerk SHALL elkaar in de nabijheid vinden en synchroniseren via Wi-Fi Aware wanneer beide dit ondersteunen, en anders via Bluetooth. Zolang twee toestellen bij elkaar in de buurt zijn SHALL de app blijven proberen te synchroniseren, zonder dat de gebruiker de inzet opnieuw hoeft te starten. Over Wi-Fi Aware SHALL steeds één van beide toestellen de verbinding starten, zodat ze elkaar niet tegelijk proberen te bereiken. Een peer die herhaaldelijk niet bereikbaar is SHALL de synchronisatie met andere toestellen niet onderbreken.
 
 #### Scenario: Twee hulpverleners op straat
 - **WHEN** twee hulpverleners zonder wifi-netwerk bij elkaar in de buurt zijn
@@ -55,6 +55,14 @@ Toestellen zonder gemeenschappelijk wifi-netwerk SHALL elkaar in de nabijheid vi
 #### Scenario: Eerste poging na ontdekken
 - **WHEN** twee toestellen elkaar via Wi-Fi Aware ontdekken
 - **THEN** start alleen één van beide een verbinding en slaagt in de regel de eerste of tweede poging
+
+#### Scenario: Onbereikbare peer in de buurt
+- **WHEN** een toestel synchroniseert met peer A terwijl verbindingen met peer B steeds mislukken
+- **THEN** wordt de verbinding met peer A niet afgebroken en herstelt het toestel zich hooguit eens per vijf minuten
+
+#### Scenario: Antwoorden komen niet aan
+- **WHEN** het antwoord van een toestel op verbindingsverzoeken herhaaldelijk niet verzonden kan worden
+- **THEN** herstelt dat toestel zich zelf, zonder dat de andere kant of de gebruiker iets hoeft te doen
 
 ### Requirement: Transportvoorkeur
 Als meerdere verbindingswegen naar een peer beschikbaar zijn SHALL de app de snelste gebruiken in de volgorde: lokaal wifi-netwerk, Wi-Fi Aware, Bluetooth.
