@@ -1,5 +1,6 @@
 package org.disasterrelieveassistant.ui
 
+import org.disasterrelieveassistant.core.domain.Projector
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -325,7 +326,10 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             if (t.helpers.isNotEmpty()) Hint("Aangemeld: " + t.helpers.joinToString { state.memberName(it) })
             address?.let { a ->
                 InfoRow("Adres", a.label)
-                TextButton(onClick = { nav.go(Screen.AddressDetail(a.key)) }) { Text("Adres openen") }
+                // Bij "status opnemen" pas openen als de taak op jouw naam staat, zodat de taaklimiet niet omzeild wordt.
+                val locked = t.id == Projector.statusTaskId(a.key) && !joined
+                TextButton(onClick = { nav.go(Screen.AddressDetail(a.key)) }, enabled = !locked) { Text("Adres openen") }
+                if (locked) Hint("Zet de taak eerst op je naam om het adres op te nemen.")
             }
             person?.let { p ->
                 InfoRow("Voor", "${p.name} · ${whereaboutsText(state, p.whereabouts)}")

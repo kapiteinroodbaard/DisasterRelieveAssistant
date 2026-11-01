@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -144,8 +145,25 @@ fun PeopleTab(repo: Repository, nav: Nav) {
     val list = all.filter { f.matches(it, now) && (query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)) }
         .sortedWith(PeopleFilter.ORDER)
     val mine = state.personOf(me)
+    var addChoice by rememberSaveable { mutableStateOf(false) }
+    if (addChoice) {
+        AlertDialog(
+            onDismissRequest = { addChoice = false },
+            title = { Text("Persoon toevoegen") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { addChoice = false; nav.go(Screen.PersonNew()) }, modifier = Modifier.fillMaxWidth()) { Text("Handmatig invoeren") }
+                    if (repo.state.value.isAdmin(me)) {
+                        OutlinedButton(onClick = { addChoice = false; nav.go(Screen.ContactImport) }, modifier = Modifier.fillMaxWidth()) { Text("Importeren uit contacten") }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { addChoice = false }) { Text("Annuleren") } },
+        )
+    }
     Scaffold(floatingActionButton = {
-        ExtendedFloatingActionButton(onClick = { nav.go(Screen.PersonNew()) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Persoon") })
+        ExtendedFloatingActionButton(onClick = { addChoice = true }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Persoon") })
     }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad)) {
             item { SelfCheckCard(repo, mine, nav) }
