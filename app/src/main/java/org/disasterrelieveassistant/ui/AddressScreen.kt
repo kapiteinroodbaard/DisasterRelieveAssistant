@@ -23,7 +23,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -65,7 +64,6 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
     val families = residents.map { it.familyName }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
     val lastContact = residents.mapNotNull { it.lastContact }.maxByOrNull { it.at }
     val statusTask = state.tasks[Projector.statusTaskId(key)]
-    var via by rememberSaveable { mutableStateOf(false) }
     // Bewoners die bij dit bezoek niet zijn aangetroffen; zij krijgen bij afronden geen contact.
     var absent by rememberSaveable { mutableStateOf(setOf<String>()) }
     var needFor by remember { mutableStateOf<Person?>(null) }
@@ -91,10 +89,6 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                         if (statusTask.helpers.isNotEmpty()) " · ${statusTask.helpers.joinToString { state.memberName(it) }}" else "")
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Gehoord via een ander", Modifier.weight(1f))
-                Switch(via, { via = it })
-            }
 
             StepTitle(1, "Is het pand veilig?")
             StatusDropdown(listOf(Safety.SAFE, Safety.UNSAFE, Safety.UNKNOWN), a.safety, Labels::safety, ::safetyColor, Modifier.fillMaxWidth()) { s ->
@@ -115,7 +109,7 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                                 Text("Niet\naangetroffen", style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        PersonStatusEditor(repo, state, p, via)
+                        PersonStatusEditor(repo, state, p)
                     }
                 }
             }
@@ -139,8 +133,7 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
             val seen = residents.filter { it.id !in absent }
             Button(
                 onClick = {
-                    val kind = if (via) ContactKind.VIA_OTHER else ContactKind.SEEN
-                    repo.emitAll(seen.map { PersonContact(it.id, kind) })
+                    repo.emitAll(seen.map { PersonContact(it.id, ContactKind.SEEN) })
                     nav.back()
                 },
                 enabled = seen.isNotEmpty(),

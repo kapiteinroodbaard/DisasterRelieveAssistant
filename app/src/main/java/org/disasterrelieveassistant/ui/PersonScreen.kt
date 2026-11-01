@@ -18,7 +18,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,7 +60,6 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
         return
     }
     val isAdmin = state.isAdmin(me)
-    var via by rememberSaveable { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<String?>(null) }
     var more by rememberSaveable { mutableStateOf<String?>(null) }
     fun toggle(k: String) { more = if (more == k) null else k }
@@ -82,21 +80,15 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
                     Text("Laatste contact: " + contactText(state, p))
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Gehoord via een ander", Modifier.weight(1f))
-                Switch(via, { via = it })
-            }
-            Hint(if (via) "Wijzigingen worden vastgelegd als contact via een ander." else "Wijzigingen tellen als contact: je hebt deze persoon gezien.")
-
             StepTitle(1, "Contact")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(ContactKind.SEEN, ContactKind.CALLED, ContactKind.VIA_OTHER).forEach { k ->
+                listOf(ContactKind.SEEN, ContactKind.CALLED).forEach { k ->
                     OutlinedButton(onClick = { repo.emit(PersonContact(p.id, k)) }, modifier = Modifier.weight(1f)) { Text(Labels.contact(k), maxLines = 1) }
                 }
             }
 
             StepTitle(2, "Gezondheid en verblijf")
-            PersonStatusEditor(repo, state, p, via)
+            PersonStatusEditor(repo, state, p)
 
             StepTitle(3, "Behoeften")
             NeedsList(repo, state, p, nav)

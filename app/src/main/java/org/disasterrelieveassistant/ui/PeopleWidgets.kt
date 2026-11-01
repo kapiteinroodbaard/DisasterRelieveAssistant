@@ -67,33 +67,33 @@ fun contactText(state: CommunityState, p: Person): String =
 
 /**
  * Gezondheid en verblijf van één persoon, elk als dropdown. Verblijf op een opvangplek, bij iemand of op een ander adres
- * opent een kiezer. [via] markeert de wijziging als "gehoord via een ander".
+ * opent een kiezer.
  */
 @Composable
-fun PersonStatusEditor(repo: Repository, state: CommunityState, p: Person, via: Boolean) {
+fun PersonStatusEditor(repo: Repository, state: CommunityState, p: Person) {
     var picker by remember { mutableStateOf<WhereaboutsKind?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Gezondheid", style = MaterialTheme.typography.labelLarge)
         StatusDropdown(HEALTH_ORDER, p.health, Labels::health, ::healthColor, Modifier.fillMaxWidth()) { h ->
-            repo.emit(PersonHealthSet(p.id, h, via))
+            repo.emit(PersonHealthSet(p.id, h))
         }
         Text("Verblijf: " + whereaboutsText(state, p.whereabouts), style = MaterialTheme.typography.labelLarge)
         StatusDropdown(WHEREABOUTS_ORDER, p.whereabouts.kind, Labels::whereabouts, ::whereaboutsColor, Modifier.fillMaxWidth()) { k ->
             when (k) {
                 WhereaboutsKind.MARKER, WhereaboutsKind.WITH_PERSON, WhereaboutsKind.ADDRESS -> picker = k
-                else -> repo.emit(PersonWhereaboutsSet(p.id, k, via = via))
+                else -> repo.emit(PersonWhereaboutsSet(p.id, k))
             }
         }
     }
     when (picker) {
         WhereaboutsKind.MARKER -> MarkerPickerDialog(state, onDismiss = { picker = null }) { id, note ->
-            repo.emit(PersonWhereaboutsSet(p.id, WhereaboutsKind.MARKER, markerId = id, note = note, via = via)); picker = null
+            repo.emit(PersonWhereaboutsSet(p.id, WhereaboutsKind.MARKER, markerId = id, note = note)); picker = null
         }
         WhereaboutsKind.WITH_PERSON -> PersonPickerDialog(state, "Verblijft bij", exclude = p.id, onDismiss = { picker = null }) { other ->
-            repo.emit(PersonWhereaboutsSet(p.id, WhereaboutsKind.WITH_PERSON, withPersonId = other.id, via = via)); picker = null
+            repo.emit(PersonWhereaboutsSet(p.id, WhereaboutsKind.WITH_PERSON, withPersonId = other.id)); picker = null
         }
         WhereaboutsKind.ADDRESS -> AddressPickerDialog(repo, state, "Verblijft op adres", allowFreeText = true, onDismiss = { picker = null }) { ref, note ->
-            repo.emit(PersonWhereaboutsSet(p.id, WhereaboutsKind.ADDRESS, address = ref, note = note, via = via)); picker = null
+            repo.emit(PersonWhereaboutsSet(p.id, WhereaboutsKind.ADDRESS, address = ref, note = note)); picker = null
         }
         else -> Unit
     }
