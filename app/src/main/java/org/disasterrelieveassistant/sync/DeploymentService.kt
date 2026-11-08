@@ -40,6 +40,7 @@ import org.disasterrelieveassistant.R
 import org.disasterrelieveassistant.core.event.StatusRequestReceived
 import org.disasterrelieveassistant.core.location.LocationRecord
 import org.disasterrelieveassistant.core.weather.WeatherParsers
+import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.engine.EngineState
 import org.disasterrelieveassistant.sync.engine.SyncEngine
@@ -112,7 +113,7 @@ class DeploymentService : Service() {
         started = true
         _running.value = true
         scope.launch {
-            repo.settings.flow.map { it.locationIntervalSec to it.locationPaused }.distinctUntilChanged().collect { restartLocation() }
+            repo.settings.flow.map { it.locationPaused }.distinctUntilChanged().collect { restartLocation() }
         }
         startEngine()
         scope.launch { watchRequests() }
@@ -150,7 +151,7 @@ class DeploymentService : Service() {
             WifiAwareTransport(this, creds.tagHex, awarePassphrase(creds.key), log),
             BleTransport(this, creds.tagHex, log),
         )
-        val e = SyncEngine(node, transports, es, maxConnections = repo.settings.value.maxConnections, log = log)
+        val e = SyncEngine(node, transports, es, maxConnections = Fixed.MAX_CONNECTIONS, log = log)
         engine = e
         _engine.value = e
         e.start()
@@ -158,7 +159,6 @@ class DeploymentService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dra:deployment").apply { acquire() }
 
         es.launch { repo.localChanges.collect { e.poke() } }
-        es.launch { repo.settings.flow.collect { e.maxConnections = it.maxConnections } }
         es.launch {
             // Eerste synchronisatie na toetreden: rond zodra een peer al zijn events gestuurd heeft.
             e.state.map { s -> (s.sessions.map { it.progress } + s.history.map { it.progress }).count { it.eventsComplete } }
@@ -209,11 +209,11 @@ class DeploymentService : Service() {
         while (true) {
             val nm = getSystemService(NotificationManager::class.java)
             val mine = repo.me?.let { repo.state.value.personOf(it) }
-            val limit = repo.settings.value.selfStatusHours * 3_600_000L
+            val limit = Fixed.SELF_STATUS_HOURS * 3_600_000L
             val now = System.currentTimeMillis()
             val last = mine?.let { it.lastContact?.at?.wall ?: it.createdAt.wall }
             val age = last?.let { now - it }
-            if (mine == null || age == null || !mine.selfStatusStale(repo.settings.value.selfStatusHours, now)) {
+            if (mine == null || age == null || !mine.selfStatusStale(Fixed.SELF_STATUS_HOURS, now)) {
                 if (shownFor != null) nm.cancel(SELF_NOTIF_ID)
                 shownFor = null
             } else if (shownFor != last to age / limit && canNotify()) {
@@ -327,7 +327,7 @@ class DeploymentService : Service() {
         if (!hasLocation()) return
         val settings = repo.settings.value
         val identity = repo.identity.value ?: return
-        val intervalMs = settings.locationIntervalSec * 1000L
+        val intervalMs = Fixed.LOCATION_INTERVAL_SEC * 1000L
         if (!settings.locationPaused) {
             // Streamen over alle ingeschakelde providers (GPS en netwerk), niet één "beste".
             lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }.forEach { p ->
@@ -337,8 +337,7 @@ class DeploymentService : Service() {
         locationJob = scope.launch {
             var lastPausedShared = false
             while (isActive) {
-                val s = repo.settings.value
-                if (s.locationPaused) {
+                if (repo.settings.value.locationPaused) {
                     if (!lastPausedShared) {
                         repo.locations.all().firstOrNull { it.member == identity.id }?.let { last ->
                             repo.offerOwnLocation(LocationRecord.create(identity, last.lat, last.lon, last.accuracy, last.time + 1, paused = true))
@@ -356,7 +355,7 @@ class DeploymentService : Service() {
                         }
                     }
                 }
-                delay(s.locationIntervalSec * 1000L)
+                delay(intervalMs)
             }
         }
     }

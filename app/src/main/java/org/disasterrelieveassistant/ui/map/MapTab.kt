@@ -73,6 +73,7 @@ import org.disasterrelieveassistant.core.domain.Occupancy
 import org.disasterrelieveassistant.core.domain.TaskKind
 import org.disasterrelieveassistant.core.domain.TaskStatus
 import org.disasterrelieveassistant.core.location.LocationRecord
+import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.map.Address
 import org.disasterrelieveassistant.map.AddressIndex
@@ -139,7 +140,6 @@ fun MapTab(repo: Repository, nav: Nav) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by repo.state.collectAsState()
     val locations by repo.locationFlow.collectAsState()
-    val settings by repo.settings.flow.collectAsState()
     val blobVersion by repo.blobVersion.collectAsState()
     val filter = PeopleFilterHolder.filter
     val ctl = remember { MapController(context, repo, nav) }
@@ -163,7 +163,7 @@ fun MapTab(repo: Repository, nav: Nav) {
         val archive = withContext(Dispatchers.IO) { runCatching { MapPackages.activeArchive(repo) }.getOrNull() }
         ctl.setStyle(archive, dark)
     }
-    LaunchedEffect(state, locations, settings.staleMinutes, filter, blobVersion) { ctl.update(state, locations, settings.staleMinutes) }
+    LaunchedEffect(state, locations, filter, blobVersion) { ctl.update(state, locations) }
     LaunchedEffect(search) {
         results = if (search.length < 2) emptyList() else withContext(Dispatchers.IO) { runCatching { AddressIndex.search(repo, search) }.getOrDefault(emptyList()) }
     }
@@ -333,7 +333,7 @@ private class MapController(private val context: Context, private val repo: Repo
     private var style: Style? = null
     private var archivePath: String? = "init"
     private var dark = false
-    private var lastData: Triple<CommunityState, List<LocationRecord>, Int>? = null
+    private var lastData: Pair<CommunityState, List<LocationRecord>>? = null
     private var cameraSet = false
     private var userMoved = false
     var onLongPress: (LatLng) -> Unit = {}
@@ -380,7 +380,7 @@ private class MapController(private val context: Context, private val repo: Repo
         m.setStyle(Style.Builder().fromJson(json)) { s ->
             style = s
             addLayers(s)
-            lastData?.let { (st, loc, stale) -> scope.launch { update(st, loc, stale) } }
+            lastData?.let { (st, loc) -> scope.launch { update(st, loc) } }
             if (!cameraSet) initialCamera()
         }
     }
@@ -434,8 +434,8 @@ private class MapController(private val context: Context, private val repo: Repo
         make()?.let { s.addImage(id, it); addedImages += id }
     }
 
-    suspend fun update(state: CommunityState, locations: List<LocationRecord>, staleMinutes: Int) {
-        lastData = Triple(state, locations, staleMinutes)
+    suspend fun update(state: CommunityState, locations: List<LocationRecord>) {
+        lastData = state to locations
         // De stijl kan geladen zijn voordat er data was; dan alsnog de beginpositie kiezen.
         if (!cameraSet && style != null) initialCamera()
         // Eerst al het wachten (foto's laden); daarna de stijl pakken en zonder onderbreking bijwerken. Anders kan er
@@ -490,7 +490,7 @@ private class MapController(private val context: Context, private val repo: Repo
         }
         val now = System.currentTimeMillis()
         val members = locations.filter { state.isMember(it.member) }.map { r ->
-            val stale = r.paused || now - r.time > staleMinutes * 60_000L
+            val stale = r.paused || now - r.time > Fixed.STALE_MINUTES * 60_000L
             val name = state.memberName(r.member).substringBefore(' ')
             Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat)).apply {
                 addStringProperty("kind", "member"); addStringProperty("id", r.member)
@@ -545,7 +545,7 @@ private class MapController(private val context: Context, private val repo: Repo
      */
     private fun initialCamera() {
         val m = map ?: return
-        val (state, _, _) = lastData ?: return
+        val (state, _) = lastData ?: return
         cameraSet = true
         nav.focus?.let { (lat, lon) -> nav.focus = null; m.cameraPosition = position(lat, lon, 17.0); return }
         nav.mapCamera?.let { (lat, lon, zoom) -> m.cameraPosition = position(lat, lon, zoom); return }

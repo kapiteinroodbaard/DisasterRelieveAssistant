@@ -30,6 +30,7 @@ import org.disasterrelieveassistant.core.event.NeedRemoved
 import org.disasterrelieveassistant.core.event.HeadquartersRef
 import org.disasterrelieveassistant.core.event.HeadquartersSet
 import org.disasterrelieveassistant.core.event.OfferAdded
+import org.disasterrelieveassistant.core.event.OfferRemoved
 import org.disasterrelieveassistant.core.event.PersonAdded
 import org.disasterrelieveassistant.core.event.PersonAddressSet
 import org.disasterrelieveassistant.core.event.PersonContact
@@ -428,8 +429,20 @@ class PeopleTest {
         emit(admin, TaskCompleted(t.id))
         assertTrue(state().people["ria"]!!.openNeeds.isEmpty())
         emit(jan, OfferAdded("o", "piet", "aggregaat"))
-        assertEquals(1, state().people["piet"]!!.offers.size)
         assertEquals(2, state().tasks.size)
+    }
+
+    @Test
+    fun `oud hulpaanbod wordt genegeerd`() {
+        jansens()
+        val before = state().people["piet"]!!.history.size
+        val tasks = state().tasks.keys
+        emit(jan, OfferAdded("o", "piet", "aggregaat"))
+        emit(jan, OfferRemoved("o"))
+        emit(jan, OfferRemoved("bestaat-niet"))
+        assertEquals(before, state().people["piet"]!!.history.size)
+        assertEquals(2, state().people.size)
+        assertEquals(tasks, state().tasks.keys)
     }
 
     @Test

@@ -178,13 +178,18 @@ class Repository(private val context: Context) {
     }
 
     /** Laat een nieuwe gebruiker toe en geeft de uitnodigings-QR terug die de nieuwe gebruiker moet scannen. */
-    fun admit(newMember: Invites.IdentityCode): String {
+    fun admit(newMember: Invites.IdentityCode, hint: Invites.PersonHint? = null): String {
         val creds = _credentials.value ?: error("geen community")
         val added = emit(MemberAdded(newMember.memberId, newMember.name))
         return Invites.joinCode(
-            Invites.JoinCode(creds.communityId, _state.value.name ?: "", creds.key.toB64(), added),
+            Invites.JoinCode(creds.communityId, _state.value.name ?: "", creds.key.toB64(), added, hint),
         )
     }
+
+    /** Voorstel van het toelatende lid ("Ben jij …?"), tot de gebruiker het bevestigt of afwijst. */
+    var suggestedPerson: Invites.PersonHint?
+        get() = prefs.getString("suggested_person", null)?.let(Invites::decodeHint)
+        set(v) { prefs.edit().apply { if (v == null) remove("suggested_person") else putString("suggested_person", Invites.encodeHint(v)) }.apply() }
 
     /** Verwerkt de uitnodiging van een lid; de rest van de data komt binnen via synchronisatie. */
     fun join(code: Invites.JoinCode): Result<Unit> = runCatching {
@@ -196,6 +201,7 @@ class Repository(private val context: Context) {
         clock.observe(code.memberAdded.hlc)
         events.add(code.memberAdded)
         prefs.edit().putString("pending_community_name", code.communityName).putBoolean("initial_sync_pending", true).apply()
+        suggestedPerson = code.suggestedPerson
         _initialSyncPending.value = true
         requestReproject()
         localChanges.tryEmit(Unit)

@@ -7,30 +7,41 @@ import kotlinx.coroutines.flow.StateFlow
 /** Weergave: volgt het toestel, of vast licht/donker. */
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Vaste waarden die de gebruiker niet hoeft te kiezen (spec app-settings "Vaste technische waarden"). */
+object Fixed {
+    const val LOCATION_INTERVAL_SEC = 60
+    /** Locatie grijs op de kaart na zoveel minuten. */
+    const val STALE_MINUTES = 5
+    const val MAX_CONNECTIONS = 4
+    const val WEATHER_STALE_HOURS = 12
+    /** Na zoveel uur zonder eigen statusmelding volgt "Hoe gaat het met jou?". */
+    const val SELF_STATUS_HOURS = 6
+    const val PROTOMAPS_BUILDS_URL = "https://build-metadata.protomaps.dev/builds.json"
+    const val PROTOMAPS_BASE_URL = "https://build.protomaps.com/"
+    const val OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+    const val OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+    const val METEOALARM_URL = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-"
+    const val NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+}
+
 /** Instellingen per toestel (niet gesynchroniseerd). */
 data class Settings(
-    val locationIntervalSec: Int = 60,
     val locationPaused: Boolean = false,
-    val staleMinutes: Int = 5,
-    val maxConnections: Int = 4,
     val lastGroup: Int = 1,
-    val weatherStaleHours: Int = 12,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     /** HLC-wandtijd van de nieuwste logboekregel die de coordinator gezien heeft. */
     val activitySeen: Long = 0,
     /** Al gevraagd wie de gebruiker is (zelfregistratie na aanmaken of toetreden). */
     val selfSetupAsked: Boolean = false,
-    /** Na zoveel uur zonder eigen statusmelding volgt een notificatie "Hoe gaat het met jou?". */
-    val selfStatusHours: Int = 6,
-    val protomapsBuildsUrl: String = "https://build-metadata.protomaps.dev/builds.json",
-    val protomapsBaseUrl: String = "https://build.protomaps.com/",
-    val overpassUrl: String = "https://overpass-api.de/api/interpreter",
-    val openMeteoUrl: String = "https://api.open-meteo.com/v1/forecast",
-    val meteoAlarmUrl: String = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-",
-    val nominatimUrl: String = "https://nominatim.openstreetmap.org/search",
 )
 
 class AppSettings(context: Context) {
+    /** Instellingen die sinds 2.9 vaste waarden zijn ([Fixed]); oude opgeslagen waarden worden opgeruimd. */
+    private val obsoleteKeys = listOf(
+        "locationIntervalSec", "staleMinutes", "maxConnections", "weatherStaleHours", "selfStatusHours",
+        "protomapsBuildsUrl", "protomapsBaseUrl", "overpassUrl", "openMeteoUrl", "meteoAlarmUrl", "nominatimUrl",
+    )
+
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _flow = MutableStateFlow(read())
     val flow: StateFlow<Settings> = _flow
@@ -39,45 +50,24 @@ class AppSettings(context: Context) {
     private fun read(): Settings {
         val d = Settings()
         return Settings(
-            locationIntervalSec = prefs.getInt("locationIntervalSec", d.locationIntervalSec),
             locationPaused = prefs.getBoolean("locationPaused", d.locationPaused),
-            staleMinutes = prefs.getInt("staleMinutes", d.staleMinutes),
-            maxConnections = prefs.getInt("maxConnections", d.maxConnections),
             lastGroup = prefs.getInt("lastGroup", d.lastGroup),
-            weatherStaleHours = prefs.getInt("weatherStaleHours", d.weatherStaleHours),
             theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: d.theme,
             activitySeen = prefs.getLong("activitySeen", d.activitySeen),
             selfSetupAsked = prefs.getBoolean("selfSetupAsked", d.selfSetupAsked),
-            selfStatusHours = prefs.getInt("selfStatusHours", d.selfStatusHours),
-            protomapsBuildsUrl = prefs.getString("protomapsBuildsUrl", null) ?: d.protomapsBuildsUrl,
-            protomapsBaseUrl = prefs.getString("protomapsBaseUrl", null) ?: d.protomapsBaseUrl,
-            overpassUrl = prefs.getString("overpassUrl", null) ?: d.overpassUrl,
-            openMeteoUrl = prefs.getString("openMeteoUrl", null) ?: d.openMeteoUrl,
-            meteoAlarmUrl = prefs.getString("meteoAlarmUrl", null) ?: d.meteoAlarmUrl,
-            nominatimUrl = prefs.getString("nominatimUrl", null) ?: d.nominatimUrl,
         )
     }
 
     fun update(f: (Settings) -> Settings) {
         val s = f(value)
         prefs.edit()
-            .putInt("locationIntervalSec", s.locationIntervalSec.coerceIn(10, 3600))
             .putBoolean("locationPaused", s.locationPaused)
-            .putInt("staleMinutes", s.staleMinutes.coerceIn(1, 240))
-            .putInt("maxConnections", s.maxConnections.coerceIn(1, 16))
             .remove("appLock") // vervallen app-vergrendeling (tot 1.5)
+            .also { e -> obsoleteKeys.forEach { e.remove(it) } }
             .putInt("lastGroup", s.lastGroup)
-            .putInt("weatherStaleHours", s.weatherStaleHours.coerceIn(1, 72))
             .putString("theme", s.theme.name)
             .putLong("activitySeen", s.activitySeen)
             .putBoolean("selfSetupAsked", s.selfSetupAsked)
-            .putInt("selfStatusHours", s.selfStatusHours.coerceIn(1, 72))
-            .putString("protomapsBuildsUrl", s.protomapsBuildsUrl)
-            .putString("protomapsBaseUrl", s.protomapsBaseUrl)
-            .putString("overpassUrl", s.overpassUrl)
-            .putString("openMeteoUrl", s.openMeteoUrl)
-            .putString("meteoAlarmUrl", s.meteoAlarmUrl)
-            .putString("nominatimUrl", s.nominatimUrl)
             .apply()
         _flow.value = read()
     }

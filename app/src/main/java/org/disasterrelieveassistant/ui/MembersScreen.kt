@@ -32,9 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.core.domain.Labels
@@ -43,7 +41,6 @@ import org.disasterrelieveassistant.core.event.MemberPersonLinked
 import org.disasterrelieveassistant.core.event.MemberRevoked
 import org.disasterrelieveassistant.core.event.Role
 import org.disasterrelieveassistant.core.event.RoleChanged
-import org.disasterrelieveassistant.data.Invites
 import org.disasterrelieveassistant.data.Repository
 
 /** Ledenoverzicht (spec community-identity): nieuwe leden, uitnodigingstak, rollen en intrekken. */
@@ -55,7 +52,7 @@ fun MembersScreen(repo: Repository, nav: Nav) {
     Scaffold(
         topBar = { SubScreenBar("Hulpverleners (${state.activeMembers.size})", nav::back) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { nav.go(Screen.Admit) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Hulpverlener toelaten") })
+            ExtendedFloatingActionButton(onClick = { nav.go(Screen.Admit()) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Hulpverlener toelaten") })
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
@@ -164,55 +161,5 @@ private fun InvitationTree(state: CommunityState, memberId: String, nav: Nav, de
             Modifier.fillMaxWidth().clickable { nav.go(Screen.MemberDetail(c.id)) }.padding(vertical = 6.dp, horizontal = (depth * 12).dp),
         )
         if (depth < 6) InvitationTree(state, c.id, nav, depth + 1)
-    }
-}
-
-/** Een lid laat een nieuwe gebruiker toe: diens QR scannen, bevestigen en de uitnodiging tonen. */
-@Composable
-fun AdmitScreen(repo: Repository, nav: Nav) {
-    var candidate by remember { mutableStateOf<Invites.IdentityCode?>(null) }
-    var joinCode by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val state by repo.state.collectAsState()
-    val scan = rememberQrScanner("Scan de QR-code van de nieuwe gebruiker") { text ->
-        val c = Invites.parseIdentity(text)
-        if (c == null) error = "Dit is geen identiteits-QR van deze app" else { error = null; candidate = c }
-    }
-    Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Hulpverlener toelaten", nav::back)
-        Column(
-            Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val code = joinCode
-            if (code == null) {
-                Text("Laat de nieuwe gebruiker de app openen en kiezen voor \"Lid worden\". Scan de QR-code op diens scherm. Doe dit alleen in persoon.", textAlign = TextAlign.Center)
-                Button(onClick = scan, modifier = Modifier.fillMaxWidth()) { Text("QR-code scannen") }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            } else {
-                Text("Laat ${candidate?.name} nu deze uitnodiging scannen:", textAlign = TextAlign.Center)
-                QrCode(code, size = 320.dp)
-                Hint("Daarna synchroniseren jullie toestellen automatisch als ze dicht bij elkaar zijn of op hetzelfde wifi-netwerk zitten.")
-                Button(onClick = nav::back) { Text("Klaar") }
-            }
-        }
-    }
-    candidate?.takeIf { joinCode == null }?.let { c ->
-        val already = state.members[c.memberId]
-        AlertDialog(
-            onDismissRequest = { candidate = null },
-            title = { Text("${c.name} toelaten?") },
-            text = {
-                Text(
-                    if (already != null && !already.isRevoked) "${c.name} is al lid. Je kunt de uitnodiging opnieuw tonen."
-                    else "${c.name} wordt hulpverlener en krijgt toegang tot alle gegevens van de community, inclusief adressen en gezondheidsinformatie.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { joinCode = repo.admit(c) }) { Text("Toelaten") }
-            },
-            dismissButton = { TextButton(onClick = { candidate = null }) { Text("Annuleren") } },
-        )
     }
 }

@@ -94,7 +94,6 @@ data class Contact(val at: Hlc, val by: String, val kind: ContactKind)
 
 data class HistoryEntry(val at: Hlc, val author: String, val text: String)
 
-data class HelpItem(val id: String, val personId: String, val text: String, val at: Long, val by: String)
 
 data class Photo(val id: String, val ref: PhotoRef, val caption: String, val at: Long, val by: String)
 
@@ -136,7 +135,6 @@ data class Person(
     val lastContact: Contact?,
     val whereabouts: Whereabouts,
     val needs: List<Need>,
-    val offers: List<HelpItem>,
     val history: List<HistoryEntry>,
     val linkedMember: String?,
     val createdAt: Hlc,

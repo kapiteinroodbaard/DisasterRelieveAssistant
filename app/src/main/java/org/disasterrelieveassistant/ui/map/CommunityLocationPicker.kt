@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.disasterrelieveassistant.core.domain.CommunityLocation
 import org.disasterrelieveassistant.core.event.HeadquartersRef
+import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.map.AddressIndex
 import org.disasterrelieveassistant.map.PlaceSearch
@@ -114,7 +115,7 @@ fun PlacePicker(repo: Repository, initial: PlaceSearch.Place?, label: String = "
             val offline = withContext(Dispatchers.IO) { runCatching { AddressIndex.search(repo, query.trim(), 8) }.getOrDefault(emptyList()) }
                 .map { it.toRef() }.map { PlaceSearch.Place(it.label, it.lat, it.lon) }
             if (offline.isNotEmpty()) { results = offline; status = null; reveal++; return@launch }
-            PlaceSearch.search(repo.settings.value.nominatimUrl, query).fold(
+            PlaceSearch.search(Fixed.NOMINATIM_URL, query).fold(
                 { results = it; status = if (it.isEmpty()) "Niets gevonden." else null },
                 { status = "Zoeken mislukt (internet nodig): ${it.message}" },
             )

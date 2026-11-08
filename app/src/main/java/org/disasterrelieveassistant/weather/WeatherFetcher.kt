@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import org.disasterrelieveassistant.core.event.WeatherFetched
 import org.disasterrelieveassistant.core.weather.MeteoRegions
 import org.disasterrelieveassistant.core.weather.WeatherParsers
+import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import java.net.HttpURLConnection
 import java.net.URL
@@ -43,15 +44,14 @@ object WeatherFetcher {
     suspend fun fetch(repo: Repository): Result<WeatherFetched> = withContext(Dispatchers.IO) {
         runCatching {
             val (lat, lon) = communityPoint(repo) ?: error("Geen locatie bekend voor het weer")
-            val settings = repo.settings.value
             // Zonder gekozen land (of buiten MeteoAlarm) geen waarschuwingsfeed; het land kiest de coordinator (design D1).
             val chosen = repo.state.value.settings.meteoAlarmCountry?.takeIf { it.isNotBlank() }
             val country = chosen?.takeIf { it != MeteoRegions.NO_COVERAGE }
             // KNMI-modellen alleen voor Nederland (of zolang er nog geen land gekozen is); elders het beste lokale model.
             val model = if (chosen == null || chosen == "netherlands") "knmi_seamless" else "best_match"
-            val forecast = WeatherParsers.parseOpenMeteo(get(WeatherParsers.openMeteoUrl(settings.openMeteoUrl, lat, lon, model)))
+            val forecast = WeatherParsers.parseOpenMeteo(get(WeatherParsers.openMeteoUrl(Fixed.OPEN_METEO_URL, lat, lon, model)))
             val warnings = country?.let { c ->
-                runCatching { WeatherParsers.parseMeteoAlarm(get(settings.meteoAlarmUrl + c).byteInputStream()) }
+                runCatching { WeatherParsers.parseMeteoAlarm(get(Fixed.METEOALARM_URL + c).byteInputStream()) }
             }
             val event = WeatherFetched(
                 lat = lat, lon = lon, fetchedAt = System.currentTimeMillis(),

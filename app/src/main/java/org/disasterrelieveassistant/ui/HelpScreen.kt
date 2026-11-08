@@ -34,10 +34,13 @@ fun HelpScreen(nav: Nav) {
 
             SectionTitle("Vóór een ramp: mensen")
             Text("Voer de leden van de gemeenschap in (Mensen → Persoon): zoek het adres, vul de familienaam en per gezinslid een voornaam in en kies de groep. Met \"Opslaan en volgende\" gaat het snel achter elkaar. Tijdens een ramp zie je dan meteen met wie nog geen contact is geweest. Hulpverleners die zelf lid zijn, kiezen bij hun eigen naam \"Dit ben ik\".")
-            Text("Staan de leden in je telefooncontacten, dan kan het sneller met Meer → Mensen importeren: zoek op naam, vink aan wie erbij hoort (standaard staat niets aan) en tik op \"Importeer gereed\". Standaard zie je alleen contacten met een thuisadres; typ een naam om ook de rest te vinden. Je selectie blijft staan tijdens het zoeken.")
+            Text("Staan de leden in je telefooncontacten, dan kan het sneller met Mensen → Persoon → Importeren uit contacten: zoek op naam, vink aan wie erbij hoort (standaard staat niets aan) en tik op \"Importeer gereed\". Standaard zie je alleen contacten met een thuisadres; typ een naam om ook de rest te vinden. Je selectie blijft staan tijdens het zoeken.")
 
-            SectionTitle("Beheerders")
-            Text("Wijs minstens twee of drie beheerders aan. Zonder beheerder kan niemand taken prioriteren of leden intrekken.")
+            SectionTitle("Coordinators")
+            Text("Wijs minstens twee of drie coordinators aan. Zonder coordinator kan niemand taken prioriteren of leden intrekken. De instellingen van de gemeenschap (naam, locatie, hoofdkwartier, weerregio, takenlimiet en data wissen) staan onder Meer → Gemeenschap.")
+
+            SectionTitle("Hulpverleners toelaten")
+            Text("Iemand die meehelpt laat je in persoon toe: Mensen → Persoon → Iemand toelaten tot de app, of op het scherm van die persoon \"Deze persoon helpt mee\". Scan de QR-code op diens scherm en kies wie het is. Na de eerste synchronisatie vraagt de app de nieuwe hulpverlener alleen nog: \"Ben jij …?\"")
 
             SectionTitle("App installeren bij nieuwe hulpverleners")
             Text("Meer → App delen. Via wifi (QR met downloadlink) of een eigen wifi-netwerk van je telefoon; een router of internet is niet nodig. Bluetooth kan niet: Android weigert app-bestanden via Bluetooth. De ontvanger moet \"installeren uit onbekende bronnen\" toestaan.")

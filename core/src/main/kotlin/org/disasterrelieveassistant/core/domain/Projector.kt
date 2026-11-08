@@ -87,7 +87,6 @@ object Projector {
         var contact: Contact? = null
         var whereabouts = Whereabouts.UNKNOWN
         val needs = LinkedHashMap<String, MNeed>()
-        val offers = LinkedHashMap<String, HelpItem>()
         val history = ArrayList<HistoryEntry>()
         val name get() = NameParser.join(given, family)
     }
@@ -131,7 +130,6 @@ object Projector {
         val addresses = LinkedHashMap<String, MAddress>()
         /** Hulpverlener -> gekoppelde persoon. */
         val memberPerson = LinkedHashMap<String, String>()
-        val offerPerson = HashMap<String, String>()
         /** Verwijderde behoeften: een later afgespeeld [NeedAdded] met dezelfde id brengt ze niet terug. */
         val removedNeeds = HashSet<String>()
         val markers = LinkedHashMap<String, Marker>()
@@ -320,14 +318,8 @@ object Projector {
                     tasks.remove(needTaskId(b.needId))
                     note(p, e, "behoefte vervallen: ${Labels.need(n.category).lowercase()}: ${n.text}")
                 }
-                is OfferAdded -> people[b.personId]?.let { p ->
-                    if (b.offerId !in offerPerson) {
-                        p.offers[b.offerId] = HelpItem(b.offerId, p.id, b.text.trim(), wall, e.author)
-                        offerPerson[b.offerId] = p.id
-                        note(p, e, "hulpaanbod: ${b.text.trim()}")
-                    }
-                }
-                is OfferRemoved -> offerPerson[b.offerId]?.let { people[it] }?.offers?.remove(b.offerId)
+                // Hulpaanbod is uit de app verdwenen; oude events blijven leesbaar maar hebben geen effect (spec people).
+                is OfferAdded, is OfferRemoved -> Unit
                 is AddressSafetySet -> addresses[b.key]?.let { a ->
                     if (a.safety != b.safety) {
                         a.safety = b.safety
@@ -455,7 +447,7 @@ object Projector {
         fun clear(e: Event, what: Set<String>) {
             val labels = ArrayList<String>()
             if (DataCategory.PEOPLE in what) {
-                people.clear(); addresses.clear(); memberPerson.clear(); offerPerson.clear()
+                people.clear(); addresses.clear(); memberPerson.clear()
                 tasks.values.removeAll { it.addressKey != null || it.personId != null }
                 labels += "mensen en adressen"
             }
@@ -505,7 +497,7 @@ object Projector {
                     p.addressKey?.let { addresses[it] }?.let { AddressRef(it.key, it.label, it.lat, it.lon) },
                     p.health, p.contact, resolvedWhereabouts(p.whereabouts),
                     p.needs.values.map { Need(it.id, p.id, it.category, it.text, it.at, it.by, openTask(needTaskId(it.id))) },
-                    p.offers.values.toList(), p.history.toList(),
+                    p.history.toList(),
                     memberPerson.entries.firstOrNull { it.value == p.id }?.key,
                     p.createdAt, p.createdBy,
                 )

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,8 +39,6 @@ import org.disasterrelieveassistant.core.domain.TaskStatus
 import org.disasterrelieveassistant.core.event.ContactKind
 import org.disasterrelieveassistant.core.event.MemberPersonLinked
 import org.disasterrelieveassistant.core.event.NeedRemoved
-import org.disasterrelieveassistant.core.event.OfferAdded
-import org.disasterrelieveassistant.core.event.OfferRemoved
 import org.disasterrelieveassistant.core.event.PersonAddressSet
 import org.disasterrelieveassistant.core.event.PersonContact
 import org.disasterrelieveassistant.core.event.PersonDetailsSet
@@ -94,17 +93,16 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
             NeedsList(repo, state, p, nav)
             OutlinedButton(onClick = { dialog = "need" }, modifier = Modifier.fillMaxWidth()) { Text("Behoefte melden") }
 
+            // Toelaten vanaf de persoon zelf; "Wie is dit?" staat dan al goed (spec community-identity).
+            if (p.linkedMember == null) {
+                VSpace(8.dp)
+                OutlinedButton(onClick = { nav.go(Screen.Admit(p.id)) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.PersonAdd, null); Text("  Deze persoon helpt mee: toelaten tot de app")
+                }
+            }
+
             VSpace(8.dp)
             HorizontalDivider()
-            Collapsible("Hulpaanbod (${p.offers.size})", more == "offers", { toggle("offers") }) {
-                p.offers.forEach { o ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("• ${o.text}", Modifier.weight(1f))
-                        IconButton(onClick = { repo.emit(OfferRemoved(o.id)) }) { Icon(Icons.Default.Close, "Verwijderen") }
-                    }
-                }
-                TextButton(onClick = { dialog = "offer" }) { Text("+ Hulpaanbod toevoegen") }
-            }
             Collapsible("Gegevens en woonadres", more == "details", { toggle("details") }) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(onClick = { dialog = "details" }) { Text("Naam en groep wijzigen") }
@@ -129,9 +127,6 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
 
     when (dialog) {
         "need" -> NeedDialog(repo, p) { dialog = null }
-        "offer" -> TextDialog("Hulpaanbod", "Bijv. onderdak voor 2 personen", multiline = true, onDismiss = { dialog = null }) { t ->
-            repo.emit(OfferAdded(newId(), p.id, t)); dialog = null
-        }
         "details" -> DetailsDialog(p, onDismiss = { dialog = null }) { given, family, group ->
             // Kwetsbaarheden zijn uit de app verdwenen maar blijven ongewijzigd in het event (design D2).
             repo.emit(PersonDetailsSet(p.id, given, family, group, p.vulnerabilities)); dialog = null

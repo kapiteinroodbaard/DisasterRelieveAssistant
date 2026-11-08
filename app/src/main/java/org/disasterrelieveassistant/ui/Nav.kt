@@ -10,7 +10,8 @@ sealed interface Screen {
     data object Main : Screen
     data object Members : Screen
     data class MemberDetail(val id: String) : Screen
-    data object Admit : Screen
+    /** Iemand toelaten; met [personId] staat die persoon bovenaan bij "Wie is dit?" (spec community-identity). */
+    data class Admit(val personId: String? = null) : Screen
     /** Adresbezoek (spec households). */
     data class AddressDetail(val key: String) : Screen
     data class PersonDetail(val id: String) : Screen
@@ -32,6 +33,8 @@ sealed interface Screen {
     data object ContactImport : Screen
     data object ShareApp : Screen
     data object Settings : Screen
+    /** Gemeenschapsinstellingen voor de coordinator (spec app-settings "Scherm Gemeenschap"). */
+    data object Community : Screen
     data object Help : Screen
     data object About : Screen
 }

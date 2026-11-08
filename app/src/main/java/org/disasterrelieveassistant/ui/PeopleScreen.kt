@@ -68,6 +68,7 @@ import org.disasterrelieveassistant.core.event.PersonAdded
 import org.disasterrelieveassistant.core.event.PersonContact
 import org.disasterrelieveassistant.core.event.PersonHealthSet
 import org.disasterrelieveassistant.core.event.WhereaboutsKind
+import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.map.AddressIndex
 
@@ -153,6 +154,8 @@ fun PeopleTab(repo: Repository, nav: Nav) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { addChoice = false; nav.go(Screen.PersonNew()) }, modifier = Modifier.fillMaxWidth()) { Text("Handmatig invoeren") }
+                    // Toelaten zoeken mensen hier (spec community-identity "Toetreden via uitnodiging in persoon").
+                    OutlinedButton(onClick = { addChoice = false; nav.go(Screen.Admit()) }, modifier = Modifier.fillMaxWidth()) { Text("Iemand toelaten tot de app") }
                     if (repo.state.value.isAdmin(me)) {
                         OutlinedButton(onClick = { addChoice = false; nav.go(Screen.ContactImport) }, modifier = Modifier.fillMaxWidth()) { Text("Importeren uit contacten") }
                     }
@@ -229,13 +232,12 @@ private fun SelfCheckCard(repo: Repository, mine: Person?, nav: Nav) {
 @Composable
 fun SelfStatusGate(repo: Repository, nav: Nav) {
     val state by repo.state.collectAsState()
-    val settings by repo.settings.flow.collectAsState()
     val initialSync by repo.initialSyncPending.collectAsState()
     val now = rememberNow()
     val mine = repo.me?.let { state.personOf(it) } ?: return
     val screen = nav.current
     if (initialSync || screen == Screen.SelfSetup || screen == Screen.PersonDetail(mine.id)) return
-    if (!mine.selfStatusStale(settings.selfStatusHours, now)) return
+    if (!mine.selfStatusStale(Fixed.SELF_STATUS_HOURS, now)) return
     Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
         Card {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

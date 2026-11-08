@@ -142,6 +142,7 @@ data class NeedAdded(val needId: String, val personId: String, val category: Nee
 @Serializable @SerialName("need_removed")
 data class NeedRemoved(val needId: String) : EventBody()
 
+/** Vervallen (hulpaanbod is uit de app, 2.9): blijft leesbaar voor oude logs, de projector negeert het. */
 @Serializable @SerialName("offer_added")
 data class OfferAdded(val offerId: String, val personId: String, val text: String) : EventBody()
 

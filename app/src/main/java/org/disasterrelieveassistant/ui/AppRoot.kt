@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
@@ -81,7 +82,7 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         Screen.Main -> MainScaffold(repo, nav)
         Screen.Members -> MembersScreen(repo, nav)
         is Screen.MemberDetail -> MemberDetailScreen(repo, nav, s.id)
-        Screen.Admit -> AdmitScreen(repo, nav)
+        is Screen.Admit -> AdmitScreen(repo, nav, s.personId)
         is Screen.AddressDetail -> AddressDetailScreen(repo, nav, s.key)
         is Screen.PersonDetail -> PersonDetailScreen(repo, nav, s.id)
         is Screen.PersonNew -> PersonNewScreen(repo, nav, s.lat, s.lon, s.addressKey, s.self)
@@ -97,6 +98,7 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         Screen.ContactImport -> ContactImportScreen(repo, nav)
         Screen.ShareApp -> ShareAppScreen(nav)
         Screen.Settings -> SettingsScreen(repo, nav)
+        Screen.Community -> CommunityScreen(repo, nav)
         Screen.Help -> HelpScreen(nav)
         Screen.About -> AboutScreen(repo, nav)
     }
@@ -197,7 +199,7 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                     Tab.MAP -> MapTab(repo, nav)
                     Tab.TASKS -> TasksTab(repo, nav)
                     Tab.PEOPLE -> PeopleTab(repo, nav)
-                    Tab.MORE -> MoreTab(nav)
+                    Tab.MORE -> MoreTab(nav, isAdmin)
                 }
             }
         }
@@ -207,14 +209,15 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
 private data class MoreItem(val label: String, val sub: String, val icon: ImageVector, val screen: Screen)
 
 @Composable
-private fun MoreTab(nav: Nav) {
+private fun MoreTab(nav: Nav, isAdmin: Boolean) {
     val items = listOfNotNull(
         MoreItem("Hulpverleners", "Wie de app gebruikt: toelaten, rollen", Icons.Default.Groups, Screen.Members),
+        if (isAdmin) MoreItem("Gemeenschap", "Naam, locatie, hoofdkwartier, takenlimiet", Icons.Default.Home, Screen.Community) else null,
         MoreItem("Weer", "Verwachting, waarschuwingen, zon", Icons.Default.Cloud, Screen.Weather),
         MoreItem("Synchronisatie", "Status, peers, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
         MoreItem("Kaartpakketten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
         MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
-        MoreItem("Instellingen", "Locatie, verbindingen, weergave", Icons.Default.Settings, Screen.Settings),
+        MoreItem("Instellingen", "Weergave, locatie delen", Icons.Default.Settings, Screen.Settings),
         MoreItem("Hulp en voorbereiding", "Checklist router, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
         MoreItem("Over Rampenhulp", "Versie ${BuildConfig.VERSION_NAME}, licentie, bronnen", Icons.Default.Info, Screen.About),
     )

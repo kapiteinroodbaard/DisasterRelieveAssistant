@@ -1,13 +1,15 @@
 package org.disasterrelieveassistant.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -18,34 +20,36 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.disasterrelieveassistant.core.domain.Labels
 import org.disasterrelieveassistant.core.domain.NameParser
-import org.disasterrelieveassistant.core.event.Health
 import org.disasterrelieveassistant.core.event.MemberPersonLinked
 import org.disasterrelieveassistant.data.Repository
 
 /**
- * "Wie ben jij?" (spec people "Zelfregistratie"): na het aanmaken van of toetreden tot een community zoekt de gebruiker
- * zichzelf op in de personenlijst. Staat hij er al in (door een ander ingevoerd), dan koppelt "Dit ben ik" en
- * controleert hij daarna zijn gegevens en status; anders voert hij zichzelf en zijn gezin in.
+ * "Wie ben jij?" (spec people "Zelfregistratie"). Koos het toelatende lid een persoon, dan alleen de vraag
+ * "Ben jij …?" (spec community-identity "Hulpverlener koppelen aan een persoon"); anders zoekt de gebruiker zijn naam
+ * in grote rijen met adres en huisgenoten. Wie zich toch nieuw invoert terwijl er gelijkende namen zijn, bevestigt dat
+ * eerst, zodat niemand dubbel in de app komt.
  */
 @Composable
 fun SelfSetupScreen(repo: Repository, nav: Nav) {
     val state by repo.state.collectAsState()
     val me = repo.me ?: return
     var name by rememberSaveable { mutableStateOf(repo.profileName) }
+    var hint by remember { mutableStateOf(repo.suggestedPerson) }
+    var confirmNew by remember { mutableStateOf(false) }
     // Pas als gevraagd tellen als de gebruiker het scherm echt gezien en verlaten heeft.
     DisposableEffect(Unit) { onDispose { repo.settings.update { it.copy(selfSetupAsked = true) } } }
-    val matches = state.people.values.filter { NameParser.matches(name, it.name) }.sortedBy { it.name }.take(10)
-    // Zelfde familienaam maar niet de naam: misschien het eigen gezin, al door een ander ingevoerd.
-    val family = NameParser.split(name).second
-    val relatives = if (family.isBlank()) emptyList() else state.people.values
-        .filter { it.familyName.equals(family, ignoreCase = true) && it !in matches && it.address != null }
-        .distinctBy { it.address!!.key }.take(5)
+
+    fun link(personId: String) {
+        repo.emit(MemberPersonLinked(me, personId))
+        repo.suggestedPerson = null
+        nav.replace(Screen.PersonDetail(personId))
+    }
 
     state.personOf(me)?.let { mine ->
         Column(Modifier.fillMaxSize()) {
@@ -58,53 +62,69 @@ fun SelfSetupScreen(repo: Repository, nav: Nav) {
         return
     }
 
-    Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Wie ben jij?", nav::back)
-        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                "Zo weet de app wie je bent: je kunt zelf je status doorgeven en anderen zien dat je hulpverlener bent. " +
-                    "Misschien heeft iemand jou en je gezin al ingevoerd; zoek daarom eerst op je naam.",
-            )
-            OutlinedTextField(name, { name = it }, label = { Text("Je naam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (matches.isNotEmpty()) {
-                SectionTitle("Ben jij dit?")
-                matches.forEach { p ->
-                    val other = p.linkedMember?.takeIf { it != me }
-                    Card(Modifier.fillMaxWidth().clickable(enabled = other == null) {
-                        repo.emit(MemberPersonLinked(me, p.id))
-                        nav.replace(Screen.PersonDetail(p.id))
-                    }) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(p.name, style = MaterialTheme.typography.titleMedium)
-                            Hint(
-                                listOfNotNull(
-                                    p.groupLabel,
-                                    p.address?.label ?: "geen woonadres",
-                                    if (p.health != Health.UNKNOWN) Labels.health(p.health) else null,
-                                ).joinToString(" · "),
-                            )
-                            if (other != null) Hint("Al gekoppeld aan hulpverlener ${state.memberName(other)}")
-                            else Text("Dit ben ik", color = MaterialTheme.colorScheme.primary)
+    // Voorstel van wie je toeliet: alleen bruikbaar als de persoon binnen is en nog niet aan een ander gekoppeld.
+    val suggested = hint?.let { state.people[it.id] }?.takeIf { it.linkedMember == null }
+    if (suggested != null) {
+        Column(Modifier.fillMaxSize()) {
+            SubScreenBar("Wie ben jij?", nav::back)
+            Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Ben jij ${suggested.name}?", style = MaterialTheme.typography.headlineSmall)
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(suggested.name, style = MaterialTheme.typography.titleLarge)
+                        Text(suggested.address?.label ?: "Geen woonadres", style = MaterialTheme.typography.bodyLarge)
+                        housemates(state, suggested).takeIf { it.isNotEmpty() }?.let {
+                            Text("Woont met " + it.joinToString(", "), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
-                Hint("Na \"Dit ben ik\" controleer je je gegevens, woonadres en status, en voeg je zo nodig gezinsleden toe op je adres.")
-            } else if (name.isNotBlank()) {
-                Hint(
-                    if (state.people.isEmpty()) "Er staat nog niemand in de app. Voer jezelf en je gezin in."
-                    else "Niemand gevonden met deze naam.",
-                )
+                Button(onClick = { link(suggested.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text("Ja, dat ben ik", style = MaterialTheme.typography.titleMedium)
+                }
+                OutlinedButton(onClick = { repo.suggestedPerson = null; hint = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text("Nee", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+        return
+    }
+
+    val matches = state.people.values.filter { NameParser.matches(name, it.name) }.sortedBy { it.name }.take(10)
+    // Zelfde familienaam maar niet de naam: misschien het eigen gezin, al door een ander ingevoerd.
+    val family = NameParser.split(name).second
+    val relatives = if (family.isBlank()) emptyList() else state.people.values
+        .filter { it.familyName.equals(family, ignoreCase = true) && it !in matches && it.address != null }
+        .distinctBy { it.address!!.key }.take(5)
+
+    Column(Modifier.fillMaxSize()) {
+        SubScreenBar("Wie ben jij?", nav::back)
+        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Zoek je naam", style = MaterialTheme.typography.headlineSmall)
+            OutlinedTextField(name, { name = it }, label = { Text("Je naam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            matches.forEach { p -> PersonChoice(state, p) { link(p.id) } }
+            if (matches.isEmpty() && name.isNotBlank()) {
+                Hint(if (state.people.isEmpty()) "Er staat nog niemand in de app." else "Niemand gevonden met deze naam.")
             }
             relatives.forEach { p ->
                 OutlinedButton(onClick = { nav.replace(Screen.PersonNew(addressKey = p.address!!.key, self = true)) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Mezelf toevoegen bij familie ${p.familyName}, ${p.address!!.label}")
+                    Text("Ik hoor bij familie ${p.familyName}, ${p.address!!.label}")
                 }
             }
-            Button(onClick = { nav.replace(Screen.PersonNew(self = true)) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Ik sta er niet in: mezelf en mijn gezin invoeren")
-            }
+            OutlinedButton(
+                onClick = { if (matches.isNotEmpty() || relatives.isNotEmpty()) confirmNew = true else nav.replace(Screen.PersonNew(self = true)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Ik sta er niet in: mezelf invoeren") }
             TextButton(onClick = nav::back) { Text("Later") }
-            Hint("Je kunt dit later doen via Mensen.")
         }
+    }
+    if (confirmNew) {
+        val similar = (matches.firstOrNull() ?: relatives.first()).name
+        AlertDialog(
+            onDismissRequest = { confirmNew = false },
+            title = { Text("Toch een nieuwe persoon?") },
+            text = { Text("Er staat al een $similar in de app. Ben jij dat niet? Dan maak je een nieuwe persoon.") },
+            confirmButton = { TextButton(onClick = { confirmNew = false; nav.replace(Screen.PersonNew(self = true)) }) { Text("Ja, nieuwe persoon") } },
+            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text("Terug") } },
+        )
     }
 }

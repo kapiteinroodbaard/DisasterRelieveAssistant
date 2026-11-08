@@ -36,6 +36,7 @@ import org.disasterrelieveassistant.core.event.WeatherWarning
 import org.disasterrelieveassistant.core.weather.Sun
 import org.disasterrelieveassistant.core.weather.WarningArea
 import org.disasterrelieveassistant.core.weather.WeatherParsers
+import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.weather.WeatherFetcher
 import java.text.SimpleDateFormat
@@ -53,7 +54,6 @@ private fun warningColor(severity: String) = when (severity) {
 @Composable
 fun WeatherScreen(repo: Repository, nav: Nav) {
     val state by repo.state.collectAsState()
-    val settings by repo.settings.flow.collectAsState()
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
@@ -91,7 +91,7 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
             if (w == null) {
                 Hint("Nog geen weerbericht. Zodra een toestel even internet heeft, wordt het weer opgehaald en gedeeld.")
             } else {
-                val stale = System.currentTimeMillis() - w.fetchedAt > settings.weatherStaleHours * 3_600_000L
+                val stale = System.currentTimeMillis() - w.fetchedAt > Fixed.WEATHER_STALE_HOURS * 3_600_000L
                 Card(
                     Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = if (stale) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant),
@@ -162,7 +162,7 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
     }
 }
 
-private fun areaText(area: WarningArea) = when (area) {
+fun areaText(area: WarningArea) = when (area) {
     WarningArea.NoCountry -> "nog geen land gekozen"
     WarningArea.NoCoverage -> "buiten MeteoAlarm (geen waarschuwingen)"
     is WarningArea.NoRegion -> "${area.country?.name ?: "land"}, nog geen regio gekozen"

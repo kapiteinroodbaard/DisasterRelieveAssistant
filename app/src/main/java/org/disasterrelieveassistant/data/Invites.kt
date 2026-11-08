@@ -21,6 +21,14 @@ object Invites {
         return runCatching { IdentityCode(p[2].also { require(it.fromB64().size == 32) }, String(p[3].fromB64())) }.getOrNull()
     }
 
+    /**
+     * Persoon die het toelatende lid koos bij "Wie is dit?" (spec community-identity "Hulpverlener koppelen aan een
+     * persoon"). Naam, adres en huisgenoten reizen mee, zodat de vraag "Ben jij …?" ook leesbaar is als de persoon
+     * nog niet binnen is.
+     */
+    @Serializable
+    data class PersonHint(val id: String, val name: String, val address: String? = null, val housemates: List<String> = emptyList())
+
     /** Uitnodiging die de uitnodiger na het toelaten toont: community-gegevens plus het toelatingsevent. */
     @Serializable
     data class JoinCode(
@@ -28,9 +36,15 @@ object Invites {
         val communityName: String,
         val key: String,
         val memberAdded: Event,
+        /** Optioneel (2.9); oudere versies negeren het. */
+        val suggestedPerson: PersonHint? = null,
     )
 
     fun joinCode(code: JoinCode) = "DRA-JOIN:1:" + json.encodeToString(JoinCode.serializer(), code).toByteArray().toB64()
+
+    fun encodeHint(h: PersonHint): String = json.encodeToString(PersonHint.serializer(), h)
+
+    fun decodeHint(s: String): PersonHint? = runCatching { json.decodeFromString(PersonHint.serializer(), s) }.getOrNull()
 
     fun parseJoin(text: String): JoinCode? {
         val t = text.trim()

@@ -11,6 +11,7 @@ import org.disasterrelieveassistant.core.crypto.Crypto
 import org.disasterrelieveassistant.core.event.BBox
 import org.disasterrelieveassistant.core.event.MapPackagePublished
 import org.disasterrelieveassistant.core.pmtiles.PMTiles
+import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import java.io.File
 import java.net.URL
@@ -42,12 +43,11 @@ object MapPackages {
     fun startDownload(repo: Repository, name: String, bbox: BBox) {
         if (job?.isActive == true) return
         job = repo.scope.launch(Dispatchers.IO) {
-            val s = repo.settings.value
             val tmp = File(dir(), "download").apply { mkdirs() }
             try {
                 _download.value = DownloadState(true, "Nieuwste kaartbuild zoeken…")
-                val build = latestBuild(s.protomapsBuildsUrl)
-                val url = s.protomapsBaseUrl.trimEnd('/') + "/" + build
+                val build = latestBuild(Fixed.PROTOMAPS_BUILDS_URL)
+                val url = Fixed.PROTOMAPS_BASE_URL.trimEnd('/') + "/" + build
                 val src = PMTiles.HttpSource(url)
                 val box = doubleArrayOf(bbox.south, bbox.west, bbox.north, bbox.east)
                 val low = File(tmp, "overview.pmtiles"); val high = File(tmp, "detail.pmtiles"); val addr = File(tmp, "addresses.db")
@@ -56,7 +56,7 @@ object MapPackages {
                     _download.value = _download.value.copy(tilesDone = p.tilesDone, tilesTotal = p.tilesTotal, bytes = p.bytes)
                 }
                 _download.value = _download.value.copy(step = "Adressen ophalen (Overpass)…", tilesDone = 0, tilesTotal = 0)
-                val addresses = runCatching { AddressIndex.download(s.overpassUrl, bbox, addr) }
+                val addresses = runCatching { AddressIndex.download(Fixed.OVERPASS_URL, bbox, addr) }
                 _download.value = _download.value.copy(step = "Straatdetails (zoom ${OVERVIEW_MAX_ZOOM + 1}–$DETAIL_MAX_ZOOM) ophalen…")
                 PMTiles.extract(src, high, box, OVERVIEW_MAX_ZOOM + 1, DETAIL_MAX_ZOOM) { p ->
                     _download.value = _download.value.copy(tilesDone = p.tilesDone, tilesTotal = p.tilesTotal, bytes = src.bytesRead)
