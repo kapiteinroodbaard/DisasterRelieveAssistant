@@ -71,6 +71,9 @@ import kotlinx.coroutines.delay
 fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     // Per scherm in de stack eigen bewaarde state (scrollpositie, invoer), ook als er een scherm bovenop komt.
     val holder = rememberSaveableStateHolder()
+    // Hier lezen (niet alleen binnen de content-lambda's hieronder), zodat AppRoot bij elke schermwissel opnieuw
+    // samenstelt en de SideEffect onderaan de state van verdwenen schermen opruimt.
+    val screenKey = "${nav.stack.lastIndex}:${nav.current}"
     val scope = rememberCoroutineScope()
     val feedback = remember { Feedback(repo, SnackbarHostState(), scope) }
     val issues = rememberPhoneIssues()
@@ -87,7 +90,7 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
             )
             if (nav.current != Screen.PhoneCheck) PhoneCheckBanner(issues) { nav.go(Screen.PhoneCheck) }
             Box(Modifier.weight(1f)) {
-                holder.SaveableStateProvider("${nav.stack.lastIndex}:${nav.current}") { Screens(repo, nav, requestPermissions) }
+                holder.SaveableStateProvider(screenKey) { Screens(repo, nav, requestPermissions) }
                 // Boven de navigatiebalk en de vaste actieknop onderaan.
                 SnackbarHost(feedback.host, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
             }

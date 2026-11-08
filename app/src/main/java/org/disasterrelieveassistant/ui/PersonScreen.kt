@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -76,7 +78,9 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
                     Text(p.groupLabel + (p.linkedMember?.let { " · hulpverlener ${state.memberName(it)}" } ?: ""))
                     if (p.address != null) Text(
                         p.address!!.label, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { nav.go(Screen.AddressDetail(p.address!!.key)) },
+                        // Minstens 48dp hoog aantikbaar (spec app-usability "Aanraakdoelen").
+                        modifier = Modifier.heightIn(min = 48.dp).clickable { nav.go(Screen.AddressDetail(p.address!!.key)) }
+                            .wrapContentHeight(Alignment.CenterVertically),
                     ) else Hint("Geen woonadres")
                     Text("Laatste contact: " + contactText(state, p))
                 }

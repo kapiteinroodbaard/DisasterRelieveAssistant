@@ -5,7 +5,7 @@
 - [x] 1.1 Voeg in `Repository` `emitPending(bodies): PendingId`, `commitPending(id)`, `cancelPending(id)` en `commitAllPending()` toe; de projectie rekent over `events + pending`, alleen vastgelegde events worden opgeslagen en gesynchroniseerd. Unit-test (app of core) dat projectie met pending gelijk is aan projectie na commit en dat cancel de toestand terugzet; verifieer met `./gradlew test`
   - Resultaat: Gedaan: `PendingEvents` + `Repository.emitPending/commitPending/cancelPending/commitAllPending`; `PendingEventsTest` (3 tests) groen.
 - [x] 1.2 Roep `commitAllPending()` aan in `MainActivity.onStop`; verifieer handmatig dat een "Gezien" binnen 6 s gevolgd door naar het startscherm gaan na herstart nog vastgelegd is
-  - Resultaat: Gedaan in `MainActivity.onStop`. Niet apart getest met een herstart binnen 6 s.
+  - Resultaat: Gedaan in `MainActivity.onStop`. Emulator: "Gezien" bij Ria, binnen een seconde naar het startscherm en `am force-stop`; na herstart staat Ria op "zojuist".
 - [x] 1.3 Maak `LocalFeedback` met een gedeelde `SnackbarHost` in `AppRoot` (`show(tekst, undo)`; nieuwe melding legt de vorige pending vast); verifieer op emulator dat de melding boven de navigatiebalk staat en na 6 s verdwijnt
   - Resultaat: Gedaan: `Feedback`/`LocalFeedback`, `SnackbarHost` 88dp boven de onderrand; op emulator gezien (2.10.0).
 - [x] 1.4 Gebruik uitgesteld vastleggen + melding voor contact (Gezien/Gebeld, "Ik ben in orde"), markering/hulpaanbod/behoefte verwijderen en afmelden; verifieer per actie op emulator dat "Ongedaan maken" de oude toestand terugzet en dat een tweede toestel (of `SyncSimulationTest`-achtige unit-test) het geannuleerde event nooit ontvangt
@@ -24,7 +24,7 @@
 - [x] 2.3 Kort lange teksten in (Onboarding, InitialSync, SelfSetup, Help-intro's) tot ≤ 2 zinnen met de rest achter "Meer uitleg"; verwijder vaste maten die tekst afsnijden (groepsveld "Anders"); verifieer op emulator met de grootste systeemletters dat niets wordt afgesneden
   - Resultaat: Gedaan: Onboarding, InitialSync, SelfSetup ingekort; groepsveld vaste maat weg. Bij 200% letters op emulator: bovenbalk, tabbladen en navigatiebalk begrensd op 115% (`CappedFontScale`), inhoud schaalt mee. Helptekst bleef naslag en is niet ingekort.
 - [x] 2.4 Filterknop op de kaart en de naam-wijzigen-knop naar 48dp; HQ-klik opent een bottom sheet in plaats van een Toast; verifieer met de Accessibility Scanner op Kaart, Mensen, Taken, Persoon en Adres (geen meldingen over aanraakdoelen)
-  - Resultaat: Gedaan: filterknop, legenda en mijn locatie 48dp, naam-knop 48dp, HQ als bottom sheet. Accessibility Scanner niet gedraaid.
+  - Resultaat: Gedaan: filterknop, legenda en mijn locatie 48dp, naam-knop 48dp, HQ als bottom sheet. Accessibility Scanner niet beschikbaar; in plaats daarvan alle aantikbare elementen gemeten via uiautomator op Nu, Kaart, Taken, Mensen, Meer, Persoon, Adres, Taak, Gemeenschap, Instellingen, Hulpverleners en Gegevens delen: alles ≥ 48dp na fix van de adreslink op het persoonsscherm. Alleen het attributie-icoon van MapLibre (21dp) is kleiner.
 
 ## 3. Eén melding tegelijk en statusbalken (D8)
 
@@ -55,12 +55,12 @@
 - [x] 5.3 `Labels.priority` naar woorden zonder P-code, icoon per niveau in `TaskRow`, dropdowns en kaart; pas tests in `core` aan die de labels gebruiken; verifieer met `./gradlew test` en visueel in de takenlijst
   - Resultaat: Gedaan; `ActivityTest`/`TaskCoordinationTest` aangepast, groen.
 - [x] 5.4 Icoon naast het ernstbolletje in `PersonRow` en het adreskaartje; legendaknop op de kaart met bottom sheet; verifieer met de kleurenblind-simulatie (Ontwikkelaarsopties → Kleurruimte simuleren) dat ernst en prioriteit leesbaar blijven
-  - Resultaat: Gedaan; legenda op emulator gezien. Kleurenblind-simulatie niet gedaan.
+  - Resultaat: Gedaan; legenda op emulator gezien. Kleurenblind-simulatie aangezet (daltonizer), maar screenshots tonen het filter niet; elke ernst heeft wel een eigen vorm (!, ⚠, ?, ✓, −).
 
 ## 6. Adresbezoek en persoon invoeren (D11, people)
 
 - [x] 6.1 Per bewoner chips "Aangetroffen"/"Niet thuis", "Bezoek afronden" in `BottomActionBar` met label "Afronden: niemand thuis" als niemand aangetroffen is, vastleggen via `emitPending` met melding "✓ Contact vastgelegd met n van m bewoners"; verifieer de scenario's uit `households`
-  - Resultaat: Gedaan; niet met een adres met bewoners op emulator getest.
+  - Resultaat: Gedaan; emulator: Kerkstraat 1 met Piet en Ria, Ria op "Niet thuis", melding "Contact vastgelegd met 1 van 2 bewoners", Piet zojuist, Ria geen contact. Veiligheid en gezondheid wijzigen + ongedaan maken werkt (gezondheid laat het contact staan, zoals ontworpen).
 - [x] 6.2 PersonNew: hoofdknop "Opslaan" (opent adres/persoon) en tweede knop "+ Nog iemand invoeren" in `BottomActionBar`, melding "✓ n personen opgeslagen"; verifieer de scenario's uit `people` "Snelle invoer van mensen" en werk de helptekst bij ("Opslaan en volgende" → "+ Nog iemand invoeren")
   - Resultaat: Gedaan; op emulator: "1 persoon opgeslagen".
 
@@ -83,5 +83,6 @@
 - [x] 9.1 Volgorde Meer: Weer, Gegevens delen, Hulpverleners, Offline kaarten, Instellingen, Hulp en voorbereiding, App delen, Over; verifieer op emulator
   - Resultaat: Gedaan.
 - [ ] 9.2 Doorloop op een echt toestel met grote letters de flows: eerste start (wizard), adresbezoek, taak oppakken en afronden, persoon invoeren, met Bluetooth uit; noteer bevindingen hier
+  - Tussenstand (emulator, 2.10.1): bevinding 1 — een nieuw formulier toonde de invoer van de vorige keer (regressie door de statusbalken in `AppRoot`; opgelost in 2.10.1). Bevinding 2 — bij 200% letters loopt het label van het adreszoekveld over drie regels (nog open, klein). Twee-toestelflow niet op emulator te testen: de virtuele camera is niet via de console te richten op een QR-poster.
 - [x] 9.3 Bouw met `scripts/release.sh minor` en controleer `./gradlew checkNoProprietaryDeps`
   - Resultaat: Gedaan: 2.10.0, checkNoProprietaryDeps OK.
