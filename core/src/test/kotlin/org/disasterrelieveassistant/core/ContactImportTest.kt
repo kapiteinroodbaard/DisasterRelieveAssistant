@@ -130,4 +130,28 @@ class ContactImportTest {
         val handmatig = AddressRef(AddressKeys.fromIndex("Houtweg", "122", "9401 AB", "Assen"), "Houtweg 122, Assen", 53.0, 6.5)
         assertEquals(handmatig, gevonden.toRef())
     }
+
+    @Test
+    fun sorteertOpAchternaamZonderHoofdletterEnAccent() {
+        val namen = listOf("Piet" to "", "Anna" to "van der Berg", "Émile" to "Bakker", "Cor" to "Aalbers", "Ria" to "bakker")
+        val gesorteerd = namen.sortedBy { ContactImport.sortKey(it.first, it.second) }.map { it.first }
+        assertEquals(listOf("Cor", "Émile", "Ria", "Piet", "Anna"), gesorteerd)
+    }
+
+    @Test
+    fun zoektOpNaamInWillekeurigeVolgorde() {
+        assertTrue(ContactImport.matchesQuery("Jan", "de Vries", "vries jan"))
+        assertTrue(ContactImport.matchesQuery("Jan", "de Vries", "jan de vr"))
+        assertTrue(ContactImport.matchesQuery("Émile", "Bakker", "emile"))
+        assertFalse(ContactImport.matchesQuery("Jan", "de Vries", "piet"))
+        assertTrue(ContactImport.matchesQuery("Jan", "de Vries", "  "))
+    }
+
+    @Test
+    fun toontAchternaamEerst() {
+        assertEquals("Jansen, Piet", ContactImport.displayName("Piet", "Jansen"))
+        assertEquals("van der Berg, Anna", ContactImport.displayName("Anna", "van der Berg"))
+        assertEquals("Piet", ContactImport.displayName("Piet", ""))
+        assertEquals("Jansen", ContactImport.displayName("", "Jansen"))
+    }
 }

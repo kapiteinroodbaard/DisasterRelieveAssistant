@@ -1,5 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M54,26L28,72h52L54,26z"/>
-    <path android:fillColor="#FFC62828" android:pathData="M51,44h6v14h-6zM51,62h6v6h-6z"/>
+    <!-- Tornado: gestapelde, steeds smallere banden met een stofwolk onderaan -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M27,28 Q54,20 81,28 Q81,34 74,35 Q54,40 34,35 Q27,34 27,28z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,41 Q54,35 75,41 Q75,46 69,47 Q54,51 39,47 Q33,46 33,41z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M39,53 Q54,48 69,53 Q69,57 64,58 Q54,61 44,58 Q39,57 39,53z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M44,63 Q54,59 64,63 Q64,67 60,68 Q54,70 48,68 Q44,67 44,63z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M49,73 Q54,70 59,73 L57,80 L51,80z"/>
+    <path android:fillColor="#FFFFE0E0" android:pathData="M30,84 Q42,80 54,84 Q66,88 78,84 L78,88 Q66,92 54,88 Q42,84 30,88z"/>
 </vector>

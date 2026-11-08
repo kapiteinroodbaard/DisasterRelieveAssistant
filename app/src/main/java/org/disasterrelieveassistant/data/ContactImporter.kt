@@ -49,7 +49,7 @@ object Contacts {
         }
         return names.filter { (_, n) -> n.first.isNotEmpty() || n.second.isNotEmpty() }
             .map { (id, n) -> Entry(id, n.first, n.second, homes[id]) }
-            .sortedWith(compareBy({ it.familyName.lowercase() }, { it.givenName.lowercase() }))
+            .sortedBy { ContactImport.sortKey(it.givenName, it.familyName) }
     }
 }
 

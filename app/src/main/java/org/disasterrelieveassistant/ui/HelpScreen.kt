@@ -34,6 +34,7 @@ fun HelpScreen(nav: Nav) {
 
             SectionTitle("Vóór een ramp: mensen")
             Text("Voer de leden van de gemeenschap in (Mensen → Persoon): zoek het adres, vul de familienaam en per gezinslid een voornaam in en kies de groep. Met \"Opslaan en volgende\" gaat het snel achter elkaar. Tijdens een ramp zie je dan meteen met wie nog geen contact is geweest. Hulpverleners die zelf lid zijn, kiezen bij hun eigen naam \"Dit ben ik\".")
+            Text("Staan de leden in je telefooncontacten, dan kan het sneller met Meer → Mensen importeren: zoek op naam, vink aan wie erbij hoort (standaard staat niets aan) en tik op \"Importeer gereed\". Standaard zie je alleen contacten met een thuisadres; typ een naam om ook de rest te vinden. Je selectie blijft staan tijdens het zoeken.")
 
             SectionTitle("Beheerders")
             Text("Wijs minstens twee of drie beheerders aan. Zonder beheerder kan niemand taken prioriteren of leden intrekken.")

@@ -73,6 +73,28 @@ object ContactImport {
     fun existingKeys(state: CommunityState): Set<String> =
         state.people.values.mapNotNull { p -> p.address?.let { personKey(p.givenName, p.familyName, it.key) } }.toSet()
 
+    /**
+     * Sorteersleutel van een contact (change contact-import-selection, design D2): achternaam, dan voornaam, zonder
+     * hoofdletters en accenten. Zonder achternaam telt de voornaam als eerste sleutel, zodat "Piet" bij de P staat.
+     */
+    fun sortKey(givenName: String, familyName: String): String {
+        val given = words(givenName).joinToString(" ")
+        val family = words(familyName).joinToString(" ")
+        return if (family.isEmpty()) "$given|" else "$family|$given"
+    }
+
+    /** Naam zoals de controlelijst hem toont: "Jansen, Piet"; zonder achternaam of voornaam alleen het ingevulde deel. */
+    fun displayName(givenName: String, familyName: String): String =
+        listOf(familyName.trim(), givenName.trim()).filter { it.isNotEmpty() }.joinToString(", ")
+
+    /** Zoekopdracht op naam: elk woord moet het begin van een woord in voor- of achternaam zijn, in willekeurige volgorde. */
+    fun matchesQuery(givenName: String, familyName: String, query: String): Boolean {
+        val terms = words(query)
+        if (terms.isEmpty()) return true
+        val name = words("$givenName $familyName")
+        return terms.all { t -> name.any { it.startsWith(t) } }
+    }
+
     private fun normalize(s: String) =
         java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
 
