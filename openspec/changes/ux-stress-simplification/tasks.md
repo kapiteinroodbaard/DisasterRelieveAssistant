@@ -45,7 +45,7 @@
 
 - [ ] 7.1 `CreateCommunity` als stapper (5 stappen, "Stap n van 5", "Volgende" onderaan, "Later" bij hoofdkwartier en weer, `Notice` bij ontbrekende invoer, systeem-terug één stap terug, keuzes bewaard in `rememberSaveable`); verifieer de drie scenario's van "Community aanmaken" op emulator, ook na draaien van het scherm
 
-## 8. Woordenlijst (D12) — na goedkeuring van open vraag 3
+## 8. Woordenlijst (D12, goedgekeurd)
 
 - [ ] 8.1 Pas `Labels` (rol "Coordinator", taakstatussen) en alle UI-teksten in `app` aan volgens de woordenlijst; controleer met `grep -rniE '"[^"]*(community|beheerder|sync|peer|inzet)[^"]*"' app/src/main` dat er buiten het syncscherm geen treffers meer zijn
 - [ ] 8.2 Notificatieteksten van `DeploymentService` en de helptekst volgens de woordenlijst; verifieer door de app en de meldingen door te lopen

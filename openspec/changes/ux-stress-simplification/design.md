@@ -66,7 +66,7 @@ Filterknop kaart en naam-wijzigen-knop naar 48dp (`minimumInteractiveComponentSi
 `absent: Set` blijft intern, maar per bewoner tonen twee `FilterChip`'s "Aangetroffen" / "Niet thuis" (standaard aangetroffen). "Bezoek afronden" in de `BottomActionBar`, label wisselt naar "Afronden: niemand thuis" als niemand aangetroffen is (dan alleen sluiten). Het vastleggen gaat via D2 (uitgesteld), met melding "✓ Contact vastgelegd met n van m bewoners".
 
 ### D12. Woordenlijst
-Labels en teksten volgen onderstaande lijst; de lijst komt ook in `CLAUDE.md` (sectie "Woorden in de UI") zodat nieuwe schermen hem volgen. Ter goedkeuring door de opdrachtgever (zie open vraag 3).
+Labels en teksten volgen onderstaande lijst; de lijst komt ook in `CLAUDE.md` (sectie "Woorden in de UI") zodat nieuwe schermen hem volgen. Goedgekeurd door de opdrachtgever.
 
 | Nu | Wordt | Waar |
 |---|---|---|
@@ -117,4 +117,4 @@ Labels en teksten volgen onderstaande lijst; de lijst komt ook in `CLAUDE.md` (s
    - b. *Snelknop voor de meest voorkomende uitkomst*: per bewoner op het adresbezoek één knop "✓ Alles in orde" (gezond + thuis + aangetroffen); alleen bij afwijkingen gebruik je de dropdowns. Eén tik voor het grootste deel van de bezoeken.
    - c. *Neutrale chips*: alle opties zichtbaar als grijze chips, alleen de gekozen optie krijgt kleur. Eén tik, maar meer ruimte.
    Advies: a + b samen.
-3. **Woordenlijst** (D12): goedkeuren of aanpassen vóór de implementatie van taak 8.
+3. ~~**Woordenlijst** (D12)~~: goedgekeurd door de opdrachtgever (8-11-2026).
