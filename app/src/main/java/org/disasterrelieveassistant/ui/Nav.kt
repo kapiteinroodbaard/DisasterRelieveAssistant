@@ -33,19 +33,21 @@ sealed interface Screen {
     data object ContactImport : Screen
     data object ShareApp : Screen
     data object Settings : Screen
+    /** Checklist voor Bluetooth, wifi, locatie en batterij (spec peer-sync). */
+    data object PhoneCheck : Screen
     /** Gemeenschapsinstellingen voor de coordinator (spec app-settings "Scherm Gemeenschap"). */
     data object Community : Screen
     data object Help : Screen
     data object About : Screen
 }
 
-enum class Tab(val label: String) { MAP("Kaart"), TASKS("Taken"), PEOPLE("Mensen"), MORE("Meer") }
+enum class Tab(val label: String) { NOW("Nu"), MAP("Kaart"), TASKS("Taken"), PEOPLE("Mensen"), MORE("Meer") }
 
 /**
  * Navigatie met een eenvoudige back stack. Leeft zo lang als het proces (niet als de activity), zodat een herstart
  * van de activity (camera, galerij, weinig geheugen) de gebruiker niet terug naar het begin stuurt.
  *
- * Terug-volgorde: detailscherm sluiten → terug naar het scherm vanwaar "toon op kaart" kwam → naar het kaarttabblad →
+ * Terug-volgorde: detailscherm sluiten → terug naar het scherm vanwaar "toon op kaart" kwam → naar het tabblad Nu →
  * app verlaten.
  */
 class Nav {
@@ -53,7 +55,7 @@ class Nav {
     val current: Screen get() = stack.last()
 
     /** Actief tabblad van het hoofdscherm; blijft bewaard als je een detailscherm opent en terugkeert. */
-    var tab by mutableStateOf(Tab.MAP)
+    var tab by mutableStateOf(Tab.NOW)
 
     /** Kaartfocus die het kaarttabblad oppakt (bijv. "toon op kaart"). */
     var focus: Pair<Double, Double>? = null
@@ -64,7 +66,7 @@ class Nav {
     /** Waar "toon op kaart" vandaan kwam; terug brengt je daarheen. */
     private var returnTo: Pair<List<Screen>, Tab>? by mutableStateOf(null)
 
-    val canGoBack: Boolean get() = stack.size > 1 || returnTo != null || tab != Tab.MAP
+    val canGoBack: Boolean get() = stack.size > 1 || returnTo != null || tab != Tab.NOW
 
     fun go(s: Screen) {
         stack.add(s)
@@ -89,7 +91,7 @@ class Nav {
                 tab = r.second
                 stack.addAll(r.first.drop(1))
             }
-            tab != Tab.MAP -> tab = Tab.MAP
+            tab != Tab.NOW -> tab = Tab.NOW
         }
     }
 

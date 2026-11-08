@@ -70,7 +70,7 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
             SectionTitle("Weerswaarschuwingen")
             ValueRow(areaText(repo.warningArea(state))) { pickingRegion = true }
 
-            SectionTitle("Takenlimiet")
+            SectionTitle("Taken tegelijk per hulpverlener")
             val outline = MaterialTheme.colorScheme.outline
             StatusDropdown((1..MAX_TASK_LIMIT).toList(), state.settings.taskLimit, { "$it taken tegelijk" }, { outline }, Modifier.fillMaxWidth()) { n ->
                 if (n != state.settings.taskLimit) repo.emit(TaskLimitSet(n))
@@ -134,7 +134,7 @@ private val clearable = listOf(
     DataCategory.PEOPLE to "Mensen en adressen (met koppelingen, hun taken en foto's)",
     DataCategory.TASKS to "Taken (alle typen, met updates en hulpvragen)",
     DataCategory.MARKERS to "Kaartpins (markeringen en gepinde foto's)",
-    DataCategory.MAP to "Kaartpakketten (offline kaart en adresindex)",
+    DataCategory.MAP to "Offline kaarten (met adreslijst)",
     DataCategory.WEATHER to "Weerdata (weerbericht en waarschuwingen)",
     DataCategory.ACTIVITY to "Logboek",
 )
@@ -153,7 +153,7 @@ private fun DangerZone(repo: Repository) {
     ) {
         Column(Modifier.padding(12.dp)) {
             Text("Data wissen", style = MaterialTheme.typography.titleSmall, color = error)
-            Hint("Vink aan wat weg moet. Het wissen geldt voor alle toestellen van de gemeenschap zodra ze synchroniseren en kan niet ongedaan worden gemaakt. Leden, de locatie van de gemeenschap en instellingen blijven bewaard.")
+            Hint("Vink aan wat weg moet. Het wissen geldt voor alle telefoons van de gemeenschap zodra ze gegevens uitwisselen en kan niet ongedaan worden gemaakt. Leden, de locatie van de gemeenschap en instellingen blijven bewaard.")
             clearable.forEach { (cat, label) ->
                 Row(
                     Modifier.fillMaxWidth().clickable { chosen = if (cat in chosen) chosen - cat else chosen + cat },

@@ -39,6 +39,7 @@ import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.ui.BlobImage
 import org.disasterrelieveassistant.ui.Hint
 import org.disasterrelieveassistant.ui.InfoRow
+import org.disasterrelieveassistant.ui.LocalFeedback
 import org.disasterrelieveassistant.ui.LocationActions
 import org.disasterrelieveassistant.ui.Nav
 import org.disasterrelieveassistant.ui.SHELTER_KINDS
@@ -64,7 +65,7 @@ fun MarkerNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, photoM
     var askedOnce by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (photoMode && !askedOnce) { askedOnce = true; pick() } }
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar(if (photoMode) "Foto pinnen" else "Markering plaatsen", nav::back)
+        SubScreenBar(if (photoMode) "Foto pinnen" else "Iets op de kaart zetten", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!photoMode) {
                 MarkerKinds.all.groupBy { it.category }.forEach { (cat, kinds) ->
@@ -108,6 +109,7 @@ fun MarkerDetailScreen(repo: Repository, nav: Nav, id: String) {
         return
     }
     val me = repo.me
+    val feedback = LocalFeedback.current
     var text by rememberSaveable(id) { mutableStateOf(m.text) }
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("${MarkerGlyphs.of(m.kind)} ${m.name}", nav::back) {
@@ -132,7 +134,7 @@ fun MarkerDetailScreen(repo: Repository, nav: Nav, id: String) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { repo.emit(MarkerTextSet(m.id, text.trim())) }, enabled = text.trim() != m.text) { Text("Opslaan") }
                 if (me != null && (me == m.author || state.isAdmin(me))) {
-                    OutlinedButton(onClick = { repo.emit(MarkerRemoved(m.id)); nav.back() }) { Text("Verwijderen") }
+                    OutlinedButton(onClick = { feedback.pending("✓ Markering \"${m.name}\" verwijderd", listOf(MarkerRemoved(m.id))); nav.back() }) { Text("Verwijderen") }
                 }
             }
         }

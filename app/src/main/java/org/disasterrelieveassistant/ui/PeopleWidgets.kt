@@ -72,28 +72,33 @@ fun contactText(state: CommunityState, p: Person): String =
 @Composable
 fun PersonStatusEditor(repo: Repository, state: CommunityState, p: Person) {
     var picker by remember { mutableStateOf<WhereaboutsKind?>(null) }
+    val feedback = LocalFeedback.current
+    val who = p.givenName.ifBlank { p.name }
+    val w = p.whereabouts
+    val revertWhere = PersonWhereaboutsSet(p.id, w.kind, markerId = w.markerId, withPersonId = w.withPersonId, address = w.address, note = w.note)
+    fun setWhere(e: PersonWhereaboutsSet) = feedback.revertible("✓ $who: ${whereaboutsText(state, Whereabouts(e.kind, e.markerId, e.withPersonId, e.address, e.note))}", e, revertWhere)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Gezondheid", style = MaterialTheme.typography.labelLarge)
         StatusDropdown(HEALTH_ORDER, p.health, Labels::health, ::healthColor, Modifier.fillMaxWidth()) { h ->
-            repo.emit(PersonHealthSet(p.id, h))
+            if (h != p.health) feedback.revertible("✓ $who: ${Labels.health(h).lowercase()}", PersonHealthSet(p.id, h), PersonHealthSet(p.id, p.health))
         }
-        Text("Verblijf: " + whereaboutsText(state, p.whereabouts), style = MaterialTheme.typography.labelLarge)
+        Text("Waar is ${p.givenName.ifBlank { p.name }} nu? " + whereaboutsText(state, p.whereabouts), style = MaterialTheme.typography.labelLarge)
         StatusDropdown(WHEREABOUTS_ORDER, p.whereabouts.kind, Labels::whereabouts, ::whereaboutsColor, Modifier.fillMaxWidth()) { k ->
             when (k) {
                 WhereaboutsKind.MARKER, WhereaboutsKind.WITH_PERSON, WhereaboutsKind.ADDRESS -> picker = k
-                else -> repo.emit(PersonWhereaboutsSet(p.id, k))
+                else -> if (k != p.whereabouts.kind) setWhere(PersonWhereaboutsSet(p.id, k))
             }
         }
     }
     when (picker) {
         WhereaboutsKind.MARKER -> MarkerPickerDialog(state, onDismiss = { picker = null }) { id, note ->
-            repo.emit(PersonWhereaboutsSet(p.id, WhereaboutsKind.MARKER, markerId = id, note = note)); picker = null
+            setWhere(PersonWhereaboutsSet(p.id, WhereaboutsKind.MARKER, markerId = id, note = note)); picker = null
         }
         WhereaboutsKind.WITH_PERSON -> PersonPickerDialog(state, "Verblijft bij", exclude = p.id, onDismiss = { picker = null }) { other ->
-            repo.emit(PersonWhereaboutsSet(p.id, WhereaboutsKind.WITH_PERSON, withPersonId = other.id)); picker = null
+            setWhere(PersonWhereaboutsSet(p.id, WhereaboutsKind.WITH_PERSON, withPersonId = other.id)); picker = null
         }
         WhereaboutsKind.ADDRESS -> AddressPickerDialog(repo, state, "Verblijft op adres", allowFreeText = true, onDismiss = { picker = null }) { ref, note ->
-            repo.emit(PersonWhereaboutsSet(p.id, WhereaboutsKind.ADDRESS, address = ref, note = note)); picker = null
+            setWhere(PersonWhereaboutsSet(p.id, WhereaboutsKind.ADDRESS, address = ref, note = note)); picker = null
         }
         else -> Unit
     }
@@ -108,7 +113,7 @@ fun MarkerPickerDialog(state: CommunityState, onDismiss: () -> Unit, onPick: (St
         title = { Text("Opvangplek kiezen") },
         text = {
             if (shelters.isEmpty()) {
-                Text("Er is nog geen opvangplek, verzamelpunt of EHBO-post op de kaart. Houd de kaart lang ingedrukt en kies \"Markering plaatsen\".")
+                Text("Er is nog geen opvangplek, verzamelpunt of EHBO-post op de kaart. Houd de kaart lang ingedrukt en kies \"Iets op de kaart zetten\".")
             } else LazyColumn(Modifier.heightIn(max = 360.dp)) {
                 items(shelters, key = { it.id }) { m ->
                     Column(Modifier.fillMaxWidth().clickable { onPick(m.id, "") }.padding(vertical = 10.dp)) {
@@ -184,13 +189,13 @@ fun AddressPickerDialog(
                         }
                         HorizontalDivider()
                     }
-                    if (index.isNotEmpty()) item { SectionTitle("Adresindex") }
+                    if (index.isNotEmpty()) item { SectionTitle("Adreslijst") }
                     items(index, key = { "i" + it.key }) { ref ->
                         Text(ref.label, Modifier.fillMaxWidth().clickable { onPick(ref, "") }.padding(vertical = 12.dp))
                         HorizontalDivider()
                     }
                     if (q.trim().length >= 2 && index.isEmpty() && known.isEmpty()) item {
-                        Hint("Niet gevonden. Staat het adres niet in de index? Houd dan de kaart lang ingedrukt op de woning en kies \"Persoon toevoegen\".")
+                        Hint("Niet gevonden. Staat het adres niet in de adreslijst? Houd dan de kaart lang ingedrukt op de woning en kies \"Persoon toevoegen\".")
                     }
                 }
             }
@@ -205,11 +210,12 @@ fun AddressPickerDialog(
 /** Behoefte melden voor een persoon (spec people "Behoeften en hulpaanbod per persoon"). */
 @Composable
 fun NeedDialog(repo: Repository, p: Person, onDismiss: () -> Unit) {
+    val feedback = LocalFeedback.current
     var category by remember { mutableStateOf<NeedCategory?>(null) }
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Behoefte van ${p.name}") },
+        title = { Text("Hulpvraag voor ${p.name}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceGrid(NeedCategory.entries, 2, category, Labels::need, { Color(0xFFF57C00) }, compact = true) { category = it }
@@ -217,8 +223,12 @@ fun NeedDialog(repo: Repository, p: Person, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { repo.emit(NeedAdded(newId(), p.id, category!!, text.trim().ifBlank { Labels.need(category!!) })); onDismiss() }, enabled = category != null) {
-                Text("Melden")
+            TextButton(onClick = {
+                repo.emit(NeedAdded(newId(), p.id, category!!, text.trim().ifBlank { Labels.need(category!!) }))
+                feedback.show("✓ Hulpvraag gemeld voor ${p.givenName.ifBlank { p.name }}")
+                onDismiss()
+            }, enabled = category != null) {
+                Text("Hulp vragen")
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuleren") } },

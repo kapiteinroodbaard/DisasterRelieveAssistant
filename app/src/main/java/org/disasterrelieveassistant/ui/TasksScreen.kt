@@ -16,6 +16,26 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
+import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -70,8 +90,26 @@ import org.disasterrelieveassistant.data.Repository
 private val taskOrder = compareBy<Task> { it.priority ?: 9 }.thenBy { it.createdAt }
 
 fun priorityColor(p: Int?): Color = when (p) {
-    1 -> Color(0xFFB71C1C); 2 -> Color(0xFFE65100); 3 -> Color(0xFFF9A825); 4 -> Color(0xFF2E7D32); 5 -> Color(0xFF546E7A)
-    else -> Color(0xFF7E57C2)
+    // Gemiddeld donker oker in plaats van geel, zodat tekst in deze kleur 4,5:1 contrast haalt op wit (WCAG AA).
+    1 -> Color(0xFFB71C1C); 2 -> Color(0xFFBF360C); 3 -> Color(0xFF8D6E00); 4 -> Color(0xFF2E7D32); 5 -> Color(0xFF546E7A)
+    else -> Color(0xFF6A3FB5)
+}
+
+/** Icoon per prioriteit, zodat prioriteit niet alleen in kleur zichtbaar is (spec app-usability). */
+fun priorityIcon(p: Int?) = when (p) {
+    1 -> Icons.Default.PriorityHigh; 2 -> Icons.Default.KeyboardDoubleArrowUp; 3 -> Icons.Default.Remove
+    4 -> Icons.Default.KeyboardArrowDown; 5 -> Icons.Default.KeyboardDoubleArrowDown
+    else -> Icons.AutoMirrored.Filled.HelpOutline
+}
+
+/** Prioriteit als icoon met kort woord in de prioriteitskleur. */
+@Composable
+fun PriorityBadge(p: Int?) {
+    val c = onBackground(priorityColor(p))
+    Column(Modifier.widthIn(min = 76.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+        Icon(priorityIcon(p), null, tint = c)
+        Text(if (p == null) "Beoordelen" else Labels.priority(p), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+    }
 }
 
 /** Takenoverzicht (spec task-coordination) met takenlimiet en coordinatorweergaven. */
@@ -81,8 +119,6 @@ fun TasksTab(repo: Repository, nav: Nav) {
     val me = repo.me ?: return
     val isAdmin = state.isAdmin(me)
     val mine = state.activeTasksOf(me).sortedWith(taskOrder)
-    val pending = state.pendingAssignmentsOf(me)
-    pending.firstOrNull()?.let { AssignmentDialog(repo, state, it, me) }
 
     if (!isAdmin) {
         RescuerTasks(state, mine, nav)
@@ -98,54 +134,71 @@ fun TasksTab(repo: Repository, nav: Nav) {
     val done = state.tasks.values.filter { it.status == TaskStatus.DONE }.sortedByDescending { it.completedAt }
     val seen = repo.settings.flow.collectAsState().value.activitySeen
     val unseen = state.activity.count { it.at.wall > seen && it.author != me }
+    var onlyMine by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    fun mineOnly(list: List<Task>) = if (onlyMine) list.filter { me in it.helpers } else list
     Scaffold(floatingActionButton = {
-        if (tab != 5) FloatingActionButton(onClick = { nav.go(Screen.TaskNew()) }) { Icon(Icons.Default.Add, "Gemeenschapstaak") }
+        if (tab != LOG) ExtendedFloatingActionButton(onClick = { nav.go(Screen.TaskNew()) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Taak") })
     }) { pad ->
         Column(Modifier.padding(pad)) {
-            ScrollableTabRow(tab, edgePadding = 0.dp) {
-                Tab(tab == 0, { tab = 0 }, text = { Text("Verzoeken (${requests.size})") })
-                Tab(tab == 1, { tab = 1 }, text = { Text("Open (${open.size})") })
-                Tab(tab == 2, { tab = 2 }, text = { Text("Bezig (${busy.size})") })
-                Tab(tab == 3, { tab = 3 }, text = { Text("Mijn (${mine.size})") })
-                Tab(tab == 4, { tab = 4 }, text = { Text("Klaar") })
-                Tab(tab == 5, { tab = 5 }, text = { Text(if (unseen > 0) "Logboek ($unseen nieuw)" else "Logboek") })
+            // Drie vaste tabbladen, de rest in het menu (spec task-coordination "Open en bezig voor de coordinator").
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CappedFontScale { TabRow(tab.coerceAtMost(2), Modifier.weight(1f)) {
+                    // Aantal als badge, zodat de tabnaam ook op een smalle telefoon en met grote letters past.
+                    @Composable
+                    fun Label(text: String, n: Int) = BadgedBox(badge = { if (n > 0) Badge { Text("$n") } }) { Text(text, maxLines = 1) }
+                    Tab(tab == 0, { tab = 0 }, text = { Label("Beoordelen", requests.size) })
+                    Tab(tab == 1, { tab = 1 }, text = { Label("Open", open.size) })
+                    Tab(tab == 2, { tab = 2 }, text = { Label("Bezig", busy.size) })
+                } }
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        BadgedBox(badge = { if (unseen > 0) Badge { Text("$unseen") } }) { Icon(Icons.Default.MoreVert, "Afgerond en logboek") }
+                    }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(text = { Text("Afgerond (${done.size})") }, onClick = { menu = false; tab = DONE_TAB })
+                        DropdownMenuItem(text = { Text(if (unseen > 0) "Logboek ($unseen nieuw)" else "Logboek") }, onClick = { menu = false; tab = LOG })
+                    }
+                }
             }
-            if (tab == 5) {
+            if (tab >= DONE_TAB) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (tab == LOG) "Logboek" else "Afgerond", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { tab = 0 }) { Icon(Icons.Default.Close, "Sluiten") }
+                }
+            }
+            if (tab == LOG) {
                 ActivityLog(repo, nav, state, me)
                 return@Column
             }
+            if (tab == 1 || tab == 2) {
+                FilterChip(onlyMine, { onlyMine = !onlyMine }, { Text("Alleen mijn taken (${mine.size})") }, Modifier.padding(horizontal = 16.dp))
+            }
+            val shown = when (tab) { 0 -> requests; 1 -> mineOnly(open); 2 -> mineOnly(busy); else -> done }
             LazyColumn(Modifier.fillMaxSize()) {
                 when (tab) {
                     0 -> {
-                        item {
-                            Card(Modifier.padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
-                                Text(
-                                    "Verzoeken zijn nog niet zichtbaar voor hulpverleners. Kies een prioriteit, dan kunnen ze worden opgepakt.",
-                                    Modifier.padding(12.dp),
-                                )
-                            }
-                        }
+                        item { Notice("Hulpverleners zien deze taken pas als je een prioriteit kiest.", modifier = Modifier.padding(12.dp)) }
                         items(requests, key = { it.id }) { t ->
                             TaskRow(state, t, note = "wacht al ${duration(now - t.createdAt.wall)}") { nav.go(Screen.TaskDetail(t.id)) }
                         }
                     }
-                    1 -> {
-                        item { Hint("Taken met een prioriteit waar nog niemand aan werkt. Langer dan een uur open is rood.", Modifier.padding(16.dp)) }
-                        items(open, key = { it.id }) { t ->
-                            val since = now - (t.openSince ?: t.createdAt).wall
-                            TaskRow(state, t, note = "open sinds ${duration(since)}", noteWarning = since > STALE_OPEN_MS) { nav.go(Screen.TaskDetail(t.id)) }
-                        }
+                    1 -> items(shown, key = { it.id }) { t ->
+                        val since = now - (t.openSince ?: t.createdAt).wall
+                        TaskRow(state, t, note = "open sinds ${duration(since)}", noteWarning = since > STALE_OPEN_MS) { nav.go(Screen.TaskDetail(t.id)) }
                     }
-                    2 -> items(busy, key = { it.id }) { TaskRow(state, it, showHelpers = true) { nav.go(Screen.TaskDetail(it.id)) } }
-                    3 -> items(mine, key = { it.id }) { TaskRow(state, it) { nav.go(Screen.TaskDetail(it.id)) } }
-                    else -> items(done, key = { it.id }) { TaskRow(state, it) { nav.go(Screen.TaskDetail(it.id)) } }
+                    2 -> items(shown, key = { it.id }) { TaskRow(state, it, showHelpers = true) { nav.go(Screen.TaskDetail(it.id)) } }
+                    else -> items(shown, key = { it.id }) { TaskRow(state, it) { nav.go(Screen.TaskDetail(it.id)) } }
                 }
-                val empty = when (tab) { 0 -> requests; 1 -> open; 2 -> busy; 3 -> mine; else -> done }.isEmpty()
-                if (empty) item { Hint(if (tab == 0) "Geen verzoeken." else "Geen taken.", Modifier.padding(16.dp)) }
+                if (shown.isEmpty()) item { Hint(if (tab == 0) "Niets te beoordelen." else "Geen taken.", Modifier.padding(16.dp)) }
+                item { VSpace(80.dp) }
             }
         }
     }
 }
+
+private const val DONE_TAB = 3
+private const val LOG = 4
 
 /** Een open taak die langer dan dit open staat valt op in het overzicht van de coordinator (design D6). */
 private const val STALE_OPEN_MS = 60 * 60_000L
@@ -174,16 +227,9 @@ private fun RescuerTasks(state: CommunityState, mine: List<Task>, nav: Nav) {
     LazyColumn(Modifier.fillMaxSize()) {
         item { SectionTitle("Mijn taken (${mine.size}/$limit)", Modifier.padding(horizontal = 16.dp)) }
         items(mine, key = { "m" + it.id }) { TaskRow(state, it) { nav.go(Screen.TaskDetail(it.id)) } }
-        if (mine.isEmpty()) item { Hint("Je hebt geen lopende taken. Meld je hieronder aan voor een taak.", Modifier.padding(16.dp)) }
+        if (mine.isEmpty()) item { Hint("Je hebt nu geen taak. Kies hieronder een taak.", Modifier.padding(16.dp)) }
         if (mine.size >= limit) {
-            item {
-                Card(Modifier.padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                    Text(
-                        "Je werkt aan ${mine.size} taken (de takenlimiet is $limit). Rond eerst een taak af of meld je af, dan kun je weer andere taken oppakken.",
-                        Modifier.padding(12.dp),
-                    )
-                }
-            }
+            item { Notice("Je hebt al ${mine.size} taken. Rond eerst een taak af, dan kun je een nieuwe oppakken.", NoticeKind.WARNING, Modifier.padding(12.dp)) }
         } else {
             item { SectionTitle("Kun je oppakken (${open.size})", Modifier.padding(horizontal = 16.dp)) }
             items(open, key = { it.id }) { TaskRow(state, it, showHelpers = true) { nav.go(Screen.TaskDetail(it.id)) } }
@@ -191,7 +237,7 @@ private fun RescuerTasks(state: CommunityState, mine: List<Task>, nav: Nav) {
         }
         if (busy.isNotEmpty()) {
             item { SectionTitle("Anderen zijn bezig (${busy.size})", Modifier.padding(horizontal = 16.dp)) }
-            item { Hint("Deze taken hebben al genoeg hulpverleners. Ter info: zo zie je waar anderen mee bezig zijn.", Modifier.padding(horizontal = 16.dp)) }
+            item { Hint("Deze taken hebben al genoeg mensen.", Modifier.padding(horizontal = 16.dp)) }
             items(busy, key = { "b" + it.id }) { TaskRow(state, it, showHelpers = true, dimmed = true) { nav.go(Screen.TaskDetail(it.id)) } }
         }
     }
@@ -205,11 +251,7 @@ fun TaskRow(
     val group = t.personId?.let { state.people[it]?.group }
         ?: t.addressKey?.let { state.addresses[it] }?.residents?.mapNotNull { state.people[it]?.group }?.distinct()?.singleOrNull()
     ListItem(
-        leadingContent = {
-            Box(Modifier.size(36.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                Text(t.priority?.let { "P$it" } ?: "–", color = priorityColor(t.priority), fontWeight = FontWeight.Bold)
-            }
-        },
+        leadingContent = { PriorityBadge(t.priority) },
         headlineContent = { Text(t.title, maxLines = 2) },
         supportingContent = {
             Column {
@@ -218,7 +260,7 @@ fun TaskRow(
                         Labels.taskKind(t.kind),
                         group?.let { Person.groupLabel(it) },
                         Labels.taskStatus(t.status),
-                        "${t.helpers.size}/${t.maxHelpers}" + when { t.isOverbooked -> " – overboekt"; dimmed && t.isFull -> " – vol"; else -> "" },
+                        "${t.helpers.size}/${t.maxHelpers}" + when { t.isOverbooked -> " – te veel mensen"; dimmed && t.isFull -> " – vol"; else -> "" },
                     ).joinToString(" · "),
                     color = if (t.isOverbooked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -239,7 +281,7 @@ fun TaskRow(
 
 /** Toewijzing boven de takenlimiet: een taak teruggeven of de overschrijding accepteren. */
 @Composable
-private fun AssignmentDialog(repo: Repository, state: CommunityState, task: Task, me: String) {
+fun AssignmentDialog(repo: Repository, state: CommunityState, task: Task, me: String) {
     val others = state.activeTasksOf(me).filter { it.id != task.id }
     AlertDialog(
         onDismissRequest = {},
@@ -280,13 +322,25 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
     val address = t.addressKey?.let { state.addresses[it] }
     val person = t.personId?.let { state.people[it] }
     val openRequest = t.statusRequests.lastOrNull { me in it.recipients && it.deliveryOf(me) != StatusRequest.Delivery.ANSWERED }
+    val feedback = LocalFeedback.current
+    var menu by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(Labels.taskKind(t.kind), nav::back) {
             // De projectie volgt het actuele adres of de verblijfplaats van de persoon.
             if (t.lat != null && t.lon != null) LocationActions(nav, t.lat!!, t.lon!!, address?.label ?: t.title)
+            // "Ik stop hiermee" niet naast "Klaar" maar in het menu (spec task-coordination "Aanmelden en afmelden").
+            if (joined && t.status != TaskStatus.DONE) Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Meer acties") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem(text = { Text("Ik stop hiermee") }, onClick = {
+                        menu = false
+                        feedback.pending("✓ Je bent gestopt met \"${t.title}\"", listOf(TaskLeft(t.id)))
+                    })
+                }
+            }
         }
-        Column(Modifier.padding(horizontal = 16.dp).verticalScrollable()) {
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp).verticalScrollable()) {
             Text(t.title, style = MaterialTheme.typography.titleLarge)
             if (t.description.isNotBlank() || isAdmin) {
                 Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -298,24 +352,17 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                     }
                 }
             }
-            if (t.isOverbooked) {
-                Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                    Text("${t.helpers.size}/${t.maxHelpers} – overboekt. De coordinator beslist wie blijft.", Modifier.padding(12.dp))
-                }
-            }
+            if (t.isOverbooked) Notice("${t.helpers.size}/${t.maxHelpers}: te veel mensen. De coordinator beslist wie blijft.", NoticeKind.ERROR, Modifier.padding(vertical = 8.dp))
             openRequest?.let {
                 Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                     Text("${state.memberName(it.by)} vraagt een statusupdate (${ago(it.at.wall)}). Plaats hieronder een update.", Modifier.padding(12.dp))
                 }
             }
-            if (t.status == TaskStatus.NEW) {
-                Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Verzoek – wacht op prioriteit van de coordinator", fontWeight = FontWeight.Bold)
-                        Text("Hulpverleners zien deze taak pas als er een prioriteit is gekozen.")
-                    }
-                }
-            }
+            if (t.status == TaskStatus.NEW) Notice(
+                if (isAdmin) "Nog beoordelen – kies een prioriteit. Hulpverleners zien deze taak pas daarna."
+                else "Nog beoordelen – de coordinator kiest eerst een prioriteit.",
+                NoticeKind.WARNING, Modifier.padding(vertical = 8.dp),
+            )
             if (isAdmin && t.status != TaskStatus.DONE) {
                 TaskProperties(repo, state, t, onComplete = { dialog = "complete" })
             } else {
@@ -328,8 +375,8 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                 InfoRow("Adres", a.label)
                 // Bij "status opnemen" pas openen als de taak op jouw naam staat, zodat de taaklimiet niet omzeild wordt.
                 val locked = t.id == Projector.statusTaskId(a.key) && !joined
-                TextButton(onClick = { nav.go(Screen.AddressDetail(a.key)) }, enabled = !locked) { Text("Adres openen") }
-                if (locked) Hint("Zet de taak eerst op je naam om het adres op te nemen.")
+                if (locked) Notice("Tik eerst op \"Ik doe dit\"; daarna kun je het adres opnemen.")
+                else OutlinedButton(onClick = { nav.go(Screen.AddressDetail(a.key)) }, modifier = Modifier.fillMaxWidth()) { Text("Naar het adres") }
             }
             person?.let { p ->
                 InfoRow("Voor", "${p.name} · ${whereaboutsText(state, p.whereabouts)}")
@@ -339,29 +386,21 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             t.completedAt?.let { InfoRow("Afgerond", "${timeText(it.wall)} door ${state.memberName(t.completedBy)}") }
             if (t.completionNote.isNotBlank()) InfoRow("Opmerking", t.completionNote)
 
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Bij takenlimiet of volle taak grijs in plaats van verborgen, met uitleg eronder.
-                if (joinable) Button(onClick = { repo.emit(TaskJoined(t.id)) }, enabled = canJoin) { Text("Aanmelden") }
-                if (joined && t.status != TaskStatus.DONE) {
-                    Button(onClick = { dialog = "complete" }) { Text("Afronden") }
-                    OutlinedButton(onClick = { repo.emit(TaskLeft(t.id)) }) { Text("Afmelden") }
-                }
-                if (isAdmin && t.status != TaskStatus.DONE && t.helpers.isNotEmpty()) {
-                    OutlinedButton(onClick = { repo.emit(StatusRequested(t.id, newId())) }) { Text("Statusupdate vragen") }
-                }
+            if (isAdmin && t.status != TaskStatus.DONE && t.helpers.isNotEmpty()) {
+                OutlinedButton(onClick = {
+                    repo.emit(StatusRequested(t.id, newId()))
+                    feedback.show("✓ Gevraagd hoe het gaat")
+                }, modifier = Modifier.padding(vertical = 8.dp)) { Text("Vragen hoe het gaat") }
             }
             if (!joined && !canJoin && t.status != TaskStatus.DONE && t.status != TaskStatus.NEW) {
-                Hint(
-                    when {
-                        myLoad >= limit -> "Aanmelden kan niet: je hebt al het maximum van $limit taken tegelijk (takenlimiet). Rond eerst een taak af of meld je af."
-                        t.isFull -> "Deze taak is vol."
-                        else -> ""
-                    },
+                Notice(
+                    if (myLoad >= limit) "Je hebt al $limit taken. Rond eerst een taak af." else "Deze taak heeft al genoeg mensen.",
+                    NoticeKind.WARNING, Modifier.padding(vertical = 8.dp),
                 )
             }
 
             if (t.statusRequests.isNotEmpty() && isAdmin) {
-                SectionTitle("Statusupdate-verzoeken")
+                SectionTitle("Gevraagd hoe het gaat")
                 t.statusRequests.asReversed().forEach { r ->
                     Text("${timeText(r.at.wall)} door ${state.memberName(r.by)}", style = MaterialTheme.typography.labelMedium)
                     r.recipients.forEach { m ->
@@ -376,8 +415,8 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             }
 
             if (joined || isAdmin) {
-                SectionTitle("Update plaatsen")
-                OutlinedTextField(updateText, { updateText = it }, label = { Text("Update") }, modifier = Modifier.fillMaxWidth())
+                SectionTitle("Bericht plaatsen")
+                OutlinedTextField(updateText, { updateText = it }, label = { Text("Bericht") }, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssistChip(onClick = pick, label = { Text(if (updatePhoto == null) "+ Foto" else "Foto toegevoegd") })
                     Button(
@@ -389,7 +428,7 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                     ) { Text("Plaatsen") }
                 }
             }
-            SectionTitle("Updates (${t.updates.size})")
+            SectionTitle("Berichten (${t.updates.size})")
             t.updates.asReversed().forEach { u ->
                 Column(Modifier.padding(vertical = 6.dp)) {
                     Text(u.text)
@@ -400,11 +439,21 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             }
             VSpace(24.dp)
         }
+        // Bij takenlimiet of volle taak grijs in plaats van verborgen, met uitleg in de inhoud.
+        if (joinable) BottomActionBar {
+            PrimaryAction("Ik doe dit", enabled = canJoin) {
+                repo.emit(TaskJoined(t.id))
+                feedback.show("✓ Je doet: ${t.title}")
+            }
+        } else if (joined && t.status != TaskStatus.DONE) BottomActionBar {
+            PrimaryAction("Klaar", icon = Icons.Default.Check) { dialog = "complete" }
+        }
     }
 
     when (dialog) {
         "complete" -> TextDialog("Taak afronden", "Afsluitende opmerking (optioneel)", allowEmpty = true, onDismiss = { dialog = null }) {
             repo.emit(TaskCompleted(t.id, it.trim())); dialog = null
+            feedback.show("✓ Taak klaar: ${t.title}")
         }
         "description" -> TextDialog("Omschrijving", "Wat moet er precies gebeuren?", t.description, multiline = true, allowEmpty = true, onDismiss = { dialog = null }) {
             if (it != t.description) repo.emit(TaskDescriptionSet(t.id, it))
@@ -452,15 +501,18 @@ private fun TaskProperties(repo: Repository, state: CommunityState, t: Task, onC
             s == TaskStatus.DONE -> onComplete()
         }
     }
+    val feedback = LocalFeedback.current
+    // Terugzetten kan alleen naar een eerdere prioriteit; een verzoek kan niet terug naar "geen prioriteit".
+    val revert = t.priority?.let { TaskTriaged(t.id, it, t.maxHelpers) }
     PropertyDropdown("Prioriteit", (1..5).toList(), t.priority, { Labels.priority(it) }, ::priorityColor, placeholder = "Kies een prioriteit") { p ->
-        if (p != t.priority) repo.emit(TaskTriaged(t.id, p, t.maxHelpers))
+        if (p != t.priority) feedback.revertible("✓ Prioriteit: ${Labels.priority(p)}", TaskTriaged(t.id, p, t.maxHelpers), revert)
     }
     val outline = MaterialTheme.colorScheme.outline
     PropertyDropdown(
         "Maximaal aantal hulpverleners (${t.helpers.size} aangemeld)",
         ((1..MAX_HELPERS_CHOICE) + t.maxHelpers).distinct().sorted(), t.maxHelpers.takeIf { t.priority != null },
         { "$it" }, { outline }, enabled = t.priority != null, placeholder = "Kies eerst een prioriteit",
-    ) { n -> t.priority?.let { if (n != t.maxHelpers) repo.emit(TaskTriaged(t.id, it, n)) } }
+    ) { n -> t.priority?.let { if (n != t.maxHelpers) feedback.revertible("✓ Maximaal $n hulpverleners", TaskTriaged(t.id, it, n), revert) } }
     val limit = state.settings.taskLimit
     val candidates = state.activeMembers.filter { it.id !in t.helpers }.sortedBy { it.name }
     PropertyDropdown(
@@ -480,7 +532,7 @@ fun TaskNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?) {
     var maxHelpers by rememberSaveable { mutableIntStateOf(DEFAULT_MAX_HELPERS) }
     val outline = MaterialTheme.colorScheme.outline
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Gemeenschapstaak", nav::back)
+        SubScreenBar("Nieuwe taak", nav::back)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("Titel") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(description, { description = it }, label = { Text("Omschrijving") }, modifier = Modifier.fillMaxWidth(), minLines = 3)

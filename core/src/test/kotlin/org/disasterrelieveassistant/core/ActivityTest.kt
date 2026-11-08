@@ -55,7 +55,7 @@ class ActivityTest {
                 "Anna liet Jan toe als lid",
                 "Anna liet Pieter toe als lid",
                 "Anna maakte een nieuwe taak aan: Water halen",
-                "Anna gaf prioriteit P2 – Hoog (max 3): Water halen",
+                "Anna gaf prioriteit Hoog (max 3): Water halen",
                 "Pieter nam taak op zich: Water halen",
                 "Anna wees taak toe aan Jan: Water halen",
                 "Jan meldde zich af voor: Water halen",

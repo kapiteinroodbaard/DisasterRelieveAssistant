@@ -59,6 +59,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
         return
     }
     val isAdmin = state.isAdmin(me)
+    val feedback = LocalFeedback.current
     var dialog by remember { mutableStateOf<String?>(null) }
     var more by rememberSaveable { mutableStateOf<String?>(null) }
     fun toggle(k: String) { more = if (more == k) null else k }
@@ -70,6 +71,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
         Column(Modifier.padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = severityColor(p.severity).copy(alpha = 0.15f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SeverityLine(p.severity)
                     Text(p.name, style = MaterialTheme.typography.headlineSmall)
                     Text(p.groupLabel + (p.linkedMember?.let { " · hulpverlener ${state.memberName(it)}" } ?: ""))
                     if (p.address != null) Text(
@@ -82,16 +84,18 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
             StepTitle(1, "Contact")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(ContactKind.SEEN, ContactKind.CALLED).forEach { k ->
-                    OutlinedButton(onClick = { repo.emit(PersonContact(p.id, k)) }, modifier = Modifier.weight(1f)) { Text(Labels.contact(k), maxLines = 1) }
+                    OutlinedButton(onClick = {
+                        feedback.pending("✓ ${Labels.contact(k)} vastgelegd voor ${p.givenName.ifBlank { p.name }}", listOf(PersonContact(p.id, k)))
+                    }, modifier = Modifier.weight(1f)) { Text(Labels.contact(k), maxLines = 1) }
                 }
             }
 
             StepTitle(2, "Gezondheid en verblijf")
             PersonStatusEditor(repo, state, p)
 
-            StepTitle(3, "Behoeften")
+            StepTitle(3, "Hulpvragen")
             NeedsList(repo, state, p, nav)
-            OutlinedButton(onClick = { dialog = "need" }, modifier = Modifier.fillMaxWidth()) { Text("Behoefte melden") }
+            OutlinedButton(onClick = { dialog = "need" }, modifier = Modifier.fillMaxWidth()) { Text("Hulp vragen") }
 
             // Toelaten vanaf de persoon zelf; "Wie is dit?" staat dan al goed (spec community-identity).
             if (p.linkedMember == null) {
@@ -112,7 +116,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
                     if (isAdmin) TextButton(onClick = { dialog = "remove" }) { Text("Persoon verwijderen", color = MaterialTheme.colorScheme.error) }
                 }
             }
-            Collapsible("Tijdlijn (${p.history.size})", more == "history", { toggle("history") }) {
+            Collapsible("Geschiedenis (${p.history.size})", more == "history", { toggle("history") }) {
                 p.history.asReversed().forEach { e ->
                     Column(Modifier.padding(vertical = 4.dp)) {
                         Text(e.text)
@@ -148,7 +152,8 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
 @Composable
 fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.CommunityState, p: Person, nav: Nav) {
     var removing by remember { mutableStateOf<Need?>(null) }
-    if (p.needs.isEmpty()) Hint("Geen behoeften gemeld.")
+    val feedback = LocalFeedback.current
+    if (p.needs.isEmpty()) Hint("Geen hulpvragen.")
     p.needs.sortedByDescending { it.open }.forEach { n ->
         val t = state.tasks[n.taskId]
         Card(Modifier.fillMaxWidth().clickable(enabled = t != null) { nav.go(Screen.TaskDetail(n.taskId)) }) {
@@ -160,7 +165,7 @@ fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.
                             (t?.helpers?.takeIf { it.isNotEmpty() && t.status != TaskStatus.DONE }?.let { " · " + it.joinToString { m -> state.memberName(m) } } ?: ""),
                     )
                 }
-                IconButton(onClick = { removing = n }) { Icon(Icons.Default.Close, "Behoefte verwijderen") }
+                IconButton(onClick = { removing = n }) { Icon(Icons.Default.Close, "Hulpvraag verwijderen") }
             }
         }
     }
@@ -168,7 +173,7 @@ fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.
         val t = state.tasks[n.taskId]
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("Behoefte verwijderen?") },
+            title = { Text("Hulpvraag verwijderen?") },
             text = {
                 Text(
                     "\"${Labels.need(n.category)}: ${n.text}\" vervalt, bijvoorbeeld omdat de situatie veranderd is." +
@@ -176,7 +181,9 @@ fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.
                             (if (t.helpers.isNotEmpty()) " (nu opgepakt door ${t.helpers.joinToString { state.memberName(it) }})." else ".") else "",
                 )
             },
-            confirmButton = { TextButton(onClick = { repo.emit(NeedRemoved(n.id)); removing = null }) { Text("Verwijderen") } },
+            confirmButton = {
+                TextButton(onClick = { feedback.pending("✓ Hulpvraag verwijderd", listOf(NeedRemoved(n.id))); removing = null }) { Text("Verwijderen") }
+            },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Annuleren") } },
         )
     }
@@ -187,10 +194,10 @@ fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.
 private fun LinkSection(repo: Repository, state: org.disasterrelieveassistant.core.domain.CommunityState, p: Person, me: String, isAdmin: Boolean) {
     val linked = p.linkedMember
     when {
-        linked == me -> TextButton(onClick = { repo.emit(MemberPersonLinked(me, null)) }) { Text("Ik ben dit niet (ontkoppelen)") }
+        linked == me -> TextButton(onClick = { repo.emit(MemberPersonLinked(me, null)) }) { Text("Dit ben ik niet") }
         linked != null -> {
             Hint("Gekoppeld aan hulpverlener ${state.memberName(linked)}.")
-            if (isAdmin) TextButton(onClick = { repo.emit(MemberPersonLinked(linked, null)) }) { Text("Ontkoppelen") }
+            if (isAdmin) TextButton(onClick = { repo.emit(MemberPersonLinked(linked, null)) }) { Text("Dit is iemand anders") }
         }
         else -> OutlinedButton(onClick = { repo.emit(MemberPersonLinked(me, p.id)) }) { Text("Dit ben ik") }
     }

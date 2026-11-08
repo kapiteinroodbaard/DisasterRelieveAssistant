@@ -55,6 +55,10 @@ DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uits
   uit `AddressKeys` op genormaliseerd adres). Bewoondheid, aanwezigen en ernst zijn afgeleid; "status opnemen" is een taak
   per adres die zichzelf afrondt. Filters voor scherm Mensen en kaart: `PeopleFilter`. Een hulpverlener (`Member`) kan aan
   een persoon gekoppeld zijn (`member_person_linked`).
+- **UI-afspraken voor gebruik onder stress** (change `ux-stress-simplification`): na elke actie een melding via
+  `LocalFeedback` (`Feedback.pending` = uitgesteld vastleggen met "Ongedaan maken", `Feedback.revertible` = vorige waarde
+  terugzetten); hoofdactie in `BottomActionBar`; nodige uitleg als `Notice`, niet als `Hint`; status/prioriteit nooit
+  alleen in kleur (`severityIcon`, `PriorityBadge`); hoogstens één blokkerende dialoog (`AppRoot`).
 - **Taken**: status is afgeleid (verzoek = nog geen prioriteit, open, in uitvoering, afgerond). "Status opnemen" krijgt in
   de projector standaard P2 en 1 hulpverlener, behoeften en gemeenschapstaken beginnen als verzoek. De takenlimiet
   (max. taken tegelijk per hulpverlener) is een gemeenschapsinstelling (`task_limit_set`, `Settings.taskLimit`, default 2).
@@ -76,6 +80,33 @@ DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uits
 - **Dienst**: `DeploymentService` (voorgrond, partial wakelock) draait de sync-engine, deelt locatie, haalt weer op zodra
   er internet is en meldt statusverzoeken/toewijzingen en weerswaarschuwingen.
 - UI: Compose, simpele back stack in `ui/Nav.kt`; geen ViewModels, schermen lezen `Repository` direct.
+
+## Woorden in de UI
+
+Eén woord per begrip (goedgekeurde woordenlijst, change `ux-stress-simplification` D12). Eventnamen en enumwaarden
+blijven ongewijzigd (bijv. `Role.ADMIN`), alleen de labels volgen deze lijst.
+
+| Niet | Wel |
+|---|---|
+| community | gemeenschap |
+| beheerder | coordinator |
+| inzet actief / gestopt, starten / stoppen | delen met anderen aan / uit, aanzetten / uitzetten |
+| laatste sync, synchroniseert met n | bijgewerkt … geleden, wisselt gegevens uit met n telefoons |
+| peers, toestellen | telefoons (technische details alleen op het scherm Gegevens delen) |
+| Synchronisatie (menu) | Gegevens delen |
+| kaartpakket(ten), adresindex | offline kaart(en), adreslijst |
+| verzoek, open, in uitvoering, afgerond | nog beoordelen, wacht op iemand, bezig, klaar |
+| aanmelden / afmelden / afronden | Ik doe dit / Ik stop hiermee / Klaar |
+| statusupdate vragen, update plaatsen | vragen hoe het gaat, bericht plaatsen |
+| overboekt, takenlimiet | te veel mensen, maximaal n taken tegelijk |
+| gemeenschapstaak | taak |
+| behoefte, behoefte melden | hulpvraag, hulp vragen |
+| verblijf | waar is … nu? |
+| niet aangetroffen | niet thuis |
+| tijdlijn | geschiedenis |
+| markering plaatsen | iets op de kaart zetten |
+| hulpverlener toelaten, intrekken | iemand toelaten, toegang afnemen |
+| ontkoppelen | dit is iemand anders / dit ben ik niet |
 
 ## Emulator-tips
 

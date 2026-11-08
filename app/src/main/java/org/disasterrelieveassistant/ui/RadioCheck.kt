@@ -18,22 +18,37 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 
 /**
  * Controle bij het openen van de app: staan Bluetooth en wifi aan, zet het toestel Bluetooth of wifi niet
@@ -41,16 +56,22 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
  * draaien (batterijoptimalisatie en achtergrondbeperking), en staan locatie en de locatietoestemming aan? Anders stopt de sync zonder dat de gebruiker het merkt.
  */
 object RadioCheck {
-    enum class Issue(val text: String) {
-        BLUETOOTH_OFF("Bluetooth staat uit. Zet het aan, anders kunnen telefoons in de buurt geen gegevens uitwisselen."),
-        WIFI_OFF("Wifi staat uit. Zet het aan (een netwerk is niet nodig), anders werken wifi-sync en Wi-Fi Aware niet."),
-        BLUETOOTH_TIMEOUT("Je toestel zet Bluetooth automatisch uit na een aantal minuten. Zet die optie uit (vaak onder Beveiliging of Bluetooth-instellingen), anders stopt de sync vanzelf."),
-        WIFI_TIMEOUT("Je toestel zet wifi automatisch uit na een aantal minuten. Zet die optie uit, anders stopt de sync vanzelf."),
-        BATTERY_OPTIMIZED("Batterijoptimalisatie staat aan voor deze app. Android kan de synchronisatie op de achtergrond dan stilleggen. Sta toe dat de app op de achtergrond blijft draaien."),
-        LOCATION_OFF("Locatie staat uit. Zet het aan, anders kunnen anderen niet zien waar je bent en opent de kaart niet op jouw positie."),
-        LOCATION_DENIED("De app mag je locatie niet gebruiken. Sta locatietoegang toe (\"Nauwkeurige locatie\"), anders wordt je positie niet gedeeld."),
-        BACKGROUND_RESTRICTED("Achtergrondgebruik is beperkt voor deze app. Dan kan de inzet niet op de achtergrond draaien. Zet bij Batterij het achtergrondgebruik op \"Onbeperkt\"."),
+    enum class Issue(val title: String, val text: String, val action: String) {
+        BLUETOOTH_OFF("Bluetooth staat uit", "Nodig om met telefoons in de buurt te delen.", "Bluetooth aanzetten"),
+        WIFI_OFF("Wifi staat uit", "Zet wifi aan; een netwerk is niet nodig.", "Wifi aanzetten"),
+        BLUETOOTH_TIMEOUT("Bluetooth gaat vanzelf uit", "Zet de optie uit die Bluetooth na een paar minuten uitzet (vaak bij Beveiliging of Bluetooth).", "Instellingen openen"),
+        WIFI_TIMEOUT("Wifi gaat vanzelf uit", "Zet de optie uit die wifi na een paar minuten uitzet.", "Instellingen openen"),
+        BATTERY_OPTIMIZED("Batterijbesparing staat aan", "Android kan het delen dan op de achtergrond stilleggen.", "App vrijstellen"),
+        LOCATION_OFF("Locatie staat uit", "Anderen zien dan niet waar je bent.", "Locatie aanzetten"),
+        LOCATION_DENIED("App mag je locatie niet gebruiken", "Kies \"Nauwkeurige locatie\" bij Machtigingen.", "Instellingen openen"),
+        BACKGROUND_RESTRICTED("Achtergrondgebruik is beperkt", "Zet bij Batterij het achtergrondgebruik op \"Onbeperkt\".", "Instellingen openen"),
     }
+
+    /** Volgorde van belang in de checklist. */
+    val ORDER = listOf(
+        Issue.BLUETOOTH_OFF, Issue.WIFI_OFF, Issue.LOCATION_OFF, Issue.LOCATION_DENIED,
+        Issue.BATTERY_OPTIMIZED, Issue.BACKGROUND_RESTRICTED, Issue.BLUETOOTH_TIMEOUT, Issue.WIFI_TIMEOUT,
+    )
 
     fun issues(context: Context): List<Issue> {
         val out = ArrayList<Issue>()
@@ -95,47 +116,75 @@ object RadioCheck {
     }
 }
 
-/** Melding bij het openen van de app; verdwijnt vanzelf zodra alles in orde is. */
+/** Problemen in volgorde van belang; ververst bij terugkeer in de app en elke 2 s zolang er problemen zijn. */
 @Composable
-fun RadioCheckDialog() {
+fun rememberPhoneIssues(): List<RadioCheck.Issue> {
     val context = LocalContext.current
     var issues by remember { mutableStateOf(emptyList<RadioCheck.Issue>()) }
-    var dismissed by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
-        issues = RadioCheck.issues(context)
+        issues = RadioCheck.issues(context).sortedBy { RadioCheck.ORDER.indexOf(it) }
         onPauseOrDispose { }
     }
-    // Ook bijwerken terwijl de melding openstaat (bijv. Bluetooth aangezet via het snelmenu).
-    LaunchedEffect(issues.isNotEmpty() && !dismissed) {
-        while (issues.isNotEmpty() && !dismissed) {
+    // Ook bijwerken terwijl de balk zichtbaar is (bijv. Bluetooth aangezet via het snelmenu).
+    LaunchedEffect(issues.isNotEmpty()) {
+        while (issues.isNotEmpty()) {
             delay(2_000)
-            issues = RadioCheck.issues(context)
+            issues = RadioCheck.issues(context).sortedBy { RadioCheck.ORDER.indexOf(it) }
         }
     }
-    if (dismissed || issues.isEmpty()) return
-    AlertDialog(
-        onDismissRequest = { dismissed = true },
-        title = { Text("Controleer je telefoon") },
-        text = {
-            // Per probleem een eigen knop; opgeloste problemen verdwijnen bij terugkeer in de app.
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                issues.forEach { issue ->
-                    Text(issue.text)
-                    TextButton(onClick = {
-                        runCatching { context.startActivity(RadioCheck.fixIntent(context, issue)) }
-                            .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
-                    }) {
-                        Text(
-                            when (issue) {
-                                RadioCheck.Issue.BLUETOOTH_OFF -> "Bluetooth aanzetten"
-                                RadioCheck.Issue.LOCATION_OFF -> "Locatie aanzetten"
-                                else -> "Instellingen openen"
-                            },
-                        )
+    return issues
+}
+
+/**
+ * Statusbalk bovenaan zolang er iets met de telefoon mis is (spec peer-sync "Controle van Bluetooth, wifi, locatie en
+ * achtergrondgebruik"): blokkeert niet en verdwijnt vanzelf. Een tik opent de checklist.
+ */
+@Composable
+fun PhoneCheckBanner(issues: List<RadioCheck.Issue>, onOpen: () -> Unit) {
+    if (issues.isEmpty()) return
+    StatusBanner(
+        "Delen met telefoons in de buurt werkt niet goed – ${issues.size} ${if (issues.size == 1) "ding" else "dingen"} oplossen",
+        MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, onClick = onOpen,
+    )
+}
+
+/** Opvallende balk over de volle breedte met icoon, tekst en optioneel een knop. */
+@Composable
+fun StatusBanner(text: String, bg: Color, fg: Color, action: String? = null, onClick: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), color = bg, contentColor = fg) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Warning, null)
+            Spacer(Modifier.width(12.dp))
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+            if (action != null) Button(onClick = onClick) { Text(action) } else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+        }
+    }
+}
+
+/** Checklist: per probleem één korte zin en één knop naar de juiste instelling, belangrijkste bovenaan. */
+@Composable
+fun PhoneCheckScreen(nav: Nav) {
+    val context = LocalContext.current
+    val issues = rememberPhoneIssues()
+    Column(Modifier.fillMaxSize()) {
+        SubScreenBar("Telefoon controleren", nav::back)
+        Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (issues.isEmpty()) {
+                Notice("Alles in orde. Je telefoon kan gegevens delen.")
+                Button(onClick = nav::back, modifier = Modifier.fillMaxWidth()) { Text("Terug") }
+            }
+            issues.forEach { issue ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(issue.title, style = MaterialTheme.typography.titleMedium)
+                        Text(issue.text, style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = {
+                            runCatching { context.startActivity(RadioCheck.fixIntent(context, issue)) }
+                                .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+                        }, modifier = Modifier.fillMaxWidth()) { Text(issue.action) }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { dismissed = true }) { Text("Later") } },
-    )
+        }
+    }
 }

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Info
@@ -35,6 +36,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -59,13 +65,39 @@ import org.disasterrelieveassistant.ui.map.MapTab
 import org.disasterrelieveassistant.ui.map.MapPackagesScreen
 import org.disasterrelieveassistant.ui.map.MarkerDetailScreen
 import org.disasterrelieveassistant.ui.map.MarkerNewScreen
+import kotlinx.coroutines.delay
 
 @Composable
 fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     // Per scherm in de stack eigen bewaarde state (scrollpositie, invoer), ook als er een scherm bovenop komt.
     val holder = rememberSaveableStateHolder()
-    holder.SaveableStateProvider("${nav.stack.lastIndex}:${nav.current}") { Screens(repo, nav, requestPermissions) }
-    SelfStatusGate(repo, nav)
+    val scope = rememberCoroutineScope()
+    val feedback = remember { Feedback(repo, SnackbarHostState(), scope) }
+    val issues = rememberPhoneIssues()
+    val running by DeploymentService.running.collectAsState()
+    // Pas na een paar seconden tonen: bij het opstarten draait de dienst nog even niet.
+    var stoppedLong by remember { mutableStateOf(false) }
+    LaunchedEffect(running) { stoppedLong = false; if (!running) { delay(4_000); stoppedLong = true } }
+    CompositionLocalProvider(LocalFeedback provides feedback) {
+        Column(Modifier.fillMaxSize()) {
+            // Niet-blokkerende statusbalken boven elk scherm (spec peer-sync, design D8).
+            if (stoppedLong) StatusBanner(
+                "Delen met anderen staat uit", MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError,
+                action = "Aanzetten", onClick = requestPermissions,
+            )
+            if (nav.current != Screen.PhoneCheck) PhoneCheckBanner(issues) { nav.go(Screen.PhoneCheck) }
+            Box(Modifier.weight(1f)) {
+                holder.SaveableStateProvider("${nav.stack.lastIndex}:${nav.current}") { Screens(repo, nav, requestPermissions) }
+                // Boven de navigatiebalk en de vaste actieknop onderaan.
+                SnackbarHost(feedback.host, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
+            }
+        }
+        // Hoogstens één blokkerende melding: eerst de eigen status, dan een toewijzing (spec app-usability).
+        if (!SelfStatusGate(repo, nav)) {
+            val state by repo.state.collectAsState()
+            repo.me?.let { me -> state.pendingAssignmentsOf(me).firstOrNull()?.let { AssignmentDialog(repo, state, it, me) } }
+        }
+    }
     // State van schermen die van de stack zijn gehaald vergeten; anders opent een nieuw formulier (zelfde sleutel)
     // met de invoer van de vorige keer.
     val known = remember { HashSet<String>() }
@@ -98,6 +130,7 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         Screen.ContactImport -> ContactImportScreen(repo, nav)
         Screen.ShareApp -> ShareAppScreen(nav)
         Screen.Settings -> SettingsScreen(repo, nav)
+        Screen.PhoneCheck -> PhoneCheckScreen(nav)
         Screen.Community -> CommunityScreen(repo, nav)
         Screen.Help -> HelpScreen(nav)
         Screen.About -> AboutScreen(repo, nav)
@@ -116,47 +149,47 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
     val settings by repo.settings.flow.collectAsState()
     val isAdmin = me != null && state.isAdmin(me)
     var renaming by remember { mutableStateOf(false) }
-    RadioCheckDialog()
     // Eén keer vragen wie de gebruiker is, zodra de community bekend is (na aanmaken, of na de eerste sync bij toetreden:
     // pas dan is de personenlijst compleet genoeg om zichzelf erin te vinden).
     val initialSync by repo.initialSyncPending.collectAsState()
     val needsSelf = me != null && state.isMember(me) && state.personOf(me) == null && !settings.selfSetupAsked && !initialSync
     LaunchedEffect(needsSelf) {
         // Het scherm zet de vlag pas bij verlaten; opnieuw lezen, want na terugkeren kan deze compositie verouderd zijn.
-        if (needsSelf && !repo.settings.value.selfSetupAsked) nav.go(Screen.SelfSetup)
+        // Na een toewijzing die op antwoord wacht (spec app-usability "Eén blokkerende melding tegelijk").
+        if (needsSelf && !repo.settings.value.selfSetupAsked && state.pendingAssignmentsOf(me!!).isEmpty()) nav.go(Screen.SelfSetup)
     }
-    if (renaming) TextDialog("Naam van de community", "Naam", state.name.orEmpty(), onDismiss = { renaming = false }) { t ->
+    if (renaming) TextDialog("Naam van de gemeenschap", "Naam", state.name.orEmpty(), onDismiss = { renaming = false }) { t ->
         if (t.isNotBlank() && t.trim() != state.name) repo.emit(CommunityRenamed(t.trim()))
         renaming = false
     }
     Scaffold(
-        topBar = {
+        topBar = { CappedFontScale {
             TopAppBar(
                 title = {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(state.name ?: repo.pendingCommunityName ?: "Rampenhulp", maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                             // Communitynaam wijzigen (spec community-identity "Communitynaam wijzigen").
-                            if (isAdmin && state.name != null) IconButton(onClick = { renaming = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.Edit, "Naam van de community wijzigen", Modifier.size(18.dp))
+                            if (isAdmin && state.name != null) IconButton(onClick = { renaming = true }) {
+                                Icon(Icons.Default.Edit, "Naam van de gemeenschap wijzigen", Modifier.size(20.dp))
                             }
                         }
                         val sub = when {
-                            engineState == null -> "Inzet gestopt"
-                            engineState.sessions.isNotEmpty() -> "Synchroniseert met ${engineState.sessions.size}…"
-                            engineState.lastSuccess != null -> "Laatste sync ${ago(engineState.lastSuccess!!.at)}"
-                            else -> "Zoekt naar andere toestellen…"
+                            engineState == null -> "Delen staat uit"
+                            engineState.sessions.isNotEmpty() -> "Wisselt gegevens uit met ${engineState.sessions.size} ${if (engineState.sessions.size == 1) "telefoon" else "telefoons"}…"
+                            engineState.lastSuccess != null -> "Bijgewerkt ${ago(engineState.lastSuccess!!.at)}"
+                            else -> "Zoekt telefoons in de buurt…"
                         }
                         Text(
                             (me?.let { Labels.role(state.members[it]?.role ?: org.disasterrelieveassistant.core.event.Role.RESCUER) + " · " } ?: "") + sub,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
                 },
-                actions = { IconButton(onClick = { nav.go(Screen.Sync) }) { Icon(Icons.Default.Sync, "Synchronisatie") } },
+                actions = { IconButton(onClick = { nav.go(Screen.Sync) }) { Icon(Icons.Default.Sync, "Gegevens delen") } },
             )
-        },
-        bottomBar = {
+        } },
+        bottomBar = { CappedFontScale {
             NavigationBar {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
@@ -164,12 +197,13 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                         onClick = { nav.selectTab(t) },
                         icon = {
                             // Beheerders zien hoeveel verzoeken op hun prioriteit wachten (spec task-coordination).
-                            val requests = if (t == Tab.TASKS && me != null && state.isAdmin(me)) {
+                            val requests = if (t == Tab.NOW && me != null && state.isAdmin(me)) {
                                 state.tasks.values.count { it.status == org.disasterrelieveassistant.core.domain.TaskStatus.NEW }
                             } else 0
                             androidx.compose.material3.BadgedBox(badge = { if (requests > 0) androidx.compose.material3.Badge { Text("$requests") } }) {
                                 Icon(
                                     when (t) {
+                                        Tab.NOW -> Icons.Default.Bolt
                                         Tab.MAP -> Icons.Default.Map
                                         Tab.TASKS -> Icons.AutoMirrored.Filled.List
                                         Tab.PEOPLE -> Icons.Default.People
@@ -179,23 +213,24 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
                                 )
                             }
                         },
-                        label = { Text(t.label) },
+                        label = { Text(t.label, maxLines = 1) },
                     )
                 }
             }
-        },
+        } },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (state.communityId == null) {
                 Card(Modifier.fillMaxWidth().padding(8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Text(
-                        "Je bent toegelaten. De gegevens van de community komen binnen zodra je toestel synchroniseert met een ander lid (zelfde wifi of dichtbij).",
+                        "Je bent toegelaten. De gegevens komen binnen zodra je telefoon bij die van een ander lid is.",
                         Modifier.padding(12.dp),
                     )
                 }
             }
             tabStates.SaveableStateProvider(tab.name) {
                 when (tab) {
+                    Tab.NOW -> NowTab(repo, nav)
                     Tab.MAP -> MapTab(repo, nav)
                     Tab.TASKS -> TasksTab(repo, nav)
                     Tab.PEOPLE -> PeopleTab(repo, nav)
@@ -210,15 +245,16 @@ private data class MoreItem(val label: String, val sub: String, val icon: ImageV
 
 @Composable
 private fun MoreTab(nav: Nav, isAdmin: Boolean) {
+    // Op hoe vaak iets tijdens een ramp nodig is (spec app-usability "Volgorde van het tabblad Meer").
     val items = listOfNotNull(
-        MoreItem("Hulpverleners", "Wie de app gebruikt: toelaten, rollen", Icons.Default.Groups, Screen.Members),
-        if (isAdmin) MoreItem("Gemeenschap", "Naam, locatie, hoofdkwartier, takenlimiet", Icons.Default.Home, Screen.Community) else null,
         MoreItem("Weer", "Verwachting, waarschuwingen, zon", Icons.Default.Cloud, Screen.Weather),
-        MoreItem("Synchronisatie", "Status, peers, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
-        MoreItem("Kaartpakketten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
-        MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
+        MoreItem("Gegevens delen", "Met wie en wanneer, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
+        MoreItem("Hulpverleners", "Wie de app gebruikt: toelaten, coordinators", Icons.Default.Groups, Screen.Members),
+        if (isAdmin) MoreItem("Gemeenschap", "Naam, locatie, hoofdkwartier, taken tegelijk", Icons.Default.Home, Screen.Community) else null,
+        MoreItem("Offline kaarten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
         MoreItem("Instellingen", "Weergave, locatie delen", Icons.Default.Settings, Screen.Settings),
         MoreItem("Hulp en voorbereiding", "Checklist router, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
+        MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
         MoreItem("Over Rampenhulp", "Versie ${BuildConfig.VERSION_NAME}, licentie, bronnen", Icons.Default.Info, Screen.About),
     )
     LazyColumn {

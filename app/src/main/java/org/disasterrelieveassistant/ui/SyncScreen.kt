@@ -68,15 +68,15 @@ fun SyncScreen(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Synchronisatie", nav::back)
+        SubScreenBar("Gegevens delen", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (running) "Inzet actief" else "Inzet gestopt", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (running) OutlinedButton(onClick = { DeploymentService.Control(context).stop() }) { Text("Stoppen") }
-                else Button(onClick = requestPermissions) { Text("Starten") }
+                Text(if (running) "Delen met anderen staat aan" else "Delen met anderen staat uit", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (running) OutlinedButton(onClick = { DeploymentService.Control(context).stop() }) { Text("Uitzetten") }
+                else Button(onClick = requestPermissions) { Text("Aanzetten") }
             }
-            Hint("Tijdens een actieve inzet synchroniseert de app ook met vergrendeld scherm en deelt hij je locatie. Na stoppen wisselt dit toestel niets uit; je wijzigingen blijven bewaard en worden verstuurd zodra je weer start.")
-            InfoRow("Laatste sync", es.lastSuccess?.let { "${ago(it.at)} met ${state.memberName(it.peerId)} (${it.kind.label})" } ?: "nog niet")
+            Hint("Staat het aan, dan deelt de app ook met vergrendeld scherm en deelt hij je locatie. Staat het uit, dan blijven je wijzigingen bewaard tot je het weer aanzet.")
+            InfoRow("Bijgewerkt", es.lastSuccess?.let { "${ago(it.at)} met ${state.memberName(it.peerId)} (${it.kind.label})" } ?: "nog niet")
             InfoRow("Verbindingen", "${es.sessions.size} open · maximum ${es.maxConnections}" + when {
                 engine == null -> ""
                 es.discovering -> " · zoekt"
@@ -126,7 +126,7 @@ fun SyncScreen(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
             if (showQr) {
                 val addr = LanTransport.localAddresses().firstOrNull()
                 val port = lan?.port ?: 0
-                if (addr == null || port == 0) Hint("Geen wifi-adres gevonden. Is de inzet gestart en ben je met een wifi-netwerk verbonden?")
+                if (addr == null || port == 0) Hint("Geen wifi-adres gevonden. Staat delen aan en ben je met een wifi-netwerk verbonden?")
                 else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     QrCode(Invites.networkCode(addr, port))
                     Text("$addr:$port")
@@ -137,7 +137,7 @@ fun SyncScreen(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             val pm = context.getSystemService(PowerManager::class.java)
             if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
-                Hint("Batterijbesparing kan synchronisatie op de achtergrond stoppen.")
+                Hint("Batterijbesparing kan het delen op de achtergrond stoppen.")
                 OutlinedButton(onClick = {
                     context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName)))
                 }) { Text("Batterijbesparing uitzetten voor deze app") }
@@ -150,7 +150,7 @@ fun SyncScreen(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
 /** "Test verbinding": TCP plus handshake met de opgegeven peer. */
 private suspend fun testConnection(repo: Repository, host: String, port: Int): String = withContext(Dispatchers.IO) {
     val identity = repo.identity.value ?: return@withContext "Geen identiteit"
-    val creds = repo.credentials.value ?: return@withContext "Geen community"
+    val creds = repo.credentials.value ?: return@withContext "Geen gemeenschap"
     runCatching {
         withTimeout(15_000) {
             val s = Socket()
@@ -158,7 +158,7 @@ private suspend fun testConnection(repo: Repository, host: String, port: Int): S
             val conn = StreamConnection("test", s.getInputStream(), s.getOutputStream()) { s.close() }
             try {
                 val secure = SecureChannel.initiate(conn, identity, creds)
-                "Verbinding werkt: ${repo.state.value.memberName(secure.peerId)}. Synchronisatie volgt automatisch."
+                "Verbinding werkt: ${repo.state.value.memberName(secure.peerId)}. Gegevens worden nu automatisch gedeeld."
             } finally {
                 conn.close()
             }

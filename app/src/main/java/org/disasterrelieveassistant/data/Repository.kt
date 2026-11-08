@@ -97,7 +97,7 @@ class Repository(private val context: Context) {
     }
 
     private fun reprojectNow() {
-        val s = Projector.project(events.all())
+        val s = Projector.project(events.all() + pending.all())
         _state.value = s
         // Na het wissen van data (ook door een andere coordinator, via sync) de bestanden lokaal opruimen.
         val cleared = s.dataClearedAt?.toString()
@@ -238,6 +238,37 @@ class Repository(private val context: Context) {
         reprojectNow()
         localChanges.tryEmit(Unit)
         return e
+    }
+
+    /** Nog niet vastgelegde events (design D2 van ux-stress-simplification). */
+    private val pending = PendingEvents()
+
+    /**
+     * Legt events vast die nog ongedaan gemaakt kunnen worden: ze zijn direct zichtbaar, maar worden pas opgeslagen en
+     * gedeeld na [commitPending] (of [commitAllPending] als de app naar de achtergrond gaat).
+     */
+    fun emitPending(bodies: List<EventBody>): Long {
+        val id = _identity.value ?: error("geen identiteit")
+        val handle = pending.add(bodies.map { Event.create(id, clock.tick(), it) })
+        reprojectNow()
+        return handle
+    }
+
+    fun commitPending(handle: Long) {
+        pending.take(handle)?.let { store(it) }
+    }
+
+    fun cancelPending(handle: Long) {
+        if (pending.cancel(handle)) reprojectNow()
+    }
+
+    fun commitAllPending() {
+        pending.takeAll().takeIf { it.isNotEmpty() }?.let { store(it) }
+    }
+
+    private fun store(list: List<Event>) {
+        events.addAll(list)
+        localChanges.tryEmit(Unit)
     }
 
     fun emitAll(bodies: List<EventBody>): List<Event> {

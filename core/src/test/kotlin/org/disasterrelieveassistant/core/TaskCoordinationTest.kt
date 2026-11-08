@@ -139,7 +139,7 @@ class TaskCoordinationTest {
         assertEquals(triage.hlc, state().tasks["t"]!!.openSince)
         val last = emit(r[1], TaskLeft("t"))
         assertEquals(last.hlc, state().tasks["t"]!!.openSince)
-        assertEquals("Verzoek", org.disasterrelieveassistant.core.domain.Labels.taskStatus(TaskStatus.NEW))
+        assertEquals("Nog beoordelen", org.disasterrelieveassistant.core.domain.Labels.taskStatus(TaskStatus.NEW))
     }
 
     @Test

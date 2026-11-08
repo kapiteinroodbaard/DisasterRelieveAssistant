@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ import org.disasterrelieveassistant.data.Repository
 @Composable
 fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
     val state by repo.state.collectAsState()
+    val feedback = LocalFeedback.current
     val a = state.addresses[key]
     if (a == null) {
         Column { SubScreenBar("Adres", nav::back); Hint("Op dit adres woont niemand (meer).", Modifier.padding(16.dp)) }
@@ -74,9 +76,10 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
 
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(a.label, nav::back) { LocationActions(nav, a.lat, a.lon, a.label) }
-        Column(Modifier.padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = severityColor(a.severity).copy(alpha = 0.15f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SeverityLine(a.severity)
                     Text(if (families.isEmpty()) a.label else "Familie " + families.joinToString(" / "), style = MaterialTheme.typography.headlineSmall)
                     if (families.isNotEmpty()) Text(a.label, style = MaterialTheme.typography.bodyLarge)
                     Text("${Labels.occupancy(a.occupancy)} · ${a.present.size} aanwezig · ${residents.size} bewoner${if (residents.size == 1) "" else "s"}")
@@ -92,22 +95,21 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
 
             StepTitle(1, "Is het pand veilig?")
             StatusDropdown(listOf(Safety.SAFE, Safety.UNSAFE, Safety.UNKNOWN), a.safety, Labels::safety, ::safetyColor, Modifier.fillMaxWidth()) { s ->
-                if (a.safety != s) repo.emit(AddressSafetySet(key, s))
+                if (a.safety != s) feedback.revertible("✓ Pand: ${Labels.safety(s).lowercase()}", AddressSafetySet(key, s), AddressSafetySet(key, a.safety))
             }
 
             StepTitle(2, "Hoe gaat het met de bewoners?")
             residents.forEach { p ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).clickable { nav.go(Screen.PersonDetail(p.id)) }) {
-                                Text(p.name, style = MaterialTheme.typography.titleLarge)
-                                Hint("Contact: " + contactText(state, p))
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Checkbox(p.id in absent, { absent = if (it) absent + p.id else absent - p.id })
-                                Text("Niet\naangetroffen", style = MaterialTheme.typography.labelSmall)
-                            }
+                        Column(Modifier.fillMaxWidth().clickable { nav.go(Screen.PersonDetail(p.id)) }) {
+                            Text(p.name, style = MaterialTheme.typography.titleLarge)
+                            Hint("Contact: " + contactText(state, p))
+                        }
+                        // Expliciete keuze in plaats van een omgekeerde checkbox (spec households).
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(p.id !in absent, { absent = absent - p.id }, { Text("Aangetroffen") }, leadingIcon = { if (p.id !in absent) Icon(Icons.Default.Check, null) })
+                            FilterChip(p.id in absent, { absent = absent + p.id }, { Text("Niet thuis") }, leadingIcon = { if (p.id in absent) Icon(Icons.Default.Close, null) })
                         }
                         PersonStatusEditor(repo, state, p)
                     }
@@ -126,22 +128,8 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                residents.forEach { p -> OutlinedButton(onClick = { needFor = p }) { Text("Behoefte ${p.givenName.ifBlank { p.name }}") } }
+                residents.forEach { p -> OutlinedButton(onClick = { needFor = p }) { Text("Hulp vragen: ${p.givenName.ifBlank { p.name }}") } }
             }
-
-            StepTitle(4, "Klaar met dit adres?")
-            val seen = residents.filter { it.id !in absent }
-            Button(
-                onClick = {
-                    repo.emitAll(seen.map { PersonContact(it.id, ContactKind.SEEN) })
-                    nav.back()
-                },
-                enabled = seen.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) { Icon(Icons.Default.Check, null); Text("  Bezoek afronden", style = MaterialTheme.typography.titleMedium) }
-            Hint(
-                "Legt contact vast met ${seen.size} van ${residents.size} bewoners. Vink \"niet aangetroffen\" aan voor wie er niet was.",
-            )
 
             VSpace(8.dp)
             HorizontalDivider()
@@ -154,7 +142,7 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-            Collapsible("Tijdlijn (${a.history.size})", more == "history", { toggle("history") }) {
+            Collapsible("Geschiedenis (${a.history.size})", more == "history", { toggle("history") }) {
                 a.history.asReversed().forEach { e ->
                     Column(Modifier.padding(vertical = 4.dp)) {
                         Text(e.text)
@@ -164,6 +152,17 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                 }
             }
             VSpace(24.dp)
+        }
+        // Vast onderaan (spec households "Adresbezoek voor gebruik onder stress").
+        val seen = residents.filter { it.id !in absent }
+        BottomActionBar {
+            PrimaryAction(if (seen.isEmpty()) "Afronden: niemand thuis" else "Bezoek afronden", icon = Icons.Default.Check) {
+                if (seen.isNotEmpty()) feedback.pending(
+                    "✓ Contact vastgelegd met ${seen.size} van ${residents.size} bewoner${if (residents.size == 1) "" else "s"}",
+                    seen.map { PersonContact(it.id, ContactKind.SEEN) },
+                )
+                nav.back()
+            }
         }
     }
     needFor?.let { p -> NeedDialog(repo, p) { needFor = null } }

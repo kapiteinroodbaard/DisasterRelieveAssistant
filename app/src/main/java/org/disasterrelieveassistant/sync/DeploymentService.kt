@@ -103,8 +103,8 @@ class DeploymentService : Service() {
         val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
             (if (hasLocation()) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
         return runCatching {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notification("Inzet actief"), types)
-            else startForeground(NOTIF_ID, notification("Inzet actief"))
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notification("Delen met anderen staat aan"), types)
+            else startForeground(NOTIF_ID, notification("Delen met anderen staat aan"))
         }.isSuccess
     }
 
@@ -176,8 +176,8 @@ class DeploymentService : Service() {
         val active = s.sessions.size
         val last = s.lastSuccess?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(it.at) }
         return buildString {
-            append("Inzet actief")
-            if (active > 0) append(" · synchroniseert met $active") else if (last != null) append(" · laatste sync $last")
+            append("Delen staat aan")
+            if (active > 0) append(" · wisselt uit met $active") else if (last != null) append(" · bijgewerkt $last")
         }
     }
 
@@ -190,7 +190,7 @@ class DeploymentService : Service() {
                 for (req in task.statusRequests) {
                     if (me in req.recipients && me !in req.received) {
                         repo.emit(StatusRequestReceived(req.id))
-                        notifyUser("req:${req.id}", "Statusupdate gevraagd", "${state.memberName(req.by)} vraagt een update over: ${task.title}", notified)
+                        notifyUser("req:${req.id}", "Hoe gaat het met je taak?", "${state.memberName(req.by)} vraagt hoe het gaat met: ${task.title}", notified)
                     }
                 }
                 if (me in task.pendingAssignments) {
@@ -427,7 +427,7 @@ class DeploymentService : Service() {
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(openApp())
-            .addAction(Notification.Action.Builder(null, "Inzet stoppen", stop).build())
+            .addAction(Notification.Action.Builder(null, "Delen uitzetten", stop).build())
             .build()
     }
 
@@ -469,8 +469,8 @@ class DeploymentService : Service() {
 
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Actieve inzet", NotificationManager.IMPORTANCE_LOW))
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_ALERTS, "Verzoeken en toewijzingen", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Delen met anderen", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_ALERTS, "Taken en vragen", NotificationManager.IMPORTANCE_HIGH))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_SELF, "Hoe gaat het met jou?", NotificationManager.IMPORTANCE_DEFAULT))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_WEATHER, "Weerswaarschuwingen", NotificationManager.IMPORTANCE_HIGH))
         }

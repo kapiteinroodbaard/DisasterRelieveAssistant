@@ -39,6 +39,12 @@ class MainActivity : ComponentActivity() {
     }
     private val backgroundLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) { startDeployment() }
 
+    override fun onStop() {
+        // Wat nog ongedaan gemaakt kon worden, nu vastleggen: de app kan op de achtergrond worden gestopt.
+        repo.commitAllPending()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repo = Repository.get(this)

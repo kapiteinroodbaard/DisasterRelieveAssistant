@@ -162,9 +162,9 @@ fun ContactImportScreen(repo: Repository, nav: Nav) {
             when {
                 !isAdmin -> Text("Alleen een coordinator kan mensen importeren.")
                 !hasIndex -> {
-                    Text("Importeren kan pas als er een kaartpakket met adresindex op dit toestel staat.")
-                    Hint("De adressen van je contacten worden opgezocht in de offline adresindex. Download een gebied via Kaartpakketten of synchroniseer met een lid dat de kaart heeft.")
-                    Button(onClick = { nav.go(Screen.MapPackages) }) { Text("Naar Kaartpakketten") }
+                    Text("Importeren kan pas als er een offline kaart met adreslijst op deze telefoon staat.")
+                    Hint("De adressen van je contacten worden opgezocht in de offline adreslijst. Download een gebied via Offline kaarten, of houd je telefoon bij iemand die de kaart heeft.")
+                    Button(onClick = { nav.go(Screen.MapPackages) }) { Text("Naar Offline kaarten") }
                 }
                 !permission -> {
                     Text("De app leest per contact alleen voornaam, achternaam en het thuisadres. Telefoonnummers en andere gegevens worden niet gelezen.")
@@ -266,7 +266,7 @@ private fun ImportRowItem(
                     r.status == Status.FOUND -> "Gevonden: ${r.address?.label}" to false
                     r.status == Status.CHECK -> "Controleren: in de index staat ${r.address?.label}" to true
                     r.status == Status.NO_ADDRESS -> "Geen thuisadres: kies een adres of deselecteer" to true
-                    else -> "Niet gevonden in de adresindex: kies een adres, prik op de kaart of deselecteer" to true
+                    else -> "Niet gevonden in de adreslijst: kies een adres, prik op de kaart of deselecteer" to true
                 }
                 Text(text, style = MaterialTheme.typography.bodySmall, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 if (r != null && !r.ready) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

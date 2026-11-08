@@ -1,6 +1,12 @@
 package org.disasterrelieveassistant.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
@@ -171,5 +177,72 @@ fun TextDialog(
         text = { OutlinedTextField(text, { text = it }, label = { Text(label) }, singleLine = !multiline, modifier = Modifier.fillMaxWidth()) },
         confirmButton = { TextButton(onClick = { onOk(text.trim()) }, enabled = allowEmpty || text.isNotBlank()) { Text("OK") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuleren") } },
+    )
+}
+
+/**
+ * Hoofdactie vast onderaan het scherm, over de volle breedte (spec app-usability "Hoofdactie altijd zichtbaar").
+ * Zet hem als laatste kind in een kolom waarvan de inhoud erboven `Modifier.weight(1f)` heeft.
+ */
+@Composable
+fun BottomActionBar(content: @Composable ColumnScope.() -> Unit) {
+    Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+/** Grote knop voor de [BottomActionBar]. */
+@Composable
+fun PrimaryAction(text: String, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        icon?.let { Icon(it, null); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** Soort [Notice]: bepaalt kleur en icoon. */
+enum class NoticeKind { INFO, WARNING, ERROR }
+
+/**
+ * Informatie die nodig is om verder te kunnen, als gekleurde kaart met icoon in plaats van kleine grijze tekst
+ * (spec app-usability "Leesbare tekst").
+ */
+@Composable
+fun Notice(text: String, kind: NoticeKind = NoticeKind.INFO, modifier: Modifier = Modifier) {
+    val (bg, fg, icon) = when (kind) {
+        NoticeKind.INFO -> Triple(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Icons.Default.Info)
+        NoticeKind.WARNING -> Triple(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, Icons.Default.Warning)
+        NoticeKind.ERROR -> Triple(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, Icons.Default.Warning)
+    }
+    Surface(modifier.fillMaxWidth(), color = bg, contentColor = fg, shape = MaterialTheme.shapes.medium) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null)
+            Spacer(Modifier.width(12.dp))
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/** Ernst als icoon met woorden in de ernstkleur, bovenaan persoon- en adreskaart. */
+@Composable
+fun SeverityLine(s: org.disasterrelieveassistant.core.domain.Severity) {
+    val c = onBackground(severityColor(s))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(severityIcon(s), null, Modifier.size(20.dp), tint = c)
+        Spacer(Modifier.width(6.dp))
+        Text(severityLabel(s), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+/**
+ * Begrenst de lettervergroting voor balken met een vaste hoogte (bovenbalk, navigatiebalk, tabbladen), zodat tekst
+ * daar niet wordt afgesneden; de inhoud van het scherm schaalt gewoon mee (spec app-usability "Leesbare tekst").
+ */
+@Composable
+fun CappedFontScale(max: Float = 1.15f, content: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(max)),
+        content = content,
     )
 }

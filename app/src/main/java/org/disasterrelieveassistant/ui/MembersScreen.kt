@@ -52,7 +52,7 @@ fun MembersScreen(repo: Repository, nav: Nav) {
     Scaffold(
         topBar = { SubScreenBar("Hulpverleners (${state.activeMembers.size})", nav::back) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { nav.go(Screen.Admit()) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Hulpverlener toelaten") })
+            ExtendedFloatingActionButton(onClick = { nav.go(Screen.Admit()) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Iemand toelaten") })
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
@@ -60,7 +60,7 @@ fun MembersScreen(repo: Repository, nav: Nav) {
                 item {
                     Card(Modifier.padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                         Text(
-                            "Je bent de enige beheerder. Wijs minstens één extra beheerder aan: zonder beheerder kan niemand taken prioriteren of leden intrekken.",
+                            "Je bent de enige coordinator. Maak nog iemand coordinator: zonder coordinator kan niemand taken prioriteren of toegang afnemen.",
                             Modifier.padding(12.dp),
                         )
                     }
@@ -117,7 +117,7 @@ fun MemberDetailScreen(repo: Repository, nav: Nav, memberId: String) {
             val person = state.personOf(m.id)
             if (person != null) {
                 Text(person.name, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { nav.go(Screen.PersonDetail(person.id)) })
-                if (isAdmin || m.id == me) TextButton(onClick = { repo.emit(MemberPersonLinked(m.id, null)) }) { Text("Ontkoppelen") }
+                if (isAdmin || m.id == me) TextButton(onClick = { repo.emit(MemberPersonLinked(m.id, null)) }) { Text("Dit is iemand anders") }
             } else {
                 Hint("Niet gekoppeld aan een persoon (bijvoorbeeld een vrijwilliger van buiten de gemeenschap).")
                 if (isAdmin && !m.isRevoked) OutlinedButton(onClick = { linking = true }) { Text("Koppelen aan een persoon") }
@@ -132,9 +132,9 @@ fun MemberDetailScreen(repo: Repository, nav: Nav, memberId: String) {
                     if (m.role == Role.ADMIN) {
                         OutlinedButton(onClick = { repo.emit(RoleChanged(m.id, Role.RESCUER)) }) { Text("Maak hulpverlener") }
                     } else {
-                        Button(onClick = { repo.emit(RoleChanged(m.id, Role.ADMIN)) }) { Text("Maak beheerder") }
+                        Button(onClick = { repo.emit(RoleChanged(m.id, Role.ADMIN)) }) { Text("Maak coordinator") }
                     }
-                    OutlinedButton(onClick = { confirmRevoke = true }) { Text("Intrekken") }
+                    OutlinedButton(onClick = { confirmRevoke = true }) { Text("Toegang afnemen") }
                 }
                 Hint("Na intrekken worden nieuwe wijzigingen van dit lid niet meer geaccepteerd. Eerdere wijzigingen blijven zichtbaar. Leden die dit lid uitnodigde blijven lid; je kunt hen hierboven per persoon bekijken.")
             }
@@ -145,7 +145,7 @@ fun MemberDetailScreen(repo: Repository, nav: Nav, memberId: String) {
             onDismissRequest = { confirmRevoke = false },
             title = { Text("${m.name} intrekken?") },
             text = { Text("Dit kan niet ongedaan worden gemaakt.") },
-            confirmButton = { TextButton(onClick = { repo.emit(MemberRevoked(m.id)); confirmRevoke = false }) { Text("Intrekken") } },
+            confirmButton = { TextButton(onClick = { repo.emit(MemberRevoked(m.id)); confirmRevoke = false }) { Text("Toegang afnemen") } },
             dismissButton = { TextButton(onClick = { confirmRevoke = false }) { Text("Annuleren") } },
         )
     }

@@ -32,6 +32,9 @@ import org.disasterrelieveassistant.data.Invites
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.ui.map.CommunityLocationPicker
 import org.disasterrelieveassistant.ui.map.HeadquartersPicker
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
  * Eerste start (spec community-identity): naam invoeren → sleutelpaar; daarna een community aanmaken of lid worden
@@ -48,10 +51,10 @@ private fun NameStep(repo: Repository) {
     var name by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Rampenhulp", style = MaterialTheme.typography.headlineMedium)
-        Text("Deze app helpt jullie gemeenschap tijdens een ramp om zonder internet een gedeeld beeld op te bouwen.")
+        Text("Samen een overzicht bijhouden tijdens een ramp, ook zonder internet.")
         Text("Hoe heet je?", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(name, { name = it }, label = { Text("Je naam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Hint("Je naam is zichtbaar voor andere leden. De app maakt een unieke, versleutelde identiteit voor dit toestel.")
+        Hint("Andere leden zien je naam.")
         Button(onClick = { repo.createIdentity(name) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text("Verder")
         }
@@ -66,46 +69,89 @@ private fun CommunityStep(repo: Repository) {
         2 -> JoinCommunity(repo) { mode = 0 }
         else -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Hallo ${repo.profileName}", style = MaterialTheme.typography.headlineSmall)
-            Text("Hoort je toestel al bij een community?")
-            Button(onClick = { mode = 2 }, modifier = Modifier.fillMaxWidth()) { Text("Lid worden van een community") }
-            Hint("Een lid laat je toe door jouw QR-code te scannen.")
-            OutlinedButton(onClick = { mode = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Nieuwe community aanmaken") }
-            Hint("Je wordt dan automatisch beheerder (coordinator).")
+            Text("Hoort je telefoon al bij een gemeenschap?")
+            Button(onClick = { mode = 2 }, modifier = Modifier.fillMaxWidth()) { Text("Lid worden van een gemeenschap") }
+            Hint("Iemand die al lid is laat je toe door jouw QR-code te scannen.")
+            OutlinedButton(onClick = { mode = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Nieuwe gemeenschap aanmaken") }
+            Hint("Je wordt dan coordinator.")
         }
     }
 }
 
+/**
+ * Gemeenschap aanmaken als wizard met één vraag per stap (spec community-identity "Community aanmaken"):
+ * naam, locatie, hoofdkwartier, weerswaarschuwingen, controle. Systeem-terug gaat één stap terug.
+ */
 @Composable
 private fun CreateCommunity(repo: Repository, onBack: () -> Unit) {
-    var name by remember { mutableStateOf("") }
+    var step by rememberSaveable { mutableIntStateOf(1) }
+    var name by rememberSaveable { mutableStateOf("") }
     var location by remember { mutableStateOf<CommunityLocation?>(null) }
     var hasHq by remember { mutableStateOf<Boolean?>(null) }
     var hq by remember { mutableStateOf<HeadquartersRef?>(null) }
     var warnings by remember { mutableStateOf<CommunitySettings?>(null) }
     var picking by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Community aanmaken", style = MaterialTheme.typography.headlineSmall)
-        OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Gemeenschap Stadje") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("Waar is de gemeenschap?", style = MaterialTheme.typography.titleMedium)
-        CommunityLocationPicker(repo, null) { location = it }
-        Text("Is er een hoofdkwartier?", style = MaterialTheme.typography.titleMedium)
-        Hint("Een vaste plek waar de coordinatie zit en mensen zich kunnen melden, bijv. het kerkgebouw. Het krijgt een duidelijk icoon op de kaart.")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(hasHq == true, { hasHq = true }, { Text("Ja") })
-            FilterChip(hasHq == false, { hasHq = false; hq = null }, { Text("Nee, nog niet") })
+    var missing by remember(step) { mutableStateOf<String?>(null) }
+    BackHandler { if (step > 1) step-- else onBack() }
+
+    fun next() {
+        missing = when (step) {
+            1 -> "Vul eerst een naam in.".takeIf { name.isBlank() }
+            2 -> "Kies eerst waar de gemeenschap is.".takeIf { location == null }
+            3 -> "Kies eerst de plek van het hoofdkwartier, of tik op Later.".takeIf { hasHq == true && hq == null }
+            else -> null
         }
-        if (hasHq == true) HeadquartersPicker(repo, null) { hq = it }
-        Text("Weerswaarschuwingen", style = MaterialTheme.typography.titleMedium)
-        Hint("Kies land en regio (bijv. provincie) waarvoor de app weerswaarschuwingen toont en meldt. Dit kan ook later op het weerscherm.")
-        warnings?.let { Text(repo.meteoRegions.describe(it)) }
-        OutlinedButton(onClick = { picking = true }) { Text(if (warnings == null) "Land en regio kiezen" else "Wijzigen") }
-        Button(
-            onClick = { location?.let { repo.createCommunity(name, it, hq.takeIf { hasHq == true }, warnings) } },
-            enabled = name.isNotBlank() && location != null && hasHq != null && (hasHq == false || hq != null),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Aanmaken") }
-        Hint("Met internet worden daarna meteen de kaart van het gebied en het weerbericht opgehaald. Daarna vraagt de app wie jij en je gezin zijn.")
-        TextButton(onClick = onBack) { Text("Terug") }
+        if (missing == null) step++
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Stap $step van 5", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            when (step) {
+                1 -> {
+                    Text("Hoe heet jullie gemeenschap?", style = MaterialTheme.typography.headlineSmall)
+                    OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Gemeenschap Stadje") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                2 -> {
+                    Text("Waar is de gemeenschap?", style = MaterialTheme.typography.headlineSmall)
+                    CommunityLocationPicker(repo, location) { location = it }
+                }
+                3 -> {
+                    Text("Is er een hoofdkwartier?", style = MaterialTheme.typography.headlineSmall)
+                    Hint("Een vaste plek waar de coordinatie zit, bijv. het kerkgebouw.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(hasHq == true, { hasHq = true }, { Text("Ja") })
+                        FilterChip(hasHq == false, { hasHq = false; hq = null }, { Text("Nee, nog niet") })
+                    }
+                    if (hasHq == true) HeadquartersPicker(repo, hq) { hq = it }
+                }
+                4 -> {
+                    Text("Weerswaarschuwingen", style = MaterialTheme.typography.headlineSmall)
+                    Hint("Kies land en regio (bijv. provincie) waarvoor de app waarschuwt.")
+                    warnings?.let { Text(repo.meteoRegions.describe(it), style = MaterialTheme.typography.bodyLarge) }
+                    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) { Text(if (warnings == null) "Land en regio kiezen" else "Wijzigen") }
+                }
+                else -> {
+                    Text("Klopt dit?", style = MaterialTheme.typography.headlineSmall)
+                    Summary("Naam", name) { step = 1 }
+                    Summary("Locatie", location?.label ?: "–") { step = 2 }
+                    Summary("Hoofdkwartier", hq?.let { it.name.ifBlank { it.label } } ?: "Later") { step = 3 }
+                    Summary("Weerswaarschuwingen", warnings?.let { repo.meteoRegions.describe(it) } ?: "Later") { step = 4 }
+                    Hint("Met internet haalt de app daarna de kaart en het weer op. Daarna vraagt hij wie jij en je gezin zijn.")
+                }
+            }
+            missing?.let { Notice(it, NoticeKind.WARNING) }
+        }
+        BottomActionBar {
+            if (step < 5) PrimaryAction("Volgende") { next() }
+            else PrimaryAction("Aanmaken") { location?.let { repo.createCommunity(name, it, hq.takeIf { hasHq == true }, warnings) } }
+            when (step) {
+                3 -> if (hasHq != true) TextButton(onClick = { hasHq = false; hq = null; step++ }, modifier = Modifier.fillMaxWidth()) { Text("Later") }
+                4 -> if (warnings == null) TextButton(onClick = { step++ }, modifier = Modifier.fillMaxWidth()) { Text("Later") }
+                1 -> TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Terug") }
+                else -> Unit
+            }
+        }
     }
     if (picking) {
         WarningRegionDialog(
@@ -113,6 +159,18 @@ private fun CreateCommunity(repo: Repository, onBack: () -> Unit) {
             warnings?.let { repo.meteoRegions.country(it.meteoAlarmCountry) } ?: repo.meteoRegions.guessCountry(location?.label),
             onDismiss = { picking = false },
         ) { warnings = it; picking = false }
+    }
+}
+
+/** Regel in de controlestap met een knop om terug te gaan naar die stap. */
+@Composable
+private fun Summary(label: String, value: String, onChange: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyLarge)
+        }
+        TextButton(onClick = onChange) { Text("Wijzigen") }
     }
 }
 
@@ -130,10 +188,10 @@ private fun JoinCommunity(repo: Repository, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Lid worden", style = MaterialTheme.typography.headlineSmall)
-        Text("1. Laat een lid deze code scannen (Meer → Hulpverleners → Hulpverlener toelaten).", textAlign = TextAlign.Center)
+        Text("1. Laat iemand die al lid is deze code scannen (Mensen → Persoon → Iemand toelaten tot de app).", textAlign = TextAlign.Center)
         QrCode(Invites.identityCode(me.id, repo.profileName))
         Text(repo.profileName, style = MaterialTheme.typography.titleMedium)
-        Text("2. Het lid toont daarna een uitnodiging. Scan die:", textAlign = TextAlign.Center)
+        Text("2. Op die telefoon verschijnt een uitnodiging. Scan die:", textAlign = TextAlign.Center)
         Button(onClick = scan, modifier = Modifier.fillMaxWidth()) { Text("Uitnodiging scannen") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         TextButton(onClick = onBack) { Text("Terug") }

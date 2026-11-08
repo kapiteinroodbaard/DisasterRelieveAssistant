@@ -175,7 +175,7 @@ class PeopleTest {
         val task = state().tasks.values.single { it.kind == TaskKind.STATUS_CHECK }
         assertTrue(task.description.contains("Tik op de kaart op het adres"))
         assertTrue(task.description.contains("Bezoek afronden"))
-        assertEquals("Gemeenschapstaak", org.disasterrelieveassistant.core.domain.Labels.taskKind(TaskKind.COMMUNITY))
+        assertEquals("Taak", org.disasterrelieveassistant.core.domain.Labels.taskKind(TaskKind.COMMUNITY))
     }
 
     @Test

@@ -244,7 +244,7 @@ object Projector {
                 }
                 is CommunityRenamed -> if (admin(e.author) && b.name.isNotBlank() && b.name.trim() != name) {
                     name = b.name.trim()
-                    log(e, ActivityCategory.MEMBERS, "wijzigde de naam van de community in ${b.name.trim()}")
+                    log(e, ActivityCategory.MEMBERS, "wijzigde de naam van de gemeenschap in ${b.name.trim()}")
                 }
                 is TaskLimitSet -> if (admin(e.author)) {
                     val limit = b.limit.coerceIn(1, MAX_TASK_LIMIT)
@@ -437,7 +437,7 @@ object Projector {
                 is WeatherFetched -> if (weather == null || b.fetchedAt >= weather!!.fetchedAt) { weather = b; weatherBy = e.author }
                 is MapPackagePublished -> if (packages.none { it.first.packageId == b.packageId }) {
                     packages += b to e.author
-                    log(e, ActivityCategory.MAP, "deelde een kaartpakket: ${b.name}")
+                    log(e, ActivityCategory.MAP, "deelde een offline kaart: ${b.name}")
                 }
                 is DataCleared -> if (admin(e.author)) clear(e, b.categories.toSet())
                 is CommunityCreated -> Unit
@@ -456,7 +456,7 @@ object Projector {
                 labels += "taken"
             }
             if (DataCategory.MARKERS in what) { markers.clear(); labels += "kaartmarkeringen" }
-            if (DataCategory.MAP in what) { packages.clear(); labels += "kaartpakketten" }
+            if (DataCategory.MAP in what) { packages.clear(); labels += "offline kaarten" }
             if (DataCategory.WEATHER in what) { weather = null; weatherBy = null; labels += "weerdata" }
             if (DataCategory.ACTIVITY in what) { activity.clear(); labels += "logboek" }
             if (labels.isEmpty()) return

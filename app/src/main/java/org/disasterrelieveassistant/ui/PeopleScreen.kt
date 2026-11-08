@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -107,7 +109,7 @@ fun PeopleFilterPanel(state: CommunityState) {
             HEALTH_ORDER.forEach { h -> FilterChip(f.health == h, { set(f.copy(health = if (f.health == h) null else h)) }, { Text(Labels.health(h)) }) }
         }
         ChipRow {
-            Text("Verblijf", style = MaterialTheme.typography.labelMedium)
+            Text("Waar", style = MaterialTheme.typography.labelMedium)
             WHEREABOUTS_ORDER.filter { it != WhereaboutsKind.MARKER }.forEach { w ->
                 FilterChip(f.whereabouts == w, { set(f.copy(whereabouts = if (f.whereabouts == w) null else w, markerId = null)) }, { Text(Labels.whereabouts(w)) })
             }
@@ -119,7 +121,7 @@ fun PeopleFilterPanel(state: CommunityState) {
             }
         }
         ChipRow {
-            Text("Behoefte", style = MaterialTheme.typography.labelMedium)
+            Text("Hulpvraag", style = MaterialTheme.typography.labelMedium)
             NeedCategory.entries.forEach { c -> FilterChip(f.need == c, { set(f.copy(need = if (f.need == c) null else c)) }, { Text(Labels.need(c)) }) }
         }
         ChipRow {
@@ -209,7 +211,7 @@ fun PeopleTab(repo: Repository, nav: Nav) {
 
 /** "Wie ben jij?" bovenaan Mensen zolang de gebruiker niet aan een persoon gekoppeld is (spec people "Zelfregistratie"). */
 @Composable
-private fun SelfCheckCard(repo: Repository, mine: Person?, nav: Nav) {
+fun SelfCheckCard(repo: Repository, mine: Person?, nav: Nav) {
     if (mine != null) return
     // Vóór de eerste synchronisatie is de lijst nog onvolledig: dan zou iemand zichzelf dubbel invoeren.
     val initialSync by repo.initialSyncPending.collectAsState()
@@ -217,7 +219,7 @@ private fun SelfCheckCard(repo: Repository, mine: Person?, nav: Nav) {
         Column(Modifier.padding(12.dp)) {
             Text("Wie ben jij?", style = MaterialTheme.typography.titleMedium)
             Hint(
-                if (initialSync) "Kan zodra de eerste synchronisatie gelukt is; houd een ander toestel van de community in de buurt."
+                if (initialSync) "Kan zodra de gegevens binnen zijn; houd je telefoon bij die van een ander lid."
                 else "Zoek jezelf op of voer jezelf en je gezin in; dan kun je je eigen status doorgeven.",
             )
         }
@@ -230,14 +232,15 @@ private fun SelfCheckCard(repo: Repository, mine: Person?, nav: Nav) {
  * zelfregistratie of de eerste synchronisatie.
  */
 @Composable
-fun SelfStatusGate(repo: Repository, nav: Nav) {
+fun SelfStatusGate(repo: Repository, nav: Nav): Boolean {
     val state by repo.state.collectAsState()
+    val feedback = LocalFeedback.current
     val initialSync by repo.initialSyncPending.collectAsState()
     val now = rememberNow()
-    val mine = repo.me?.let { state.personOf(it) } ?: return
+    val mine = repo.me?.let { state.personOf(it) } ?: return false
     val screen = nav.current
-    if (initialSync || screen == Screen.SelfSetup || screen == Screen.PersonDetail(mine.id)) return
-    if (!mine.selfStatusStale(Fixed.SELF_STATUS_HOURS, now)) return
+    if (initialSync || screen == Screen.SelfSetup || screen == Screen.PersonDetail(mine.id)) return false
+    if (!mine.selfStatusStale(Fixed.SELF_STATUS_HOURS, now)) return false
     Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
         Card {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -247,18 +250,19 @@ fun SelfStatusGate(repo: Repository, nav: Nav) {
                         ". Geef door hoe het gaat, zodat de coordinator weet dat je in orde bent.",
                 )
                 Button(onClick = {
-                    repo.emitAll(listOf(PersonHealthSet(mine.id, Health.HEALTHY), PersonContact(mine.id, ContactKind.SELF)))
+                    feedback.pending("✓ Doorgegeven: je bent in orde", listOf(PersonHealthSet(mine.id, Health.HEALTHY), PersonContact(mine.id, ContactKind.SELF)))
                 }, modifier = Modifier.fillMaxWidth()) { Text("Ik ben in orde") }
                 OutlinedButton(onClick = { nav.go(Screen.PersonDetail(mine.id)) }, modifier = Modifier.fillMaxWidth()) { Text("Meer doorgeven") }
             }
         }
     }
+    return true
 }
 
 @Composable
 fun PersonRow(state: CommunityState, p: Person, onClick: () -> Unit) {
     ListItem(
-        leadingContent = { Box(Modifier.size(18.dp).background(onBackground(severityColor(p.severity)), CircleShape)) },
+        leadingContent = { Icon(severityIcon(p.severity), null, Modifier.size(28.dp), tint = onBackground(severityColor(p.severity))) },
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(p.name, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
@@ -301,6 +305,7 @@ fun HelperBadge() {
 @Composable
 fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addressKey: String?, self: Boolean = false) {
     val state by repo.state.collectAsState()
+    val feedback = LocalFeedback.current
     val settings by repo.settings.flow.collectAsState()
     val initialAddress = remember {
         addressKey?.let { state.addresses[it]?.ref }
@@ -334,9 +339,11 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
         return ref?.key to first
     }
 
+    val count = given.count { it.isNotBlank() }.coerceAtLeast(if (family.isNotBlank()) 1 else 0)
+    val ok = count > 0 && !(pinned && pinLabel.isBlank())
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(if (self) "Jij en je gezin" else "Mensen invoeren", nav::back)
-        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (self) Hint("Voornaam 1 ben jij. Voeg daaronder de gezinsleden toe die bij jou wonen.")
             if (saved > 0) Hint("$saved opgeslagen. Vul de volgende in.")
             Text("Woonadres", style = MaterialTheme.typography.titleSmall)
@@ -347,7 +354,7 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
                 }
                 pinned -> OutlinedTextField(
                     pinLabel, { pinLabel = it }, label = { Text("Adres of naam van de plek") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), supportingText = { Text("Niet in de adresindex; het punt op de kaart wordt gebruikt.") },
+                    modifier = Modifier.fillMaxWidth(), supportingText = { Text("Niet in de adreslijst; het punt op de kaart wordt gebruikt.") },
                 )
                 else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { picking = true }) { Text("Adres zoeken") }
@@ -372,21 +379,18 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
                 (1..12).forEach { g -> FilterChip(group == g, { group = g }, { Text("$g") }) }
                 OutlinedTextField(
                     customGroup, { customGroup = it.filter(Char::isDigit).take(3); customGroup.toIntOrNull()?.let { g -> group = g } },
-                    label = { Text("Anders") }, singleLine = true, modifier = Modifier.size(width = 96.dp, height = 60.dp),
+                    label = { Text("Anders") }, singleLine = true, modifier = Modifier.width(120.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
             }
-            val count = given.count { it.isNotBlank() }.coerceAtLeast(if (family.isNotBlank()) 1 else 0)
-            val ok = count > 0 && !(pinned && pinLabel.isBlank())
             val where = address?.label ?: pinLabel.trim().takeIf { pinned && it.isNotEmpty() }
             Hint(if (count > 0) "$count ${if (count == 1) "persoon" else "personen"} ${if (group == Person.NO_GROUP) "zonder groep" else "in Groep $group"}" + (where?.let { " op $it" } ?: "") else "Vul een familienaam en per persoon een voornaam in.")
-            if (!self) Button(onClick = {
-                save()
-                saved += count
-                given = listOf(""); family = ""; pinLabel = ""; address = null
-            }, enabled = ok, modifier = Modifier.fillMaxWidth()) { Text("Opslaan en volgende") }
-            OutlinedButton(onClick = {
+        }
+        // "Opslaan" is de hoofdactie; reeksen invoeren met "+ Nog iemand invoeren" (spec people "Snelle invoer van mensen").
+        BottomActionBar {
+            PrimaryAction("Opslaan", enabled = ok) {
                 val (key, first) = save()
+                feedback.show("✓ $count ${if (count == 1) "persoon" else "personen"} opgeslagen")
                 when {
                     // Na zelfregistratie meteen de eigen status doorgeven.
                     self && first != null -> nav.replace(Screen.PersonDetail(first))
@@ -394,7 +398,13 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
                     first != null -> nav.replace(Screen.PersonDetail(first))
                     else -> nav.back()
                 }
-            }, enabled = ok, modifier = Modifier.fillMaxWidth()) { Text("Opslaan") }
+            }
+            if (!self) OutlinedButton(onClick = {
+                save()
+                saved += count
+                feedback.show("✓ $count ${if (count == 1) "persoon" else "personen"} opgeslagen")
+                given = listOf(""); family = ""; pinLabel = ""; address = null
+            }, enabled = ok, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("+ Nog iemand invoeren") }
         }
     }
     if (picking) AddressPickerDialog(repo, state, "Woonadres", onDismiss = { picking = false }) { ref, _ ->

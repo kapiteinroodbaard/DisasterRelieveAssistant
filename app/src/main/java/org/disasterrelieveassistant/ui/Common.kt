@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -49,6 +50,12 @@ import org.disasterrelieveassistant.core.event.Safety
 import org.disasterrelieveassistant.core.event.WhereaboutsKind
 import java.text.DateFormat
 import java.util.Date
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.RemoveCircle
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.ui.graphics.vector.ImageVector
 
 fun qrBitmap(text: String, size: Int = 720): Bitmap {
     val matrix = QRCodeWriter().encode(
@@ -155,19 +162,52 @@ fun timeText(t: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT,
 fun severityColor(s: Severity): Color = when (s) {
     Severity.CRITICAL -> Color(0xFFD32F2F)
     Severity.DECEASED -> Color(0xFF212121)
-    Severity.WARNING -> Color(0xFFF57C00)
+    Severity.WARNING -> Color(0xFFE65100)
     Severity.UNKNOWN -> Color(0xFF7E57C2)
     Severity.OK -> Color(0xFF388E3C)
 }
 
-/** Statuskleur op de achtergrond: (bijna) zwart wordt in donkere modus de gewone tekstkleur. */
+/** Icoon per ernst, zodat ernst niet alleen in kleur zichtbaar is (spec app-usability "Betekenis niet alleen in kleur"). */
+fun severityIcon(s: Severity): ImageVector = when (s) {
+    Severity.CRITICAL -> Icons.Default.Error
+    Severity.DECEASED -> Icons.Default.RemoveCircle
+    Severity.WARNING -> Icons.Default.Warning
+    Severity.UNKNOWN -> Icons.AutoMirrored.Filled.Help
+    Severity.OK -> Icons.Default.CheckCircle
+}
+
+/** Ernst in woorden, voor de legenda. */
+fun severityLabel(s: Severity): String = when (s) {
+    Severity.CRITICAL -> "Zorg nodig: zwaargewond of vermist"
+    Severity.DECEASED -> "Overleden"
+    Severity.WARNING -> "Let op: lichtgewond of iets nodig"
+    Severity.UNKNOWN -> "Nog onbekend"
+    Severity.OK -> "In orde"
+}
+
+/**
+ * Statuskleur op de achtergrond. In donkere modus wordt (bijna) zwart de gewone tekstkleur en worden andere kleuren
+ * lichter gemaakt ([forDark]), zodat iconen minstens 3:1 contrast hebben (WCAG 1.4.11).
+ */
 @Composable
-fun onBackground(c: Color): Color = if (LocalDarkTheme.current && c.luminance() < 0.05f) MaterialTheme.colorScheme.onSurface else c
+fun onBackground(c: Color): Color = when {
+    !LocalDarkTheme.current -> c
+    c.luminance() < 0.05f -> MaterialTheme.colorScheme.onSurface
+    else -> forDark(c)
+}
+
+fun forDark(c: Color): Color = lerp(c, Color.White, 0.35f)
+
+/** Contrastverhouding volgens WCAG. */
+fun contrast(a: Color, b: Color): Float {
+    val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
+    return (hi + 0.05f) / (lo + 0.05f)
+}
 
 fun healthColor(h: Health): Color = when (h) {
     Health.SERIOUSLY_INJURED, Health.MISSING -> Color(0xFFD32F2F)
     Health.DECEASED -> Color(0xFF212121)
-    Health.LIGHTLY_INJURED -> Color(0xFFF57C00)
+    Health.LIGHTLY_INJURED -> Color(0xFFE65100)
     Health.UNKNOWN -> Color(0xFF7E57C2)
     Health.HEALTHY -> Color(0xFF388E3C)
 }
@@ -181,7 +221,7 @@ fun safetyColor(s: Safety): Color = when (s) {
 fun whereaboutsColor(w: WhereaboutsKind): Color = when (w) {
     WhereaboutsKind.HOME -> Color(0xFF388E3C)
     WhereaboutsKind.MARKER, WhereaboutsKind.WITH_PERSON, WhereaboutsKind.ADDRESS -> Color(0xFF1976D2)
-    WhereaboutsKind.AWAY_UNKNOWN -> Color(0xFFF57C00)
+    WhereaboutsKind.AWAY_UNKNOWN -> Color(0xFFE65100)
     WhereaboutsKind.UNKNOWN -> Color(0xFF7E57C2)
 }
 

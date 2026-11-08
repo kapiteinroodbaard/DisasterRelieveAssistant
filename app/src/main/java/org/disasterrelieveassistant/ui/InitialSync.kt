@@ -41,14 +41,13 @@ fun InitialSyncScreen(repo: Repository, onSkip: () -> Unit) {
     ) {
         Text("Gegevens ophalen", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Je bent toegelaten tot ${repo.pendingCommunityName ?: "de community"}. Je toestel haalt nu de personen, " +
-                "adressen en taken op bij een ander toestel. Houd het toestel van wie je uitnodigde in de buurt.",
+            "Je bent toegelaten tot ${repo.pendingCommunityName ?: "de gemeenschap"}. Houd je telefoon bij die van wie je toeliet.",
             textAlign = TextAlign.Center,
         )
         val status = when {
-            engineState == null -> "Inzet starten…"
-            progress == null -> if (engineState.visiblePeers.isEmpty()) "Zoekt naar andere toestellen…"
-            else "Verbinden met een ander toestel…"
+            engineState == null -> "Delen met anderen aanzetten…"
+            progress == null -> if (engineState.visiblePeers.isEmpty()) "Zoekt telefoons in de buurt…"
+            else "Verbinden met een andere telefoon…"
             progress.eventsComplete -> "Gegevens verwerken…"
             progress.eventsExpected == 0 -> "Verbonden, gegevens vergelijken…"
             else -> "${progress.eventsReceived.coerceAtMost(progress.eventsExpected)} van ${progress.eventsExpected} gegevens ontvangen"
@@ -63,8 +62,7 @@ fun InitialSyncScreen(repo: Repository, onSkip: () -> Unit) {
         }
         Text(status, style = MaterialTheme.typography.titleMedium)
         if (progress == null && lastError != null) Hint("Vorige poging mislukt: $lastError. De app probeert het opnieuw.")
-        Hint("Daarna vraagt de app wie jij bent. Foto's en kaarten komen later op de achtergrond binnen.")
+        Hint("Daarna vraagt de app wie jij bent. Foto's en kaarten komen later.")
         TextButton(onClick = onSkip) { Text("Nu overslaan") }
-        Hint("Sla je over, dan vraagt de app pas wie je bent zodra de synchronisatie gelukt is.")
     }
 }

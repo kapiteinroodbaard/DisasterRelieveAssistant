@@ -65,10 +65,10 @@ fun MapPackagesScreen(repo: Repository, nav: Nav) {
     var editLocation by rememberSaveable { mutableStateOf(false) }
     var newLocation by remember { mutableStateOf<CommunityLocation?>(null) }
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Kaartpakketten", nav::back)
+        SubScreenBar("Offline kaarten", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionTitle("Op dit toestel")
-            if (state.mapPackages.isEmpty()) Hint("Nog geen kaartpakketten in de community.")
+            if (state.mapPackages.isEmpty()) Hint("Nog geen offline kaarten in de gemeenschap.")
             state.mapPackages.sortedByDescending { it.event.createdAt }.forEach { p ->
                 val parts = listOfNotNull("overzicht" to p.event.overview, p.event.addresses?.let { "adressen" to it }, p.event.detail?.let { "details" to it })
                 Card(Modifier.fillMaxWidth()) {

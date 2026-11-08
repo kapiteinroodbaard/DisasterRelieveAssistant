@@ -57,30 +57,31 @@ object Labels {
     }
 
     fun role(r: Role) = when (r) {
-        Role.ADMIN -> "Beheerder"
+        Role.ADMIN -> "Coordinator"
         Role.RESCUER -> "Hulpverlener"
     }
 
     fun taskStatus(s: TaskStatus) = when (s) {
-        TaskStatus.NEW -> "Verzoek"
-        TaskStatus.OPEN -> "Open"
-        TaskStatus.IN_PROGRESS -> "In uitvoering"
-        TaskStatus.DONE -> "Afgerond"
+        TaskStatus.NEW -> "Nog beoordelen"
+        TaskStatus.OPEN -> "Wacht op iemand"
+        TaskStatus.IN_PROGRESS -> "Bezig"
+        TaskStatus.DONE -> "Klaar"
     }
 
     fun taskKind(k: TaskKind) = when (k) {
         TaskKind.STATUS_CHECK -> "Status opnemen"
         TaskKind.NEED -> "Behoefte"
-        TaskKind.COMMUNITY -> "Gemeenschapstaak"
+        TaskKind.COMMUNITY -> "Taak"
     }
 
     fun priority(p: Int?) = when (p) {
         null -> "Geen prioriteit"
-        1 -> "P1 – Levensbedreigend"
-        2 -> "P2 – Hoog"
-        3 -> "P3 – Gemiddeld"
-        4 -> "P4 – Laag"
-        else -> "P5 – Zeer laag"
+        // Woorden zonder code "P1" (spec task-coordination "Prioriteit en maximum aantal hulpverleners").
+        1 -> "Levensbedreigend"
+        2 -> "Hoog"
+        3 -> "Gemiddeld"
+        4 -> "Laag"
+        else -> "Zeer laag"
     }
 }
 
