@@ -57,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.BuildConfig
-import org.disasterrelieveassistant.core.domain.Labels
 import org.disasterrelieveassistant.core.event.CommunityRenamed
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
@@ -146,8 +145,6 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
     val tab = nav.tab
     val tabStates = rememberSaveableStateHolder()
     val state by repo.state.collectAsState()
-    val engine by DeploymentService.engine.collectAsState()
-    val engineState = engine?.state?.collectAsState()?.value
     val me = repo.me
     val settings by repo.settings.flow.collectAsState()
     val isAdmin = me != null && state.isAdmin(me)
@@ -168,28 +165,17 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
     Scaffold(
         topBar = { CappedFontScale {
             TopAppBar(
+                // Geen sync-status of -knop meer in de titelbalk: "Delen staat uit" en telefoonproblemen staan als
+                // balk bovenaan, details op het scherm Gegevens delen (via Meer).
                 title = {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(state.name ?: repo.pendingCommunityName ?: "Rampenhulp", maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                            // Communitynaam wijzigen (spec community-identity "Communitynaam wijzigen").
-                            if (isAdmin && state.name != null) IconButton(onClick = { renaming = true }) {
-                                Icon(Icons.Default.Edit, "Naam van de gemeenschap wijzigen", Modifier.size(20.dp))
-                            }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(state.name ?: repo.pendingCommunityName ?: "Rampenhulp", maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                        // Communitynaam wijzigen (spec community-identity "Communitynaam wijzigen").
+                        if (isAdmin && state.name != null) IconButton(onClick = { renaming = true }) {
+                            Icon(Icons.Default.Edit, "Naam van de gemeenschap wijzigen", Modifier.size(20.dp))
                         }
-                        val sub = when {
-                            engineState == null -> "Delen staat uit"
-                            engineState.sessions.isNotEmpty() -> "Wisselt gegevens uit met ${engineState.sessions.size} ${if (engineState.sessions.size == 1) "telefoon" else "telefoons"}…"
-                            engineState.lastSuccess != null -> "Bijgewerkt ${ago(engineState.lastSuccess!!.at)}"
-                            else -> "Zoekt telefoons in de buurt…"
-                        }
-                        Text(
-                            (me?.let { Labels.role(state.members[it]?.role ?: org.disasterrelieveassistant.core.event.Role.RESCUER) + " · " } ?: "") + sub,
-                            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
                     }
                 },
-                actions = { IconButton(onClick = { nav.go(Screen.Sync) }) { Icon(Icons.Default.Sync, "Gegevens delen") } },
             )
         } },
         bottomBar = { CappedFontScale {

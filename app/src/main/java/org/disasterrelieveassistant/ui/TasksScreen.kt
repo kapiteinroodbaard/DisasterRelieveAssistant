@@ -36,6 +36,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -324,9 +325,17 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
     val openRequest = t.statusRequests.lastOrNull { me in it.recipients && it.deliveryOf(me) != StatusRequest.Delivery.ANSWERED }
     val feedback = LocalFeedback.current
     var menu by remember { mutableStateOf(false) }
+    // Een getypt bericht is het enige dat niet meteen wordt opgeslagen: bij teruggaan vragen wat ermee moet.
+    val draft = updateText.isNotBlank() || updatePhoto != null
+    fun post() {
+        repo.emit(TaskUpdatePosted(t.id, newId(), updateText.trim(), updatePhoto))
+        updateText = ""; updatePhoto = null
+        feedback.show("✓ Bericht geplaatst")
+    }
+    BackHandler(enabled = draft) { dialog = "unsent" }
 
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar(Labels.taskKind(t.kind), nav::back) {
+        SubScreenBar(Labels.taskKind(t.kind), { if (draft) dialog = "unsent" else nav.back() }) {
             // De projectie volgt het actuele adres of de verblijfplaats van de persoon.
             if (t.lat != null && t.lon != null) LocationActions(nav, t.lat!!, t.lon!!, address?.label ?: t.title)
             // "Ik stop hiermee" niet naast "Klaar" maar in het menu (spec task-coordination "Aanmelden en afmelden").
@@ -340,6 +349,7 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                 }
             }
         }
+        if (joined || isAdmin) SavedLine(repo)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp).verticalScrollable()) {
             Text(t.title, style = MaterialTheme.typography.titleLarge)
             if (t.description.isNotBlank() || isAdmin) {
@@ -419,13 +429,7 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                 OutlinedTextField(updateText, { updateText = it }, label = { Text("Bericht") }, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssistChip(onClick = pick, label = { Text(if (updatePhoto == null) "+ Foto" else "Foto toegevoegd") })
-                    Button(
-                        onClick = {
-                            repo.emit(TaskUpdatePosted(t.id, newId(), updateText.trim(), updatePhoto))
-                            updateText = ""; updatePhoto = null
-                        },
-                        enabled = updateText.isNotBlank() || updatePhoto != null,
-                    ) { Text("Plaatsen") }
+                    Button(onClick = ::post, enabled = draft) { Text("Plaatsen") }
                 }
             }
             SectionTitle("Berichten (${t.updates.size})")
@@ -455,6 +459,15 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             repo.emit(TaskCompleted(t.id, it.trim())); dialog = null
             feedback.show("✓ Taak klaar: ${t.title}")
         }
+        "unsent" -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text("Bericht plaatsen?") },
+            text = { Text("Je bericht is nog niet geplaatst. Anderen zien het pas na \"Plaatsen\".") },
+            confirmButton = { TextButton(onClick = { post(); dialog = null; nav.back() }) { Text("Plaatsen") } },
+            dismissButton = {
+                TextButton(onClick = { updateText = ""; updatePhoto = null; dialog = null; nav.back() }) { Text("Weggooien") }
+            },
+        )
         "description" -> TextDialog("Omschrijving", "Wat moet er precies gebeuren?", t.description, multiline = true, allowEmpty = true, onDismiss = { dialog = null }) {
             if (it != t.description) repo.emit(TaskDescriptionSet(t.id, it))
             dialog = null
@@ -515,12 +528,16 @@ private fun TaskProperties(repo: Repository, state: CommunityState, t: Task, onC
     ) { n -> t.priority?.let { if (n != t.maxHelpers) feedback.revertible("✓ Maximaal $n hulpverleners", TaskTriaged(t.id, it, n), revert) } }
     val limit = state.settings.taskLimit
     val candidates = state.activeMembers.filter { it.id !in t.helpers }.sortedBy { it.name }
-    PropertyDropdown(
-        "Toewijzen", candidates, null,
-        { m -> "${m.name} (${state.activeTasksOf(m.id).size}/$limit taken)" },
-        { m -> if (state.activeTasksOf(m.id).size >= limit) Color(0xFFE65100) else outline },
-        enabled = candidates.isNotEmpty(), placeholder = if (candidates.isEmpty()) "Iedereen is al aangemeld" else "Kies een hulpverlener",
-    ) { m -> repo.emit(TaskAssigned(t.id, m.id)) }
+    // Ingeklapt: hulpverleners pakken taken zelf op, toewijzen is niet nodig.
+    var assigning by rememberSaveable(t.id) { mutableStateOf(false) }
+    Collapsible("Zelf iemand vragen (optioneel)", assigning, { assigning = !assigning }) {
+        PropertyDropdown(
+            "Toewijzen", candidates, null,
+            { m -> "${m.name} (${state.activeTasksOf(m.id).size}/$limit taken)" },
+            { m -> if (state.activeTasksOf(m.id).size >= limit) Color(0xFFE65100) else outline },
+            enabled = candidates.isNotEmpty(), placeholder = if (candidates.isEmpty()) "Iedereen is al aangemeld" else "Kies een hulpverlener",
+        ) { m -> repo.emit(TaskAssigned(t.id, m.id)) }
+    }
 }
 
 /** Gemeenschapstaak aanmaken door de coordinator (spec task-coordination "Taakbronnen"). */

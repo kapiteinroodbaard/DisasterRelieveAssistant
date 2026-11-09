@@ -10,7 +10,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Thunderstorm
+import androidx.compose.material.icons.filled.Umbrella
+import androidx.compose.material.icons.filled.WbCloudy
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,11 +40,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.core.event.WeatherFetched
 import org.disasterrelieveassistant.core.event.WeatherWarning
 import org.disasterrelieveassistant.core.weather.Sun
@@ -220,6 +236,67 @@ private fun WarningCard(w: WeatherWarning) {
                 (if (upcoming) "Vanaf ${timeText(w.onset!!)}" else "Geldig " + (w.onset?.let { timeText(it) } ?: "nu")) +
                     " tot " + (w.expires?.let { timeText(it) } ?: "onbekend"),
             )
+        }
+    }
+}
+
+private fun weatherIcon(code: Int?) = when (code) {
+    null, 0, 1 -> Icons.Default.WbSunny
+    2 -> Icons.Default.WbCloudy
+    3, 45, 48 -> Icons.Default.Cloud
+    in 71..77, 85, 86 -> Icons.Default.AcUnit
+    95, 96, 99 -> Icons.Default.Thunderstorm
+    else -> Icons.Default.Umbrella
+}
+
+/**
+ * Klein weerkaartje bovenaan Nu (zodat gestreste gebruikers het weer niet onder Meer hoeven te zoeken): weer van nu,
+ * neerslag, wind en zon op/onder. Aantikken opent het weerscherm.
+ */
+@Composable
+fun WeatherSummaryCard(repo: Repository, state: CommunityState, now: Long, onOpen: () -> Unit) {
+    val w = state.weather
+    val point = w?.let { it.lat to it.lon } ?: WeatherFetcher.communityPoint(repo)
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Het uur dat nu loopt; de lijst begint soms een paar uur in het verleden.
+            val h = w?.hours?.lastOrNull { it.time <= now } ?: w?.hours?.firstOrNull()
+            if (w == null || h == null) Text("Nog geen weerbericht. Het wordt opgehaald zodra een telefoon internet heeft.")
+            else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(weatherIcon(h.weatherCode), null, Modifier.size(32.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        (h.temperature?.let { "%.0f °C · ".format(it) } ?: "") + WeatherParsers.weatherCode(h.weatherCode),
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
+                    )
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Weer openen")
+                }
+                Text(
+                    "Neerslag " + (h.precipitation?.let { "%.1f mm".format(it) } ?: "–") +
+                        " · wind " + (h.windSpeed?.let { "%.0f".format(it) } ?: "–") + (h.windGusts?.let { " (%.0f)".format(it) } ?: "") + " km/u",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (now - w.fetchedAt > Fixed.WEATHER_STALE_HOURS * 3_600_000L) {
+                    Text("Verouderd: opgehaald ${ago(w.fetchedAt, now)}", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            }
+            // Zon op/onder wordt berekend en is er dus ook zonder internet.
+            point?.let { (lat, lon) ->
+                val zone = ZoneId.systemDefault()
+                val t = Sun.times(LocalDate.now(zone), lat, lon, zone)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.WbTwilight, "Zon op", Modifier.size(20.dp))
+                    Icon(Icons.Default.ArrowUpward, null, Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(t.sunrise?.toLocalTime()?.toString()?.take(5) ?: "–", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(24.dp))
+                    Icon(Icons.Default.WbTwilight, "Zon onder", Modifier.size(20.dp))
+                    Icon(Icons.Default.ArrowDownward, null, Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(t.sunset?.toLocalTime()?.toString()?.take(5) ?: "–", fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }

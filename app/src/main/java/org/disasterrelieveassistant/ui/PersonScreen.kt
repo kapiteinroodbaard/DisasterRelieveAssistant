@@ -70,6 +70,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
         SubScreenBar(p.name, nav::back) {
             p.address?.let { LocationActions(nav, it.lat, it.lon, p.name) }
         }
+        SavedLine(repo)
         Column(Modifier.padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = severityColor(p.severity).copy(alpha = 0.15f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -86,13 +87,10 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
                 }
             }
             StepTitle(1, "Contact")
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(ContactKind.SEEN, ContactKind.CALLED).forEach { k ->
-                    OutlinedButton(onClick = {
-                        feedback.pending("✓ ${Labels.contact(k)} vastgelegd voor ${p.givenName.ifBlank { p.name }}", listOf(PersonContact(p.id, k)))
-                    }, modifier = Modifier.weight(1f)) { Text(Labels.contact(k), maxLines = 1) }
-                }
-            }
+            // Eén knop: hoe het contact was (gezien of gebeld) maakt niet uit. Legt SEEN vast; het eventtype blijft.
+            OutlinedButton(onClick = {
+                feedback.pending("✓ Contact vastgelegd voor ${p.givenName.ifBlank { p.name }}", listOf(PersonContact(p.id, ContactKind.SEEN)))
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Contact gehad") }
 
             StepTitle(2, "Gezondheid en verblijf")
             PersonStatusEditor(repo, state, p)

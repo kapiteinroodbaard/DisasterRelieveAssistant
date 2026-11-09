@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,6 +39,7 @@ import org.disasterrelieveassistant.core.event.PersonContact
 import org.disasterrelieveassistant.core.event.PersonHealthSet
 import org.disasterrelieveassistant.core.event.TaskCompleted
 import org.disasterrelieveassistant.core.weather.WeatherParsers
+import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 
 /**
@@ -50,6 +53,7 @@ fun NowTab(repo: Repository, nav: Nav) {
     val feedback = LocalFeedback.current
     val now = rememberNow()
     var completing by remember { mutableStateOf<String?>(null) }
+    var selfOpen by remember { mutableStateOf(false) }
     val isAdmin = state.isAdmin(me)
     val mine = state.activeTasksOf(me).sortedWith(compareBy({ it.priority ?: 9 }, { it.createdAt }))
     val requests = state.tasks.values.count { it.status == TaskStatus.NEW }
@@ -62,6 +66,7 @@ fun NowTab(repo: Repository, nav: Nav) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier)
+        WeatherSummaryCard(repo, state, now) { nav.go(Screen.Weather) }
         warnings.forEach { wa ->
             Card(
                 Modifier.fillMaxWidth().clickable { nav.go(Screen.Weather) },
@@ -112,14 +117,28 @@ fun NowTab(repo: Repository, nav: Nav) {
         Text("Mijn status", style = MaterialTheme.typography.titleLarge)
         val person = state.personOf(me)
         if (person == null) SelfCheckCard(repo, null, nav)
-        else Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SeverityLine(person.severity)
-                Text("Laatste melding: " + (person.lastContact?.let { ago(it.at.wall, now) } ?: "nog niet"), style = MaterialTheme.typography.bodyLarge)
-                Button(onClick = {
-                    feedback.pending("✓ Doorgegeven: je bent in orde", listOf(PersonHealthSet(person.id, Health.HEALTHY), PersonContact(person.id, ContactKind.SELF)))
-                }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Ik ben in orde", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-                OutlinedButton(onClick = { nav.go(Screen.PersonDetail(person.id)) }, modifier = Modifier.fillMaxWidth()) { Text("Meer doorgeven") }
+        else {
+            // De grote knoppen alleen als er om een melding gevraagd wordt (eigen melding verouderd) of als de
+            // gebruiker zelf uitklapt; na antwoorden klapt het weer in.
+            val due = person.selfStatusStale(Fixed.SELF_STATUS_HOURS, now)
+            val open = due || selfOpen
+            Card(Modifier.fillMaxWidth().clickable(enabled = !due) { selfOpen = !selfOpen }) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SeverityLine(person.severity)
+                            Text("Laatste melding: " + (person.lastContact?.let { ago(it.at.wall, now) } ?: "nog niet"), style = MaterialTheme.typography.bodyLarge)
+                        }
+                        if (!due) Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Inklappen" else "Status doorgeven")
+                    }
+                    if (open) {
+                        Button(onClick = {
+                            selfOpen = false
+                            feedback.pending("✓ Doorgegeven: je bent in orde", listOf(PersonHealthSet(person.id, Health.HEALTHY), PersonContact(person.id, ContactKind.SELF)))
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Ik ben in orde", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = { selfOpen = false; nav.go(Screen.PersonDetail(person.id)) }, modifier = Modifier.fillMaxWidth()) { Text("Meer doorgeven") }
+                    }
+                }
             }
         }
         VSpace(80.dp)

@@ -290,7 +290,8 @@ object Projector {
                 }
                 is PersonContact -> people[b.personId]?.let { p ->
                     contact(p, e, b.kind)
-                    note(p, e, "contact (${Labels.contact(b.kind).lowercase()})" + if (b.note.isNotBlank()) ": ${b.note}" else "")
+                    val what = if (b.kind == ContactKind.SEEN) "contact gehad" else "contact (${Labels.contact(b.kind).lowercase()})"
+                    note(p, e, what + if (b.note.isNotBlank()) ": ${b.note}" else "")
                 }
                 is PersonHealthSet -> people[b.personId]?.let { p ->
                     p.health = b.health

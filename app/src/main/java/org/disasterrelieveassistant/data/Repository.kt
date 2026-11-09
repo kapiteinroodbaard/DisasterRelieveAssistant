@@ -231,10 +231,15 @@ class Repository(private val context: Context) {
 
     // --- Wijzigingen ---
 
+    /** Wanneer de gebruiker voor het laatst iets wijzigde; voor "✓ Opgeslagen om …" op bewerkschermen. */
+    private val _lastSaved = MutableStateFlow<Long?>(null)
+    val lastSaved: StateFlow<Long?> = _lastSaved
+
     fun emit(body: EventBody): Event {
         val id = _identity.value ?: error("geen identiteit")
         val e = Event.create(id, clock.tick(), body)
         events.add(e)
+        _lastSaved.value = System.currentTimeMillis()
         reprojectNow()
         localChanges.tryEmit(Unit)
         return e
@@ -250,6 +255,7 @@ class Repository(private val context: Context) {
     fun emitPending(bodies: List<EventBody>): Long {
         val id = _identity.value ?: error("geen identiteit")
         val handle = pending.add(bodies.map { Event.create(id, clock.tick(), it) })
+        _lastSaved.value = System.currentTimeMillis()
         reprojectNow()
         return handle
     }
@@ -275,6 +281,7 @@ class Repository(private val context: Context) {
         val id = _identity.value ?: error("geen identiteit")
         val list = bodies.map { Event.create(id, clock.tick(), it) }
         events.addAll(list)
+        _lastSaved.value = System.currentTimeMillis()
         reprojectNow()
         localChanges.tryEmit(Unit)
         return list

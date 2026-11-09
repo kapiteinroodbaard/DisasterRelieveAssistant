@@ -25,7 +25,7 @@ object Labels {
     }
 
     fun contact(k: ContactKind) = when (k) {
-        ContactKind.SEEN -> "Gezien"
+        ContactKind.SEEN -> "Contact gehad"
         ContactKind.CALLED -> "Gebeld"
         ContactKind.VIA_OTHER -> "Via een ander"
         ContactKind.SELF -> "Zelf doorgegeven"

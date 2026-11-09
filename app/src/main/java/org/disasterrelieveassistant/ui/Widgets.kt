@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -245,4 +246,24 @@ fun CappedFontScale(max: Float = 1.15f, content: @Composable () -> Unit) {
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(max)),
         content = content,
     )
+}
+
+/**
+ * Vaste regel onder de titelbalk van bewerkschermen: alles wordt meteen opgeslagen, er is geen opslaanknop. Na een
+ * wijziging op dit scherm met het tijdstip, zodat het zichtbaar blijft nadat de melding onderaan verdwenen is.
+ */
+@Composable
+fun SavedLine(repo: org.disasterrelieveassistant.data.Repository) {
+    val opened = remember { System.currentTimeMillis() }
+    val saved by repo.lastSaved.collectAsState()
+    val text = saved?.takeIf { it >= opened }?.let {
+        "Opgeslagen om " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it))
+    } ?: "Alles wordt meteen opgeslagen"
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Check, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
