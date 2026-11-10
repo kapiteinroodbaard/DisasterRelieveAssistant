@@ -16,19 +16,24 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import org.disasterrelieveassistant.data.ThemeMode
 
-private val Red = Color(0xFFC62828)
-
-private val LightColors = lightColorScheme(
-    primary = Red, onPrimary = Color.White, primaryContainer = Color(0xFFFFCDD2), onPrimaryContainer = Color(0xFF410002),
-    secondary = Color(0xFFEF6C00), secondaryContainer = Color(0xFFFFDCC2), onSecondaryContainer = Color(0xFF2E1500),
-    onSurfaceVariant = Color(0xFF3F3A3B),
+/*
+ * Knoppen en links zijn donkerblauw; rood (error) en oranje/geel (tertiary) zijn alleen voor waarschuwingen, zodat een
+ * gewone knop niet op een alarm lijkt. Secondary (blauwgrijs) is voor rustige informatie (Notice INFO, SavedLine).
+ */
+internal val LightColors = lightColorScheme(
+    primary = Color(0xFF1D4E89), onPrimary = Color.White, primaryContainer = Color(0xFFD6E3FF), onPrimaryContainer = Color(0xFF001B3E),
+    secondary = Color(0xFF535F70), onSecondary = Color.White, secondaryContainer = Color(0xFFD7E3F7), onSecondaryContainer = Color(0xFF101C2B),
+    tertiary = Color(0xFF7A5900), onTertiary = Color.White, tertiaryContainer = Color(0xFFFFDF9E), onTertiaryContainer = Color(0xFF261A00),
+    background = Color(0xFFFDFBFF), surface = Color(0xFFFDFBFF),
+    surfaceVariant = Color(0xFFE0E2EC), onSurfaceVariant = Color(0xFF43474E), outline = Color(0xFF74777F),
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFFEF9A9A), onPrimary = Color(0xFF5F1412), primaryContainer = Color(0xFF8E1F1C), onPrimaryContainer = Color(0xFFFFDAD6),
-    secondary = Color(0xFFFFCC80), onSecondary = Color(0xFF4A2800), secondaryContainer = Color(0xFF6A3C00), onSecondaryContainer = Color(0xFFFFDCC2),
-    background = Color(0xFF151313), surface = Color(0xFF151313),
-    surfaceVariant = Color(0xFF3A3434), onSurfaceVariant = Color(0xFFD8C2C0),
+internal val DarkColors = darkColorScheme(
+    primary = Color(0xFFA8C8FF), onPrimary = Color(0xFF003062), primaryContainer = Color(0xFF1D4E89), onPrimaryContainer = Color(0xFFD6E3FF),
+    secondary = Color(0xFFBBC7DB), onSecondary = Color(0xFF253140), secondaryContainer = Color(0xFF3B4858), onSecondaryContainer = Color(0xFFD7E3F7),
+    tertiary = Color(0xFFEEC048), onTertiary = Color(0xFF402D00), tertiaryContainer = Color(0xFF5C4300), onTertiaryContainer = Color(0xFFFFDF9E),
+    background = Color(0xFF121316), surface = Color(0xFF121316),
+    surfaceVariant = Color(0xFF43474E), onSurfaceVariant = Color(0xFFC4C6D0), outline = Color(0xFF8E9099),
 )
 
 /**

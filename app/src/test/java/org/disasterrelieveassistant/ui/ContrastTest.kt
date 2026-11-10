@@ -14,7 +14,7 @@ import org.junit.Test
  */
 class ContrastTest {
     private val light = Color.White
-    private val dark = Color(0xFF151313)
+    private val dark = DarkColors.background
 
     private fun check(name: String, c: Color) {
         assertTrue("$name op wit: ${contrast(c, light)}", contrast(c, light) >= 3f)
@@ -30,5 +30,23 @@ class ContrastTest {
         Safety.entries.forEach { check("veiligheid $it", safetyColor(it)) }
         WhereaboutsKind.entries.forEach { check("verblijf $it", whereaboutsColor(it)) }
         (listOf<Int?>(null) + (1..5)).forEach { check("prioriteit $it", priorityColor(it)) }
+    }
+
+    /** Tekst op knoppen, kaarten en meldingen haalt 4,5:1 (WCAG AA), in licht en donker thema. */
+    @Test
+    fun `themakleuren halen 4,5 op 1`() {
+        listOf("licht" to LightColors, "donker" to DarkColors).forEach { (mode, c) ->
+            listOf(
+                "knop" to (c.onPrimary to c.primary),
+                "tekstknop" to (c.primary to c.background),
+                "info" to (c.onSecondaryContainer to c.secondaryContainer),
+                "waarschuwing" to (c.onTertiaryContainer to c.tertiaryContainer),
+                "fout" to (c.onErrorContainer to c.errorContainer),
+                "hint" to (c.onSurfaceVariant to c.background),
+            ).forEach { (name, pair) ->
+                val r = contrast(pair.first, pair.second)
+                assertTrue("$name ($mode): $r", r >= 4.5f)
+            }
+        }
     }
 }
