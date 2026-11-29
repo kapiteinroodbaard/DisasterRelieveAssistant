@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Startscherm Nu
-De app SHALL een eerste tabblad "Nu" hebben dat bij het openen getoond wordt. Het SHALL bovenaan een klein weerkaartje tonen (zie weather-info), daaronder lokale weerswaarschuwingen, daaronder de lopende taken van de gebruiker met per taak een knop "Klaar" en daaronder de eigen status. De knoppen "Ik ben in orde" en "Meer doorgeven" bij de eigen status SHALL alleen zichtbaar zijn als de eigen melding verouderd is of als de gebruiker de statuskaart zelf uitklapt, en SHALL na antwoorden weer inklappen. Heeft de coordinator verzoeken die op een prioriteit wachten, dan SHALL "Nu" dat aantal tonen met een knop naar het overzicht.
+De app SHALL een eerste tabblad "Nu" hebben dat bij het openen getoond wordt. Het SHALL bovenaan een klein weerkaartje tonen (zie weather-info), daaronder lokale weerswaarschuwingen, daaronder de lopende taken van de gebruiker met per taak een knop "Klaar" en daaronder de eigen status. De knoppen "Ik ben in orde" en "Meer doorgeven" bij de eigen status SHALL alleen zichtbaar zijn als de eigen melding verouderd is of als de gebruiker de statuskaart zelf uitklapt, en SHALL na antwoorden weer inklappen. Heeft de coordinator verzoeken die op een prioriteit wachten, dan SHALL "Nu" dat aantal tonen met een knop naar het overzicht. Is de gebruiker de enige coordinator, dan SHALL "Nu" een melding "Je bent de enige coordinator" tonen die naar Hulpverleners leidt; hulpverleners die geen coordinator zijn SHALL die melding niet zien.
 
 #### Scenario: Hulpverlener met een taak opent de app
 - **WHEN** een hulpverlener met de lopende taak "Water halen" de app opent
@@ -13,11 +13,23 @@ De app SHALL een eerste tabblad "Nu" hebben dat bij het openen getoond wordt. He
 
 #### Scenario: Niets te doen
 - **WHEN** de gebruiker geen lopende taken heeft en zijn status recent is
-- **THEN** toont "Nu" "Je hebt geen taak" met een knop naar de taken die hij kan oppakken, en de eigen status ingeklapt zonder grote knoppen
+- **THEN** toont "Nu" "Je hebt geen taak" zonder knop naar de taken, en de eigen status ingeklapt zonder grote knoppen
 
 #### Scenario: Status gevraagd
 - **WHEN** de eigen melding ouder is dan de termijn
 - **THEN** toont de statuskaart "Ik ben in orde" en "Meer doorgeven", en na "Ik ben in orde" klapt de kaart weer in
+
+#### Scenario: Enige coordinator
+- **WHEN** Anna de enige coordinator is en "Nu" opent
+- **THEN** ziet zij de melding "Je bent de enige coordinator", en opent een tik het scherm Hulpverleners
+
+#### Scenario: Tweede coordinator aangesteld
+- **WHEN** Anna Wim coordinator maakt
+- **THEN** verdwijnt de melding bij Anna, en ziet Wim hem ook niet
+
+#### Scenario: Hulpverlener ziet de melding niet
+- **WHEN** een hulpverlener die geen coordinator is "Nu" opent in een gemeenschap met één coordinator
+- **THEN** ziet hij geen melding over coordinatoren
 
 ### Requirement: Eenduidige woorden
 De app SHALL voor elk begrip één woord gebruiken volgens een vaste woordenlijst, in alle schermen, meldingen en de helptekst. Het SHALL "gemeenschap" zijn (niet "community") en "coordinator" (niet "beheerder"). Technische termen (sync, peer, inzet, uitgaand/inkomend) SHALL buiten het synchronisatiescherm niet voorkomen. De bovenbalk van het hoofdscherm SHALL alleen de naam van de gemeenschap tonen, zonder synchronisatiestatus of synchronisatieknop.

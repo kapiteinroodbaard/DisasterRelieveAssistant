@@ -143,6 +143,16 @@ class Repository(private val context: Context) {
         return id
     }
 
+    /**
+     * Gemeenschap verlaten: stopt het delen en laat Android alle app-data wissen (database, bestanden, voorkeuren en
+     * sleutels). Het proces stopt daarbij; bij de volgende start begint de app bij het eerste scherm. Er wordt niets
+     * aan andere telefoons gemeld.
+     */
+    fun leaveCommunity() {
+        org.disasterrelieveassistant.sync.DeploymentService.Control(context).stop()
+        context.getSystemService(android.app.ActivityManager::class.java).clearApplicationUserData()
+    }
+
     // --- Community ---
 
     private fun loadCredentials(): CommunityCredentials? {

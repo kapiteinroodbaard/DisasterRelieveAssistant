@@ -44,7 +44,7 @@ import org.disasterrelieveassistant.data.Repository
 
 /**
  * Startscherm "Nu" (spec app-usability "Startscherm Nu"): lokale weerswaarschuwingen, wat de coordinator moet
- * beoordelen, mijn lopende taken met "Klaar" en mijn eigen status.
+ * beoordelen, een melding als de gebruiker de enige coordinator is, mijn lopende taken met "Klaar" en mijn eigen status.
  */
 @Composable
 fun NowTab(repo: Repository, nav: Nav) {
@@ -83,6 +83,13 @@ fun NowTab(repo: Repository, nav: Nav) {
             }
         }
 
+        if (isAdmin && state.admins.size == 1) {
+            Notice(
+                "Je bent de enige coordinator. Maak nog iemand coordinator.", NoticeKind.WARNING,
+                Modifier.clickable { nav.go(Screen.Members) },
+            )
+        }
+
         if (isAdmin && requests > 0) {
             Card(
                 Modifier.fillMaxWidth().clickable { nav.selectTab(Tab.TASKS) },
@@ -98,7 +105,6 @@ fun NowTab(repo: Repository, nav: Nav) {
         Text("Mijn taken", style = MaterialTheme.typography.titleLarge)
         if (mine.isEmpty()) {
             Notice("Je hebt geen taak.")
-            OutlinedButton(onClick = { nav.selectTab(Tab.TASKS) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Taken bekijken") }
         }
         mine.forEach { t ->
             Card(Modifier.fillMaxWidth().clickable { nav.go(Screen.TaskDetail(t.id)) }) {

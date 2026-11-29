@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.disasterrelieveassistant.core.domain.MAX_TASK_LIMIT
@@ -42,7 +44,7 @@ import org.disasterrelieveassistant.weather.WeatherFetcher
 
 /**
  * Instellingen voor de hele gemeenschap, alleen voor de coordinator (spec app-settings "Scherm Gemeenschap"):
- * naam, locatie, hoofdkwartier, weerregio, takenlimiet en gevarenzone.
+ * naam, locatie, hoofdkwartier, weerregio, takenlimiet en gevarenzone, elk als kopje, waarde en één knop "Wijzigen".
  */
 @Composable
 fun CommunityScreen(repo: Repository, nav: Nav) {
@@ -51,32 +53,23 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
     val scope = rememberCoroutineScope()
     var renaming by remember { mutableStateOf(false) }
     var pickingRegion by remember { mutableStateOf(false) }
+    var pickingLimit by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Gemeenschap", nav::back)
-        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             if (!isAdmin) {
-                Hint("Alleen een coordinator kan de instellingen van de gemeenschap wijzigen.")
+                Notice("Alleen een coordinator kan de instellingen van de gemeenschap wijzigen.")
                 return@Column
             }
-            SectionTitle("Naam")
-            ValueRow(state.name ?: "–") { renaming = true }
-
-            SectionTitle("Locatie")
-            ValueRow(state.settings.location?.label ?: "Nog niet gekozen") { nav.go(Screen.MapPackages) }
-            Hint("Het gebied van de offline kaart en het weerbericht.")
-
-            HeadquartersSection(repo, state.settings.headquarters, isAdmin = true, nav)
-
-            SectionTitle("Weerswaarschuwingen")
-            ValueRow(areaText(repo.warningArea(state))) { pickingRegion = true }
-
-            SectionTitle("Taken tegelijk per hulpverlener")
-            val outline = MaterialTheme.colorScheme.outline
-            StatusDropdown((1..MAX_TASK_LIMIT).toList(), state.settings.taskLimit, { "$it taken tegelijk" }, { outline }, Modifier.fillMaxWidth()) { n ->
-                if (n != state.settings.taskLimit) repo.emit(TaskLimitSet(n))
-            }
-            Hint("Zoveel taken pakt een hulpverlener hoogstens tegelijk op. Bij een lagere limiet blijft iedereen aangemeld.")
-
+            SettingRow("Naam", state.name ?: "–") { renaming = true }
+            SettingRow("Locatie", state.settings.location?.label ?: "Nog niet gekozen", extra = {
+                Notice("Het gebied van de offline kaart en het weerbericht.")
+            }) { nav.go(Screen.MapPackages) }
+            HeadquartersSection(repo, state.settings.headquarters, nav)
+            SettingRow("Weerswaarschuwingen", areaText(repo.warningArea(state))) { pickingRegion = true }
+            SettingRow("Taken tegelijk per hulpverlener", "${state.settings.taskLimit} taken tegelijk", extra = {
+                Notice("Zoveel taken pakt een hulpverlener hoogstens tegelijk op. Bij een lagere limiet blijft iedereen aangemeld.")
+            }) { pickingLimit = true }
             DangerZone(repo)
         }
     }
@@ -95,38 +88,68 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
             scope.launch { WeatherFetcher.fetch(repo) }
         }
     }
-}
-
-/** Huidige waarde met een knop "Wijzigen". */
-@Composable
-private fun ValueRow(value: String, onChange: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        TextButton(onClick = onChange) { Text("Wijzigen") }
+    if (pickingLimit) {
+        val primary = MaterialTheme.colorScheme.primary
+        AlertDialog(
+            onDismissRequest = { pickingLimit = false },
+            title = { Text("Taken tegelijk per hulpverlener") },
+            text = {
+                ChoiceGrid((1..MAX_TASK_LIMIT).toList(), 5, state.settings.taskLimit, { "$it" }, { primary }) { n ->
+                    if (n != state.settings.taskLimit) repo.emit(TaskLimitSet(n))
+                    pickingLimit = false
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pickingLimit = false }) { Text("Annuleren") } },
+        )
     }
 }
 
-/** Hoofdkwartier van de gemeenschap; alleen een beheerder wijzigt het (spec community-identity "Hoofdkwartier"). */
+/**
+ * Eén instelling in een vast patroon: kopje (groter dan de waarde), de huidige waarde, eventuele uitleg en één knop
+ * om te wijzigen.
+ */
 @Composable
-private fun HeadquartersSection(repo: Repository, hq: HeadquartersRef?, isAdmin: Boolean, nav: Nav) {
+private fun SettingRow(
+    title: String,
+    value: String,
+    changeLabel: String = "Wijzigen",
+    extra: @Composable () -> Unit = {},
+    onChange: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+        extra()
+        OutlinedButton(onClick = onChange, modifier = Modifier.heightIn(min = 48.dp)) { Text(changeLabel) }
+    }
+}
+
+/** Hoofdkwartier van de gemeenschap; alleen een coordinator wijzigt het (spec community-identity "Hoofdkwartier"). */
+@Composable
+private fun HeadquartersSection(repo: Repository, hq: HeadquartersRef?, nav: Nav) {
     var editing by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<HeadquartersRef?>(null) }
-    SectionTitle("Hoofdkwartier")
-    if (hq != null) {
-        Text(hq.name.ifBlank { "Hoofdkwartier" }, style = MaterialTheme.typography.titleSmall)
-        Hint(hq.label)
-        TextButton(onClick = { nav.showOnMap(hq.lat, hq.lon) }) { Text("Toon op kaart") }
-    } else Hint("Geen hoofdkwartier ingesteld.")
-    if (!isAdmin) return
-    if (editing) {
+    val value = hq?.let { listOf(it.name.ifBlank { "Hoofdkwartier" }, it.label).filter(String::isNotBlank).joinToString("\n") }
+        ?: "Geen hoofdkwartier ingesteld"
+    if (!editing) {
+        SettingRow("Hoofdkwartier", value, if (hq == null) "Instellen" else "Wijzigen") { chosen = null; editing = true }
+        return
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Hoofdkwartier", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        if (hq != null) {
+            Text(value, style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { nav.showOnMap(hq.lat, hq.lon) }) { Text("Toon op kaart") }
+                TextButton(onClick = { repo.emit(HeadquartersSet(null)); editing = false }) { Text("Weghalen", color = MaterialTheme.colorScheme.error) }
+            }
+        }
         HeadquartersPicker(repo, hq) { chosen = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { chosen?.let { repo.emit(HeadquartersSet(it)) }; editing = false }, enabled = chosen != null) { Text("Opslaan") }
             TextButton(onClick = { editing = false }) { Text("Annuleren") }
         }
-    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { chosen = null; editing = true }) { Text(if (hq == null) "Hoofdkwartier instellen" else "Wijzigen") }
-        if (hq != null) TextButton(onClick = { repo.emit(HeadquartersSet(null)) }) { Text("Weghalen", color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -146,14 +169,14 @@ private fun DangerZone(repo: Repository) {
     var confirm by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf<String?>(null) }
     val error = MaterialTheme.colorScheme.error
-    SectionTitle("Gevarenzone")
+    Text("Gevarenzone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = error)
     Card(
         Modifier.fillMaxWidth().border(1.dp, error, MaterialTheme.shapes.medium),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)),
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text("Data wissen", style = MaterialTheme.typography.titleSmall, color = error)
-            Hint("Vink aan wat weg moet. Het wissen geldt voor alle telefoons van de gemeenschap zodra ze gegevens uitwisselen en kan niet ongedaan worden gemaakt. Leden, de locatie van de gemeenschap en instellingen blijven bewaard.")
+            Text("Data wissen", style = MaterialTheme.typography.titleMedium, color = error)
+            Text("Vink aan wat weg moet. Het wissen geldt voor alle telefoons van de gemeenschap zodra ze gegevens uitwisselen en kan niet ongedaan worden gemaakt. Leden, de locatie van de gemeenschap en instellingen blijven bewaard.", style = MaterialTheme.typography.bodyLarge)
             clearable.forEach { (cat, label) ->
                 Row(
                     Modifier.fillMaxWidth().clickable { chosen = if (cat in chosen) chosen - cat else chosen + cat },
@@ -168,7 +191,7 @@ private fun DangerZone(repo: Repository) {
                 colors = ButtonDefaults.buttonColors(containerColor = error, contentColor = MaterialTheme.colorScheme.onError),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             ) { Text("Geselecteerde data wissen") }
-            done?.let { Hint(it, Modifier.padding(top = 6.dp)) }
+            done?.let { Notice(it, modifier = Modifier.padding(top = 6.dp)) }
         }
     }
     if (confirm) {
