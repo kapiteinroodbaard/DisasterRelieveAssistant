@@ -164,9 +164,9 @@ object Projector {
 
         fun log(
             e: Event, category: ActivityCategory, text: String, taskId: String? = null,
-            personId: String? = null, addressKey: String? = null, markerId: String? = null,
+            personId: String? = null, addressKey: String? = null, markerId: String? = null, taskNote: String? = null,
         ) {
-            activity += Activity(e.hlc, e.author, category, text, taskId, personId, addressKey, markerId)
+            activity += Activity(e.hlc, e.author, category, text, taskId, personId, addressKey, markerId, taskNote)
         }
 
         /** Persoonsgeschiedenis, geschiedenis van het woonadres én logboek: "<naam>: <tekst>". */
@@ -255,7 +255,7 @@ object Projector {
             } else if (t.completedAt != null && (p.contact == null || p.contact!!.at < t.createdAt)) {
                 t.completedAt = null; t.completedBy = null; t.completionNote = ""
                 if (t.helpers.isEmpty()) t.openSince = e.hlc
-                log(e, ActivityCategory.TASK, "heropende \"status opnemen\" (nieuwe bewoner ${p.name})", taskId = id, addressKey = key)
+                log(e, ActivityCategory.TASK, "heropende \"status opnemen\" (nieuwe bewoner ${p.name})", taskId = id, addressKey = key, taskNote = "heropende de taak: nieuwe bewoner ${p.name}")
             }
         }
 
@@ -267,7 +267,7 @@ object Projector {
             if (rs.isEmpty() || rs.any { it.contact == null || it.contact!!.at < t.createdAt }) return
             t.completedAt = e.hlc; t.completedBy = e.author; t.completionNote = "Alle bewoners gesproken"
             t.pendingAssignments.clear()
-            log(e, ActivityCategory.TASK, "rondde af (alle bewoners gesproken): status opnemen ${addresses[key]?.label ?: ""}".trimEnd(), taskId = t.id, addressKey = key)
+            log(e, ActivityCategory.TASK, "rondde af (alle bewoners gesproken): status opnemen ${addresses[key]?.label ?: ""}".trimEnd(), taskId = t.id, addressKey = key, taskNote = "sprak de laatste bewoner: taak klaar")
         }
 
         fun apply(e: Event, b: EventBody) {
@@ -442,28 +442,29 @@ object Projector {
                 is TaskDescriptionSet -> if (admin(e.author)) tasks[b.taskId]?.let {
                     if (it.description != b.description) {
                         it.description = b.description
-                        log(e, ActivityCategory.TASK, "wijzigde de omschrijving van: ${it.title}", taskId = it.id)
+                        log(e, ActivityCategory.TASK, "wijzigde de omschrijving van: ${it.title}", taskId = it.id, taskNote = "wijzigde de omschrijving")
                     }
                 }
                 is TaskTriaged -> if (admin(e.author)) tasks[b.taskId]?.let {
                     val first = it.priority == null
                     if (first && it.helpers.isEmpty()) it.openSince = e.hlc
-                    it.priority = b.priority.coerceIn(1, 5)
+                    it.priority = b.priority.coerceIn(PRIORITY_HIGH, PRIORITY_LOW)
                     it.maxHelpers = b.maxHelpers.coerceAtLeast(1)
                     val what = if (first) "gaf prioriteit" else "wijzigde de prioriteit naar"
-                    log(e, ActivityCategory.TASK, "$what ${Labels.priority(it.priority)} (max ${it.maxHelpers}): ${it.title}", taskId = it.id)
+                    val detail = "${Labels.priority(it.priority)} (max ${it.maxHelpers})"
+                    log(e, ActivityCategory.TASK, "$what $detail: ${it.title}", taskId = it.id, taskNote = "$what $detail")
                 }
                 is TaskJoined -> tasks[b.taskId]?.let {
                     if (it.completedAt == null && e.author !in it.helpers) {
                         it.helpers += e.author
                         it.lastActivity = e.hlc
-                        log(e, ActivityCategory.TASK, "nam taak op zich: ${it.title}", taskId = it.id)
+                        log(e, ActivityCategory.TASK, "nam taak op zich: ${it.title}", taskId = it.id, taskNote = "nam de taak op zich")
                     }
                 }
                 is TaskLeft -> tasks[b.taskId]?.let {
                     if (it.helpers.remove(e.author)) {
                         if (it.helpers.isEmpty()) it.openSince = e.hlc
-                        log(e, ActivityCategory.TASK, "meldde zich af voor: ${it.title}", taskId = it.id)
+                        log(e, ActivityCategory.TASK, "meldde zich af voor: ${it.title}", taskId = it.id, taskNote = "gaf de taak terug")
                     }
                     it.pendingAssignments.remove(e.author)
                 }
@@ -474,14 +475,14 @@ object Projector {
                         t.lastActivity = e.hlc
                         if (load >= settings.taskLimit) t.pendingAssignments += b.member
                         val who = if (b.member == e.author) "zichzelf" else members[b.member]!!.name
-                        log(e, ActivityCategory.TASK, "wees taak toe aan $who: ${t.title}", taskId = t.id)
+                        log(e, ActivityCategory.TASK, "wees taak toe aan $who: ${t.title}", taskId = t.id, taskNote = "wees de taak toe aan $who")
                     }
                 }
                 is TaskUnassigned -> if (admin(e.author)) tasks[b.taskId]?.let { t ->
                     if (t.helpers.remove(b.member)) {
                         if (t.helpers.isEmpty()) t.openSince = e.hlc
                         val who = if (b.member == e.author) "zichzelf" else members[b.member]?.name ?: "iemand"
-                        log(e, ActivityCategory.TASK, "haalde $who van taak: ${t.title}", taskId = t.id)
+                        log(e, ActivityCategory.TASK, "haalde $who van taak: ${t.title}", taskId = t.id, taskNote = "haalde $who van de taak")
                     }
                     t.pendingAssignments.remove(b.member)
                 }
@@ -501,14 +502,15 @@ object Projector {
                     if (t.completedAt == null && (e.author in t.helpers || admin(e.author))) {
                         t.completedAt = e.hlc; t.completedBy = e.author; t.completionNote = b.note
                         t.pendingAssignments.clear()
-                        log(e, ActivityCategory.TASK, "rondde taak af: ${t.title}" + if (b.note.isNotBlank()) " — ${b.note}" else "", taskId = t.id)
+                        log(e, ActivityCategory.TASK, "rondde taak af: ${t.title}" + if (b.note.isNotBlank()) " — ${b.note}" else "", taskId = t.id,
+                            taskNote = "meldde de taak klaar" + if (b.note.isNotBlank()) ": ${b.note}" else "")
                     }
                 }
                 is TaskReopened -> if (admin(e.author)) tasks[b.taskId]?.let { t ->
                     if (t.completedAt != null && t.completedAt!! < e.hlc) {
                         t.completedAt = null; t.completedBy = null; t.completionNote = ""
                         if (t.helpers.isEmpty()) t.openSince = e.hlc else t.lastActivity = e.hlc
-                        log(e, ActivityCategory.TASK, "heropende taak: ${t.title}", taskId = t.id)
+                        log(e, ActivityCategory.TASK, "heropende taak: ${t.title}", taskId = t.id, taskNote = "heropende de taak")
                     }
                 }
                 is StatusRequested -> if (admin(e.author)) tasks[b.taskId]?.let { t ->

@@ -44,7 +44,7 @@ class ActivityTest {
     @Test
     fun `taken en markeringen in het logboek`() {
         emit(admin, TaskCreated("a", "Water halen", ""))
-        emit(admin, TaskTriaged("a", 2, 3))
+        emit(admin, TaskTriaged("a", 1, 3))
         emit(pieter, TaskJoined("a"))
         emit(admin, TaskAssigned("a", jan.id))
         emit(jan, TaskLeft("a"))
@@ -68,6 +68,11 @@ class ActivityTest {
         assertEquals(ActivityCategory.TASK, created.category)
         assertEquals("a", created.taskId)
         assertEquals("m", state().activity.last().markerId)
+        // Korte regels voor de geschiedenis van de taak, zonder titel; aanmaken toont het taakscherm zelf.
+        assertEquals(
+            listOf("gaf prioriteit Hoog (max 3)", "nam de taak op zich", "wees de taak toe aan Jan", "gaf de taak terug", "meldde de taak klaar: gelukt"),
+            state().activity.filter { it.taskId == "a" }.mapNotNull { it.taskNote },
+        )
     }
 
     @Test

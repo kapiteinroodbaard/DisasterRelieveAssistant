@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -293,3 +294,12 @@ fun CappedFontScale(max: Float = 1.15f, content: @Composable () -> Unit) {
     )
 }
 
+/** Tekst als link (onderstreept, in de accentkleur), minstens 48dp hoog aantikbaar (spec app-usability "Aanraakdoelen"). */
+@Composable
+fun LinkText(text: String, onClick: () -> Unit) {
+    Text(
+        text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary,
+        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+        modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onClick).wrapContentHeight(Alignment.CenterVertically),
+    )
+}

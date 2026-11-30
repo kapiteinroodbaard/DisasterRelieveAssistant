@@ -24,9 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
-import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
@@ -90,22 +88,29 @@ import org.disasterrelieveassistant.core.event.TaskReopened
 import org.disasterrelieveassistant.core.event.TaskTriaged
 import org.disasterrelieveassistant.core.event.TaskUnassigned
 import org.disasterrelieveassistant.core.event.TaskUpdatePosted
+import org.disasterrelieveassistant.core.domain.PRIORITY_HIGH
+import org.disasterrelieveassistant.core.domain.PRIORITY_LOW
+import org.disasterrelieveassistant.core.domain.PRIORITY_MEDIUM
+import org.disasterrelieveassistant.core.domain.TaskKind
+import org.disasterrelieveassistant.core.event.Hlc
 import org.disasterrelieveassistant.data.Repository
 
 private val taskOrder = compareBy<Task> { it.priority ?: 9 }.thenBy { it.createdAt }
 
 fun priorityColor(p: Int?): Color = when (p) {
     // Gemiddeld donker oker in plaats van geel, zodat tekst in deze kleur 4,5:1 contrast haalt op wit (WCAG AA).
-    1 -> Color(0xFFB71C1C); 2 -> Color(0xFFBF360C); 3 -> Color(0xFF8D6E00); 4 -> Color(0xFF2E7D32); 5 -> Color(0xFF546E7A)
+    PRIORITY_HIGH -> Color(0xFFB71C1C); PRIORITY_MEDIUM -> Color(0xFF8D6E00); PRIORITY_LOW -> Color(0xFF2E7D32)
     else -> Color(0xFF6A3FB5)
 }
 
 /** Icoon per prioriteit, zodat prioriteit niet alleen in kleur zichtbaar is (spec app-usability). */
 fun priorityIcon(p: Int?) = when (p) {
-    1 -> Icons.Default.PriorityHigh; 2 -> Icons.Default.KeyboardDoubleArrowUp; 3 -> Icons.Default.Remove
-    4 -> Icons.Default.KeyboardArrowDown; 5 -> Icons.Default.KeyboardDoubleArrowDown
+    PRIORITY_HIGH -> Icons.Default.KeyboardDoubleArrowUp; PRIORITY_MEDIUM -> Icons.Default.Remove; PRIORITY_LOW -> Icons.Default.KeyboardArrowDown
     else -> Icons.AutoMirrored.Filled.HelpOutline
 }
+
+/** De drie prioriteiten, hoog eerst. */
+private val PRIORITIES = listOf(PRIORITY_HIGH, PRIORITY_MEDIUM, PRIORITY_LOW)
 
 /** Prioriteit als icoon met kort woord in de prioriteitskleur. */
 @Composable
@@ -361,7 +366,7 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             if (t.lat != null && t.lon != null) LocationActions(nav, t.lat!!, t.lon!!, address?.label ?: t.title)
         }
         Column(Modifier.weight(1f).padding(horizontal = 16.dp).verticalScrollable()) {
-            Text(t.title, style = MaterialTheme.typography.titleLarge)
+            Text(person?.let { t.title.removeSuffix(" — ${it.name}") } ?: t.title, style = MaterialTheme.typography.titleLarge)
             if (t.description.isNotBlank() || isAdmin) {
                 Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(12.dp)) {
@@ -387,52 +392,40 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                 else "Nog beoordelen – de coordinator kiest eerst een prioriteit.",
                 NoticeKind.WARNING, Modifier.padding(vertical = 8.dp),
             )
-            // De coordinator kan een taak altijd bewerken, ook als hij klaar is (heropenen via de status).
+            // Vaste kopjes in vaste volgorde: status, voor wie of waar, wie het doet, bericht, geschiedenis.
+            // De coordinator kan een taak altijd bewerken, ook als hij klaar is (heropenen via de status); de keuzelijsten
+            // hebben elk een eigen kopje.
             if (isAdmin) {
                 TaskProperties(repo, state, t, onComplete = { dialog = "complete" })
             } else {
+                SectionTitle("Status en prioriteit")
                 InfoRow("Status", Labels.taskStatus(t.status))
                 InfoRow("Prioriteit", Labels.priority(t.priority))
-                InfoRow("Hulpverleners", "${t.helpers.size}/${t.maxHelpers}")
-            }
-            if (t.helpers.isNotEmpty()) Hint("Aangemeld: " + t.helpers.joinToString { state.memberName(it) })
-            address?.let { a ->
-                // Bij "status opnemen" pas openen als de taak op jouw naam staat, zodat de taaklimiet niet omzeild wordt.
-                val locked = t.id == Projector.statusTaskId(a.key) && !joined
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { InfoRow("Adres", a.label) }
-                    if (locked) InfoButton("Adres opnemen", "Tik eerst op \"Ik doe dit\"; daarna kun je het adres opnemen.")
-                }
-                if (!locked) OutlinedButton(onClick = { nav.go(Screen.AddressDetail(a.key)) }, modifier = Modifier.fillMaxWidth()) { Text("Naar het adres") }
             }
             person?.let { p ->
-                InfoRow("Voor", "${p.name} · ${whereaboutsText(state, p.whereabouts)}")
-                TextButton(onClick = { nav.go(Screen.PersonDetail(p.id)) }) { Text("Persoon openen") }
+                // "Hulpvraag van", niet "Voor": anders lijkt het alsof de taak aan deze persoon is gegeven.
+                SectionTitle("Hulpvraag van")
+                LinkText(p.name) { nav.go(Screen.PersonDetail(p.id)) }
+                Hint("Waar is ${p.givenName.ifBlank { p.name }} nu? ${whereaboutsText(state, p.whereabouts)}")
             }
-            InfoRow("Aangemaakt", "${timeText(t.createdAt.wall)} door ${state.memberName(t.createdBy)}")
-            t.completedAt?.let { InfoRow("Afgerond", "${timeText(it.wall)} door ${state.memberName(t.completedBy)}") }
-            if (t.completionNote.isNotBlank()) InfoRow("Opmerking", t.completionNote)
+            address?.let { a ->
+                SectionTitle("Adres")
+                // Bij "status opnemen" pas openen als de taak op jouw naam staat, zodat de taaklimiet niet omzeild wordt.
+                if (t.id == Projector.statusTaskId(a.key) && !joined) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(a.label, style = MaterialTheme.typography.bodyLarge)
+                    InfoButton("Adres opnemen", "Tik eerst op \"Ik doe dit\"; daarna kun je het adres opnemen.")
+                } else LinkText(a.label) { nav.go(Screen.AddressDetail(a.key)) }
+            }
 
+            SectionTitle("Hulpverleners (${t.helpers.size}/${t.maxHelpers})")
+            if (t.helpers.isEmpty()) Hint("Nog niemand.")
+            t.helpers.forEach { Text(state.memberName(it) + if (it == me) " (jij)" else "", style = MaterialTheme.typography.bodyLarge) }
+            if (isAdmin && t.status != TaskStatus.DONE) AssignHelpers(repo, state, t)
             if (!joined && !canJoin && t.status != TaskStatus.DONE && t.status != TaskStatus.NEW) {
                 Notice(
                     if (myLoad >= limit) "Je hebt al $limit taken. Rond eerst een taak af." else "Deze taak heeft al genoeg mensen.",
                     NoticeKind.WARNING, Modifier.padding(vertical = 8.dp),
                 )
-            }
-
-            if (t.statusRequests.isNotEmpty() && isAdmin) {
-                SectionTitle("Gevraagd hoe het gaat")
-                t.statusRequests.asReversed().forEach { r ->
-                    Text("${timeText(r.at.wall)} door ${state.memberName(r.by)}", style = MaterialTheme.typography.labelMedium)
-                    r.recipients.forEach { m ->
-                        val d = when (r.deliveryOf(m)) {
-                            StatusRequest.Delivery.NOT_RECEIVED -> "nog niet ontvangen"
-                            StatusRequest.Delivery.RECEIVED -> "ontvangen"
-                            StatusRequest.Delivery.ANSWERED -> "beantwoord"
-                        }
-                        Text("  ${state.memberName(m)} — $d")
-                    }
-                }
             }
 
             if (joined || isAdmin) {
@@ -443,15 +436,8 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                     Button(onClick = ::post, enabled = draft) { Text("Plaatsen") }
                 }
             }
-            SectionTitle("Berichten (${t.updates.size})")
-            t.updates.asReversed().forEach { u ->
-                Column(Modifier.padding(vertical = 6.dp)) {
-                    Text(u.text)
-                    u.photo?.let { p -> BlobImage(repo, p.preview, Modifier.size(120.dp).clickable { nav.go(Screen.PhotoView(p, t.title)) }) }
-                    Hint("${timeText(u.at.wall)} · ${state.memberName(u.by)}")
-                }
-                HorizontalDivider()
-            }
+            SectionTitle("Geschiedenis")
+            TaskHistory(repo, state, t, nav)
             VSpace(24.dp)
         }
         // Bij takenlimiet of volle taak grijs in plaats van verborgen, met uitleg in de inhoud.
@@ -528,7 +514,7 @@ private fun TaskProperties(repo: Repository, state: CommunityState, t: Task, onC
         "Status", statuses, t.status,
         {
             when {
-                t.status == TaskStatus.NEW && it == TaskStatus.OPEN -> "Open (${Labels.priority(3)})"
+                t.status == TaskStatus.NEW && it == TaskStatus.OPEN -> "Open (${Labels.priority(PRIORITY_MEDIUM)})"
                 t.status == TaskStatus.DONE && it == TaskStatus.OPEN -> "Heropenen"
                 else -> Labels.taskStatus(it)
             }
@@ -538,28 +524,31 @@ private fun TaskProperties(repo: Repository, state: CommunityState, t: Task, onC
         when {
             s == t.status -> Unit
             t.status == TaskStatus.DONE -> feedback.pending("✓ Taak heropend: ${t.title}", listOf(TaskReopened(t.id)))
-            s == TaskStatus.OPEN -> repo.emit(TaskTriaged(t.id, 3, t.maxHelpers))
+            s == TaskStatus.OPEN -> repo.emit(TaskTriaged(t.id, PRIORITY_MEDIUM, t.maxHelpers))
             s == TaskStatus.DONE -> onComplete()
         }
     }
     // Terugzetten kan alleen naar een eerdere prioriteit; een verzoek kan niet terug naar "geen prioriteit".
     val revert = t.priority?.let { TaskTriaged(t.id, it, t.maxHelpers) }
-    PropertyDropdown("Prioriteit", (1..5).toList(), t.priority, { Labels.priority(it) }, ::priorityColor, placeholder = "Kies een prioriteit") { p ->
+    PropertyDropdown("Prioriteit", PRIORITIES, t.priority, { Labels.priority(it) }, ::priorityColor, placeholder = "Kies een prioriteit") { p ->
         if (p != t.priority) feedback.revertible("✓ Prioriteit: ${Labels.priority(p)}", TaskTriaged(t.id, p, t.maxHelpers), revert)
     }
     val outline = MaterialTheme.colorScheme.outline
     PropertyDropdown(
-        "Maximaal aantal hulpverleners (${t.helpers.size} aangemeld)",
+        "Maximaal aantal hulpverleners",
         ((1..MAX_HELPERS_CHOICE) + t.maxHelpers).distinct().sorted(), t.maxHelpers.takeIf { t.priority != null },
         { "$it" }, { outline }, enabled = t.priority != null, placeholder = "Kies eerst een prioriteit",
     ) { n -> t.priority?.let { if (n != t.maxHelpers) feedback.revertible("✓ Maximaal $n hulpverleners", TaskTriaged(t.id, it, n), revert) } }
+}
+
+/** Toewijzen voor de coordinator, ingeklapt: hulpverleners pakken taken zelf op, toewijzen is zelden nodig. */
+@Composable
+private fun AssignHelpers(repo: Repository, state: CommunityState, t: Task) {
+    val feedback = LocalFeedback.current
     val limit = state.settings.taskLimit
-    // Ingeklapt: hulpverleners pakken taken zelf op, toewijzen is niet nodig. Een afgeronde taak eerst heropenen.
-    if (t.status == TaskStatus.DONE) return
     val me = repo.me
     var assigning by rememberSaveable(t.id) { mutableStateOf(false) }
-    val who = if (t.helpers.isEmpty()) "niemand" else t.helpers.joinToString { state.memberName(it) }
-    Collapsible("Wie doet dit? ($who)", assigning, { assigning = !assigning }) {
+    Collapsible("Toewijzen of van de taak halen", assigning, { assigning = !assigning }) {
         // Meerkeuzelijst: aanvinken wijst toe, uitvinken haalt iemand (ook jezelf) van de taak.
         Column {
             state.activeMembers.sortedBy { it.name }.forEach { m ->
@@ -588,12 +577,64 @@ private fun TaskProperties(repo: Repository, state: CommunityState, t: Task, onC
     }
 }
 
+/**
+ * Geschiedenis van een taak, nieuwste eerst: aangemaakt, wat er met de taak gebeurde (uit het logboek), berichten en
+ * "gevraagd hoe het gaat" met per hulpverlener of het aankwam.
+ */
+@Composable
+private fun TaskHistory(repo: Repository, state: CommunityState, t: Task, nav: Nav) {
+    val entries = buildList<Pair<Hlc, @Composable () -> Unit>> {
+        val created = if (t.kind == TaskKind.NEED) "vroeg om hulp" else "maakte de taak aan"
+        add(t.createdAt to { HistoryLine("${state.memberName(t.createdBy)} $created", t.createdAt) })
+        state.activity.filter { it.taskId == t.id && it.taskNote != null }.forEach { a ->
+            add(a.at to { HistoryLine("${state.memberName(a.author)} ${a.taskNote}", a.at) })
+        }
+        t.updates.forEach { u ->
+            add(u.at to {
+                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(state.memberName(u.by), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        if (u.text.isNotBlank()) Text(u.text, style = MaterialTheme.typography.bodyLarge)
+                        u.photo?.let { p -> BlobImage(repo, p.preview, Modifier.size(120.dp).clickable { nav.go(Screen.PhotoView(p, t.title)) }) }
+                        Hint(timeText(u.at.wall))
+                    }
+                }
+            })
+        }
+        t.statusRequests.forEach { r ->
+            add(r.at to {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    Text("${state.memberName(r.by)} vroeg hoe het gaat", style = MaterialTheme.typography.bodyLarge)
+                    r.recipients.forEach { m ->
+                        val d = when (r.deliveryOf(m)) {
+                            StatusRequest.Delivery.NOT_RECEIVED -> "nog niet ontvangen"
+                            StatusRequest.Delivery.RECEIVED -> "ontvangen, nog geen bericht"
+                            StatusRequest.Delivery.ANSWERED -> "bericht geplaatst"
+                        }
+                        Text("${state.memberName(m)}: $d", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Hint(timeText(r.at.wall))
+                }
+            })
+        }
+    }.sortedByDescending { it.first }
+    entries.forEach { it.second() }
+}
+
+@Composable
+private fun HistoryLine(text: String, at: Hlc) {
+    Column(Modifier.padding(vertical = 6.dp)) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+        Hint(timeText(at.wall))
+    }
+}
+
 /** Gemeenschapstaak aanmaken door de coordinator (spec task-coordination "Taakbronnen"). */
 @Composable
 fun TaskNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
-    var priority by rememberSaveable { mutableIntStateOf(3) }
+    var priority by rememberSaveable { mutableIntStateOf(PRIORITY_MEDIUM) }
     var maxHelpers by rememberSaveable { mutableIntStateOf(DEFAULT_MAX_HELPERS) }
     val outline = MaterialTheme.colorScheme.outline
     Column(Modifier.fillMaxSize()) {
@@ -602,7 +643,7 @@ fun TaskNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?) {
             OutlinedTextField(title, { title = it }, label = { Text("Titel") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(description, { description = it }, label = { Text("Omschrijving") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             if (lat != null && lon != null) Hint("Locatie: %.5f, %.5f".format(lat, lon))
-            PropertyDropdown("Prioriteit", (1..5).toList(), priority, { Labels.priority(it) }, ::priorityColor) { priority = it }
+            PropertyDropdown("Prioriteit", PRIORITIES, priority, { Labels.priority(it) }, ::priorityColor) { priority = it }
             PropertyDropdown("Maximaal aantal hulpverleners", (1..MAX_HELPERS_CHOICE).toList(), maxHelpers, { "$it" }, { outline }) { maxHelpers = it }
             Button(
                 onClick = {

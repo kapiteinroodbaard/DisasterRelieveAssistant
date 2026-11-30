@@ -22,8 +22,8 @@ android {
         targetSdk = 36
         // Semantic versioning (zie CLAUDE.md "Versiebeheer"). Bump bij ELKE build.
         // versionCode = MAJOR*10000 + MINOR*100 + PATCH, strikt oplopend (F-Droid).
-        versionCode = 22200
-        versionName = "2.22.0"
+        versionCode = 22300
+        versionName = "2.23.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

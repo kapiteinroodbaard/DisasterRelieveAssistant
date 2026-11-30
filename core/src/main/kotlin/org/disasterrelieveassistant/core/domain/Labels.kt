@@ -70,18 +70,16 @@ object Labels {
 
     fun taskKind(k: TaskKind) = when (k) {
         TaskKind.STATUS_CHECK -> "Status opnemen"
-        TaskKind.NEED -> "Behoefte"
+        TaskKind.NEED -> "Hulpvraag"
         TaskKind.COMMUNITY -> "Taak"
     }
 
     fun priority(p: Int?) = when (p) {
         null -> "Geen prioriteit"
-        // Woorden zonder code "P1" (spec task-coordination "Prioriteit en maximum aantal hulpverleners").
-        1 -> "Levensbedreigend"
-        2 -> "Hoog"
-        3 -> "Gemiddeld"
-        4 -> "Laag"
-        else -> "Zeer laag"
+        // Drie niveaus, woorden zonder code "P1" (spec task-coordination "Prioriteit en maximum aantal hulpverleners").
+        PRIORITY_HIGH -> "Hoog"
+        PRIORITY_MEDIUM -> "Gemiddeld"
+        else -> "Laag"
     }
 }
 

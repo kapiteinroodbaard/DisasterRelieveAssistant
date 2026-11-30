@@ -194,12 +194,12 @@ class PeopleTest {
         val id = Projector.statusTaskId(kerkstraat.key)
         var t = state().tasks[id]!!
         assertEquals(TaskStatus.OPEN, t.status)
-        assertEquals(2, t.priority)
+        assertEquals(1, t.priority)
         assertEquals(1, t.maxHelpers)
         assertEquals(t.createdAt, t.openSince)
-        emit(admin, org.disasterrelieveassistant.core.event.TaskTriaged(id, 4, 2))
+        emit(admin, org.disasterrelieveassistant.core.event.TaskTriaged(id, 3, 2))
         t = state().tasks[id]!!
-        assertEquals(4, t.priority)
+        assertEquals(3, t.priority)
         assertEquals(2, t.maxHelpers)
         assertTrue(state().activity.any { it.text.startsWith("wijzigde de prioriteit naar") })
         emit(kees, PersonContact("piet", ContactKind.SEEN))
@@ -208,7 +208,7 @@ class PeopleTest {
         emit(jan, PersonAdded("tom", "Tom", "Jansen", 3, address = kerkstraat))
         t = state().tasks[id]!!
         assertEquals(TaskStatus.OPEN, t.status)
-        assertEquals(4, t.priority)
+        assertEquals(3, t.priority)
         assertEquals(state().people["tom"]!!.createdAt, t.openSince)
     }
 

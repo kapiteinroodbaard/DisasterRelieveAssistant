@@ -171,14 +171,14 @@ class ScreenshotTest {
         from(lisa, PersonHealthSet("lisa", Health.HEALTHY)); from(thomas, PersonHealthSet("thomas", Health.HEALTHY))
 
         repo.emit(TaskTriaged(Projector.needTaskId("n-willem"), 1, 2)); from(thomas, TaskJoined(Projector.needTaskId("n-willem")))
-        repo.emit(TaskTriaged(Projector.needTaskId("n-ria"), 2, 1)); from(lisa, TaskJoined(Projector.needTaskId("n-ria")))
-        repo.emit(TaskTriaged(Projector.needTaskId("n-joke"), 2, 2))
+        repo.emit(TaskTriaged(Projector.needTaskId("n-ria"), 1, 1)); from(lisa, TaskJoined(Projector.needTaskId("n-ria")))
+        repo.emit(TaskTriaged(Projector.needTaskId("n-joke"), 1, 2))
         repo.emit(TaskCreated("aggregaat", "Aggregaat aansluiten in de kerk", "Licht, laadpunt en router op het aggregaat van Pieter."))
-        repo.emit(TaskTriaged("aggregaat", 2, 2)); from(kees, TaskJoined("aggregaat"))
+        repo.emit(TaskTriaged("aggregaat", 1, 2)); from(kees, TaskJoined("aggregaat"))
         repo.emit(TaskCreated("water", "Waterzakken vullen", "300 liter, keukenkraan in de kerk."))
-        repo.emit(TaskTriaged("water", 3, 2)); repo.emit(TaskJoined("water"))
+        repo.emit(TaskTriaged("water", 2, 2)); repo.emit(TaskJoined("water"))
         repo.emit(TaskCreated("powerbanks", "Powerbanks verzamelen", "Voor wie geen stroom meer heeft."))
-        repo.emit(TaskTriaged("powerbanks", 3, 2))
+        repo.emit(TaskTriaged("powerbanks", 2, 2))
 
         repo.emit(
             AnnouncementPosted(

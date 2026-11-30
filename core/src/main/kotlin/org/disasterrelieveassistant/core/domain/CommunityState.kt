@@ -323,6 +323,8 @@ data class Activity(
     val personId: String? = null,
     val addressKey: String? = null,
     val markerId: String? = null,
+    /** Korte regel voor de geschiedenis van de taak ([taskId]), zonder de titel: "nam de taak op zich". */
+    val taskNote: String? = null,
 )
 
 data class MapPackage(val event: MapPackagePublished, val publishedBy: String, val superseded: Boolean) {
@@ -337,5 +339,10 @@ const val DEFAULT_MAX_HELPERS = 2
 /** Na zoveel minuten zonder nieuws vraagt de app de hulpverleners van een bezige taak hoe het gaat. */
 const val TASK_QUIET_MINUTES = 60
 /** "Status opnemen" is direct op te pakken, zonder triage door de coordinator (design D5). */
-const val STATUS_CHECK_PRIORITY = 2
+/** Prioriteiten: 1 hoog, 2 gemiddeld, 3 laag (lager getal gaat voor). */
+const val PRIORITY_HIGH = 1
+const val PRIORITY_MEDIUM = 2
+const val PRIORITY_LOW = 3
+
+const val STATUS_CHECK_PRIORITY = PRIORITY_HIGH
 const val STATUS_CHECK_MAX_HELPERS = 1

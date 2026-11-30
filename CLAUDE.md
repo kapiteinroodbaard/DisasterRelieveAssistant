@@ -61,8 +61,8 @@ DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uits
   alleen in kleur (`severityIcon`, `PriorityBadge`); hoogstens één blokkerende dialoog (`AppRoot`).
   Uitleg bij het eerste bezoek aan Nu/Taken/Mensen: `ui/Tutorial.kt` (stappen in `Tutorials`, doelen met
   `Modifier.tutorialTarget(id)`, coordinators een eigen uitgebreide set); gezien per telefoon in `Settings.tutorialsSeen`.
-- **Taken**: status is afgeleid (verzoek = nog geen prioriteit, open, in uitvoering, afgerond). "Status opnemen" krijgt in
-  de projector standaard P2 en 1 hulpverlener, behoeften en gemeenschapstaken beginnen als verzoek. De takenlimiet
+- **Taken**: drie prioriteiten (`PRIORITY_HIGH/MEDIUM/LOW` = 1/2/3); status is afgeleid (verzoek = nog geen prioriteit, open, in uitvoering, afgerond). "Status opnemen" krijgt in
+  de projector standaard prioriteit hoog en 1 hulpverlener, behoeften en gemeenschapstaken beginnen als verzoek. De takenlimiet
   (max. taken tegelijk per hulpverlener) is een gemeenschapsinstelling (`task_limit_set`, `Settings.taskLimit`, default 2).
 - **Weer**: Open-Meteo plus de MeteoAlarm-feed van het land dat de coordinator kiest (`community_settings`). Land- en
   regiolijst zitten offline in `assets/weather/regions.json` (`scripts/gen_meteo_regions.py` uit de MeteoAlarm-geocodes);
