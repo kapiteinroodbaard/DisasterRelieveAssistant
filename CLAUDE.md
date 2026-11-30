@@ -137,7 +137,8 @@ scripts/release.sh patch   # of minor / major
 - Store-teksten, icoon en screenshots staan in `fastlane/metadata/android/` (nl-NL en en-US). Per uitgebrachte versie
   een `changelogs/<versionCode>.txt` (max. 500 tekens) in beide talen.
 - Uitbrengen: `scripts/release.sh <soort>`, changelogs schrijven, committen, dan `scripts/publish.sh` (tag, push,
-  GitHub-release met de APK).
+  GitHub-release met de APK). `publish.sh` werkt ook `fdroid/org.disasterrelieveassistant.yml` bij (versie en getagde
+  commit) en commit dat; die yml niet met de hand bijwerken.
 - Screenshots opnieuw maken: emulator (Pixel 7, 1080x2400) met internet starten en `scripts/screenshots.sh` draaien
   (`ScreenshotTest` vult een verzonnen gemeenschap; wist de app-data).
 

@@ -9,9 +9,9 @@ indienen kan vanaf eind januari 2027.
 
 ## Voor het indienen
 
-1. Laatste release uitbrengen en publiceren (`scripts/release.sh`, changelogs, commit, `scripts/publish.sh`).
-2. In de yml `versionName`, `versionCode`, `commit` (volledige hash van de getagde commit), `CurrentVersion` en
-   `CurrentVersionCode` bijwerken.
+Laatste release uitbrengen en publiceren (`scripts/release.sh`, changelogs, commit, `scripts/publish.sh`).
+`publish.sh` zet versie, versionCode en de getagde commit vanzelf in de yml (`scripts/fdroid_metadata.py`) en commit
+dat. Na opname in F-Droid is dit bestand niet meer nodig: F-Droid ziet nieuwe tags zelf (`AutoUpdateMode`).
 
 ## Indienen
 
