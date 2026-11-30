@@ -260,7 +260,7 @@ fun TaskRow(
     ) { ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { PriorityBadge(t.priority) },
-        headlineContent = { Text(t.title, maxLines = 2) },
+        headlineContent = { Text(t.title, fontWeight = FontWeight.Bold, maxLines = 2) },
         supportingContent = {
             Column {
                 Text(
@@ -404,10 +404,19 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             if (t.completionNote.isNotBlank()) InfoRow("Opmerking", t.completionNote)
 
             if (isAdmin && t.status != TaskStatus.DONE && t.helpers.isNotEmpty()) {
-                OutlinedButton(onClick = {
-                    repo.emit(StatusRequested(t.id, newId()))
-                    feedback.show("✓ Gevraagd hoe het gaat")
-                }, modifier = Modifier.padding(vertical = 8.dp)) { Text("Vragen hoe het gaat") }
+                // Vraagt de hulpverleners die aan deze taak werken (niet de persoon zelf) om een bericht over de voortgang.
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+                    OutlinedButton(onClick = {
+                        repo.emit(StatusRequested(t.id, newId()))
+                        feedback.show("✓ Gevraagd aan ${t.helpers.joinToString { state.memberName(it) }}")
+                    }) { Text("Hulpverleners vragen hoe het gaat") }
+                    InfoButton(
+                        "Hulpverleners vragen hoe het gaat",
+                        "De hulpverleners die aan deze taak werken (${t.helpers.joinToString { state.memberName(it) }}) krijgen een melding " +
+                            "op hun telefoon met de vraag een bericht te plaatsen over hoe het met de taak gaat. De persoon of het adres " +
+                            "van de taak krijgt niets. Hieronder zie je wie de vraag al ontvangen heeft.",
+                    )
+                }
             }
             if (!joined && !canJoin && t.status != TaskStatus.DONE && t.status != TaskStatus.NEW) {
                 Notice(

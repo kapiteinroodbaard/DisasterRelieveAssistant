@@ -64,13 +64,11 @@ import org.disasterrelieveassistant.ui.map.MapTab
 import org.disasterrelieveassistant.ui.map.MapPackagesScreen
 import org.disasterrelieveassistant.ui.map.MarkerDetailScreen
 import org.disasterrelieveassistant.ui.map.MarkerNewScreen
-import kotlinx.coroutines.delay
 
 @Composable
 fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     // Aanzetten door de gebruiker heft bewust offline op; de start bij het openen van de app respecteert het.
     val turnOn = remember(requestPermissions) { { repo.settings.update { it.copy(sharingOff = false) }; requestPermissions() } }
-    val sharingOff = repo.settings.flow.collectAsState().value.sharingOff
     // Per scherm in de stack eigen bewaarde state (scrollpositie, invoer), ook als er een scherm bovenop komt.
     val holder = rememberSaveableStateHolder()
     // Hier lezen (niet alleen binnen de content-lambda's hieronder), zodat AppRoot bij elke schermwissel opnieuw
@@ -79,20 +77,10 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     val scope = rememberCoroutineScope()
     val feedback = remember { Feedback(repo, SnackbarHostState(), scope) }
     val issues = rememberPhoneIssues()
-    val running by DeploymentService.running.collectAsState()
-    // Pas na een paar seconden tonen: bij het opstarten draait de dienst nog even niet.
-    var stoppedLong by remember { mutableStateOf(false) }
-    LaunchedEffect(running) { stoppedLong = false; if (!running) { delay(4_000); stoppedLong = true } }
     CompositionLocalProvider(LocalFeedback provides feedback) {
         Column(Modifier.fillMaxSize()) {
             // Niet-blokkerende statusbalken boven elk scherm (spec peer-sync, design D8).
-            // Bewust offline is alleen op Nu te zien en te wijzigen; deze balk is voor onverwacht stoppen (op Nu staat
-            // dan al een rode melding).
-            val onNow = nav.current == Screen.Main && nav.tab == Tab.NOW
-            if (stoppedLong && !sharingOff && !onNow) StatusBanner(
-                "Delen met anderen staat uit", MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError,
-                action = "Aanzetten", onClick = turnOn,
-            )
+            // Delen met anderen uit staat als probleem in de telefoonbalk (zoals Bluetooth uit).
             if (nav.current != Screen.PhoneCheck) PhoneCheckBanner(issues) { nav.go(Screen.PhoneCheck) }
             Box(Modifier.weight(1f)) {
                 holder.SaveableStateProvider(screenKey) { Screens(repo, nav, turnOn) }
@@ -138,7 +126,7 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         Screen.ContactImport -> ContactImportScreen(repo, nav)
         Screen.ShareApp -> ShareAppScreen(nav)
         Screen.Settings -> SettingsScreen(repo, nav)
-        Screen.PhoneCheck -> PhoneCheckScreen(nav)
+        Screen.PhoneCheck -> PhoneCheckScreen(nav, requestPermissions)
         Screen.Community -> CommunityScreen(repo, nav)
         Screen.Help -> HelpScreen(nav)
         Screen.About -> AboutScreen(repo, nav)

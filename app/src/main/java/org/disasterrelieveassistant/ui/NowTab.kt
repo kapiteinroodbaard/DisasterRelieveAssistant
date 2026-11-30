@@ -26,7 +26,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import org.disasterrelieveassistant.core.domain.TaskStatus
 import org.disasterrelieveassistant.core.event.ContactKind
 import org.disasterrelieveassistant.core.event.Health
@@ -50,7 +48,7 @@ import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
 
 /**
- * Startscherm "Nu" (spec app-usability "Startscherm Nu"): rode melding als delen uit staat, lokale weerswaarschuwingen, wat de coordinator moet
+ * Startscherm "Nu" (spec app-usability "Startscherm Nu"): lokale weerswaarschuwingen, wat de coordinator moet
  * beoordelen, een melding als de gebruiker de enige coordinator is, mijn lopende taken met "Klaar", mijn eigen status en
  * onderaan de schakelaar voor delen met anderen.
  */
@@ -75,11 +73,6 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier)
         val running by DeploymentService.running.collectAsState()
-        val sharingOff = repo.settings.flow.collectAsState().value.sharingOff
-        // Bij het openen van de app draait de dienst nog even niet; dan niet meteen rood.
-        var stoppedLong by remember { mutableStateOf(false) }
-        LaunchedEffect(running) { stoppedLong = false; if (!running) { delay(4_000); stoppedLong = true } }
-        if (!running && (sharingOff || stoppedLong)) Notice("Delen met anderen staat uit: je deelt geen gegevens en geen locatie. Zet het onderaan weer aan.", NoticeKind.ERROR)
         warnings.forEach { wa ->
             Card(
                 Modifier.fillMaxWidth().clickable { nav.go(Screen.Weather) },
@@ -104,12 +97,9 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
         }
 
         if (isAdmin && requests > 0) {
-            Card(
-                Modifier.fillMaxWidth().clickable { nav.selectTab(Tab.TASKS) },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-            ) {
+            Card(Modifier.fillMaxWidth().clickable { nav.selectTab(Tab.TASKS) }) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("$requests ${if (requests == 1) "taak" else "taken"} beoordelen", style = MaterialTheme.typography.titleMedium)
+                    Text("$requests ${if (requests == 1) "taak" else "taken"} beoordelen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Kies een prioriteit, dan kunnen hulpverleners ze oppakken.", style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -117,14 +107,14 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
 
         Text("Mijn taken", style = MaterialTheme.typography.titleLarge)
         if (mine.isEmpty()) {
-            Notice("Je hebt geen taak.")
+            Card(Modifier.fillMaxWidth()) { Text("Je hebt geen taak.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(14.dp)) }
         }
         mine.forEach { t ->
             Card(Modifier.fillMaxWidth().clickable { nav.go(Screen.TaskDetail(t.id)) }) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PriorityBadge(t.priority)
-                        Text(t.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(t.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     }
                     Button(onClick = { completing = t.id }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text("Klaar", style = MaterialTheme.typography.titleMedium)
@@ -135,7 +125,7 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
 
         Text("Mijn status", style = MaterialTheme.typography.titleLarge)
         val person = state.personOf(me)
-        if (person == null) SelfCheckCard(repo, null, nav)
+        if (person == null) SelfCheckCard(repo, null, nav, Modifier)
         else {
             // De grote knoppen alleen als er om een melding gevraagd wordt (eigen melding verouderd) of als de
             // gebruiker zelf uitklapt; na antwoorden klapt het weer in.
@@ -182,12 +172,7 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
 @Composable
 private fun SharingCard(running: Boolean, turnOn: () -> Unit) {
     val context = LocalContext.current
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (running) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
-        ),
-    ) {
+    Card(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (running) Icons.Default.Sync else Icons.Default.SyncDisabled, null)
             Spacer(Modifier.width(12.dp))

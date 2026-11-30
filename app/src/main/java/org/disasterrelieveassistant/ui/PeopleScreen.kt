@@ -32,6 +32,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -125,7 +127,7 @@ fun PeopleFilterPanel(state: CommunityState) {
             NeedCategory.entries.forEach { c -> FilterChip(f.need == c, { set(f.copy(need = if (f.need == c) null else c)) }, { Text(Labels.need(c)) }) }
         }
         ChipRow {
-            Text("Groep", style = MaterialTheme.typography.labelMedium)
+            Heading("Groep")
             state.people.values.map { it.group }.distinct().sorted().forEach { g ->
                 FilterChip(f.group == g, { set(f.copy(group = if (f.group == g) null else g)) }, { Text(if (g == Person.NO_GROUP) "Zonder groep" else "$g") })
             }
@@ -211,13 +213,13 @@ fun PeopleTab(repo: Repository, nav: Nav) {
 
 /** "Wie ben jij?" bovenaan Mensen zolang de gebruiker niet aan een persoon gekoppeld is (spec people "Zelfregistratie"). */
 @Composable
-fun SelfCheckCard(repo: Repository, mine: Person?, nav: Nav) {
+fun SelfCheckCard(repo: Repository, mine: Person?, nav: Nav, modifier: Modifier = Modifier.padding(12.dp)) {
     if (mine != null) return
     // Vóór de eerste synchronisatie is de lijst nog onvolledig: dan zou iemand zichzelf dubbel invoeren.
     val initialSync by repo.initialSyncPending.collectAsState()
-    Card(Modifier.fillMaxWidth().padding(12.dp).clickable(enabled = !initialSync) { nav.go(Screen.SelfSetup) }) {
-        Column(Modifier.padding(12.dp)) {
-            Text("Wie ben jij?", style = MaterialTheme.typography.titleMedium)
+    Card(modifier.fillMaxWidth().clickable(enabled = !initialSync) { nav.go(Screen.SelfSetup) }) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Wie ben jij?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Hint(
                 if (initialSync) "Kan zodra de gegevens binnen zijn; houd je telefoon bij die van een ander lid."
                 else "Zoek jezelf op of voer jezelf en je gezin in; dan kun je je eigen status doorgeven.",
@@ -261,11 +263,13 @@ fun SelfStatusGate(repo: Repository, nav: Nav): Boolean {
 
 @Composable
 fun PersonRow(state: CommunityState, p: Person, onClick: () -> Unit) {
-    ListItem(
+    // Elke persoon als tegel met afgeronde hoeken, net als de taken.
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) { ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { Icon(severityIcon(p.severity), null, Modifier.size(28.dp), tint = onBackground(severityColor(p.severity))) },
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(p.name, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                Text(p.name, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                 if (p.isHelper) HelperBadge()
             }
         },
@@ -281,8 +285,7 @@ fun PersonRow(state: CommunityState, p: Person, onClick: () -> Unit) {
             }
         },
         trailingContent = { Text(p.lastContact?.let { ago(it.at.wall) } ?: "geen contact", style = MaterialTheme.typography.labelSmall) },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+    ) }
 }
 
 /** Label "Hulpverlener" voor personen die zelf de app gebruiken. */
@@ -346,7 +349,7 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
         Column(Modifier.weight(1f).padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (self) Hint("Voornaam 1 ben jij. Voeg daaronder de gezinsleden toe die bij jou wonen.")
             if (saved > 0) Hint("$saved opgeslagen. Vul de volgende in.")
-            Text("Woonadres", style = MaterialTheme.typography.titleSmall)
+            Heading("Woonadres")
             when {
                 address != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(address!!.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -373,7 +376,7 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
                     label = { Text("Voornaam ${i + 1}") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Text("Groep", style = MaterialTheme.typography.titleSmall)
+            Heading("Groep")
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(group == Person.NO_GROUP, { group = Person.NO_GROUP; customGroup = "" }, { Text("geen") })
                 (1..12).forEach { g -> FilterChip(group == g, { group = g }, { Text("$g") }) }

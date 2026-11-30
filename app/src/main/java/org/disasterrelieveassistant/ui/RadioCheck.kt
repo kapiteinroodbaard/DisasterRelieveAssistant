@@ -20,6 +20,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.sync.DeploymentService
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
  */
 object RadioCheck {
     enum class Issue(val title: String, val text: String, val action: String) {
+        SHARING_OFF("Delen met anderen staat uit", "Je deelt geen gegevens en geen locatie met telefoons in de buurt.", "Aanzetten"),
         BLUETOOTH_OFF("Bluetooth staat uit", "Nodig om met telefoons in de buurt te delen.", "Bluetooth aanzetten"),
         WIFI_OFF("Wifi staat uit", "Zet wifi aan; een netwerk is niet nodig.", "Wifi aanzetten"),
         BLUETOOTH_TIMEOUT("Bluetooth gaat vanzelf uit", "Zet de optie uit die Bluetooth na een paar minuten uitzet (vaak bij Beveiliging of Bluetooth).", "Instellingen openen"),
@@ -69,7 +73,7 @@ object RadioCheck {
 
     /** Volgorde van belang in de checklist. */
     val ORDER = listOf(
-        Issue.BLUETOOTH_OFF, Issue.WIFI_OFF, Issue.LOCATION_OFF, Issue.LOCATION_DENIED,
+        Issue.SHARING_OFF, Issue.BLUETOOTH_OFF, Issue.WIFI_OFF, Issue.LOCATION_OFF, Issue.LOCATION_DENIED,
         Issue.BATTERY_OPTIMIZED, Issue.BACKGROUND_RESTRICTED, Issue.BLUETOOTH_TIMEOUT, Issue.WIFI_TIMEOUT,
     )
 
@@ -113,13 +117,23 @@ object RadioCheck {
         Issue.BATTERY_OPTIMIZED -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
         Issue.LOCATION_OFF -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
         Issue.LOCATION_DENIED, Issue.BACKGROUND_RESTRICTED -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+        Issue.SHARING_OFF -> error("aanzetten gaat via de app zelf")
     }
 }
 
-/** Problemen in volgorde van belang; ververst bij terugkeer in de app en elke 2 s zolang er problemen zijn. */
+/**
+ * Problemen in volgorde van belang; ververst bij terugkeer in de app en elke 2 s zolang er problemen zijn. Delen met
+ * anderen uit telt mee: bewust uitgezet meteen, onverwacht gestopt pas na een paar seconden (bij het openen van de app
+ * draait de dienst nog even niet).
+ */
 @Composable
 fun rememberPhoneIssues(): List<RadioCheck.Issue> {
     val context = LocalContext.current
+    val running by DeploymentService.running.collectAsState()
+    val sharingOff = Repository.get(context).settings.flow.collectAsState().value.sharingOff
+    var stoppedLong by remember { mutableStateOf(false) }
+    LaunchedEffect(running) { stoppedLong = false; if (!running) { delay(4_000); stoppedLong = true } }
+    val sharing = if (!running && (sharingOff || stoppedLong)) listOf(RadioCheck.Issue.SHARING_OFF) else emptyList()
     var issues by remember { mutableStateOf(emptyList<RadioCheck.Issue>()) }
     LifecycleResumeEffect(Unit) {
         issues = RadioCheck.issues(context).sortedBy { RadioCheck.ORDER.indexOf(it) }
@@ -132,7 +146,7 @@ fun rememberPhoneIssues(): List<RadioCheck.Issue> {
             issues = RadioCheck.issues(context).sortedBy { RadioCheck.ORDER.indexOf(it) }
         }
     }
-    return issues
+    return sharing + issues
 }
 
 /**
@@ -143,8 +157,9 @@ fun rememberPhoneIssues(): List<RadioCheck.Issue> {
 fun PhoneCheckBanner(issues: List<RadioCheck.Issue>, onOpen: () -> Unit) {
     if (issues.isEmpty()) return
     StatusBanner(
-        "Delen met telefoons in de buurt werkt niet goed – ${issues.size} ${if (issues.size == 1) "ding" else "dingen"} oplossen",
-        MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, onClick = onOpen,
+        if (issues == listOf(RadioCheck.Issue.SHARING_OFF)) "Delen met anderen staat uit"
+        else "Delen met telefoons in de buurt werkt niet goed – ${issues.size} ${if (issues.size == 1) "ding" else "dingen"} oplossen",
+        MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError, onClick = onOpen,
     )
 }
 
@@ -163,7 +178,7 @@ fun StatusBanner(text: String, bg: Color, fg: Color, action: String? = null, onC
 
 /** Checklist: per probleem één korte zin en één knop naar de juiste instelling, belangrijkste bovenaan. */
 @Composable
-fun PhoneCheckScreen(nav: Nav) {
+fun PhoneCheckScreen(nav: Nav, turnOn: () -> Unit) {
     val context = LocalContext.current
     val issues = rememberPhoneIssues()
     Column(Modifier.fillMaxSize()) {
@@ -179,6 +194,7 @@ fun PhoneCheckScreen(nav: Nav) {
                         Text(issue.title, style = MaterialTheme.typography.titleMedium)
                         Text(issue.text, style = MaterialTheme.typography.bodyMedium)
                         Button(onClick = {
+                            if (issue == RadioCheck.Issue.SHARING_OFF) { turnOn(); return@Button }
                             runCatching { context.startActivity(RadioCheck.fixIntent(context, issue)) }
                                 .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
                         }, modifier = Modifier.fillMaxWidth()) { Text(issue.action) }
