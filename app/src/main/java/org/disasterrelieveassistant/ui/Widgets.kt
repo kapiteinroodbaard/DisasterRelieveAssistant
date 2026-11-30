@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
@@ -33,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -150,11 +152,48 @@ fun <T> ChoiceGrid(
     }
 }
 
+/** "i"-knop achter een kopje: uitleg die niet altijd in beeld hoeft, in een dialoog. */
+@Composable
+fun InfoButton(title: String, text: String) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(Icons.Outlined.Info, "Uitleg: $title", tint = MaterialTheme.colorScheme.primary) }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = { Text(text, style = MaterialTheme.typography.bodyLarge) },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("Sluiten") } },
+    )
+}
+
+/**
+ * Eén instelling in een vast patroon (zoals op het scherm Gemeenschap): kopje (groter dan de waarde), optioneel een
+ * "i" met uitleg, de huidige waarde, eventuele extra inhoud en één knop om te wijzigen.
+ */
+@Composable
+fun SettingRow(
+    title: String,
+    value: String,
+    changeLabel: String = "Wijzigen",
+    info: String? = null,
+    extra: @Composable () -> Unit = {},
+    onChange: (() -> Unit)?,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            info?.let { InfoButton(title, it) }
+        }
+        if (value.isNotEmpty()) Text(value, style = MaterialTheme.typography.bodyLarge)
+        extra()
+        onChange?.let { OutlinedButton(onClick = it, modifier = Modifier.heightIn(min = 48.dp)) { Text(changeLabel) } }
+    }
+}
+
 /** Inklapbare sectie voor bijzaken onderaan een scherm. */
 @Composable
 fun Collapsible(title: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Inklappen" else "Uitklappen")
     }
     if (open) Column(Modifier.padding(bottom = 8.dp)) { content() }

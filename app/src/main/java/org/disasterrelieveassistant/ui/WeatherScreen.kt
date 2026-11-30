@@ -312,23 +312,16 @@ fun WeatherSummaryCard(repo: Repository, state: CommunityState, now: Long, onOpe
 }
 
 /**
- * Ingeklapt weer op de kaart: een knop met icoon en temperatuur; uitgeklapt het weerkaartje (tik opent het weerscherm).
+ * Weer op de kaart: een ronde knop met het weericoon onder de andere kaartknoppen; uitgeklapt toont de kaart het
+ * weerkaartje (tik daarop opent het weerscherm).
  */
 @Composable
-fun MapWeather(repo: Repository, state: CommunityState, now: Long, open: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun MapWeatherButton(state: CommunityState, now: Long, open: Boolean, onToggle: () -> Unit) {
     val h = state.weather?.let { w -> w.hours.lastOrNull { it.time <= now } ?: w.hours.firstOrNull() }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (open) Box(Modifier.widthIn(max = 340.dp)) { WeatherSummaryCard(repo, state, now, onOpen) }
-        androidx.compose.material3.Surface(
-            onClick = onToggle, shape = MaterialTheme.shapes.large, shadowElevation = 3.dp,
-            color = MaterialTheme.colorScheme.surface, modifier = Modifier.heightIn(min = 48.dp),
-        ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(weatherIcon(h?.weatherCode), null, Modifier.size(24.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(h?.temperature?.let { "%.0f °C".format(it) } ?: "Weer", style = MaterialTheme.typography.titleSmall)
-                Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, if (open) "Weer inklappen" else "Weer uitklappen")
-            }
-        }
+    androidx.compose.material3.SmallFloatingActionButton(
+        onClick = onToggle, modifier = Modifier.size(48.dp),
+        containerColor = if (open) MaterialTheme.colorScheme.primaryContainer else androidx.compose.material3.FloatingActionButtonDefaults.containerColor,
+    ) {
+        Icon(weatherIcon(h?.weatherCode), if (open) "Weer verbergen" else "Weer tonen")
     }
 }

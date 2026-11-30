@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,7 +90,8 @@ import org.disasterrelieveassistant.ui.SHELTER_KINDS
 import org.disasterrelieveassistant.ui.Nav
 import org.disasterrelieveassistant.ui.Notice
 import org.disasterrelieveassistant.ui.NoticeKind
-import org.disasterrelieveassistant.ui.MapWeather
+import org.disasterrelieveassistant.ui.MapWeatherButton
+import org.disasterrelieveassistant.ui.WeatherSummaryCard
 import org.disasterrelieveassistant.ui.Screen
 import org.disasterrelieveassistant.ui.rememberNow
 import org.disasterrelieveassistant.ui.ago
@@ -261,14 +263,15 @@ fun MapTab(repo: Repository, nav: Nav) {
                 onClick = { bubble = null },
             )
         }
-        MapWeather(
-            repo, state, rememberNow(), weatherOpen, { weatherOpen = !weatherOpen }, { nav.go(Screen.Weather) },
-            Modifier.align(Alignment.BottomStart).padding(16.dp).padding(end = 64.dp, bottom = 24.dp),
-        )
+        val now = rememberNow()
+        if (weatherOpen) Box(Modifier.align(Alignment.BottomStart).padding(16.dp).padding(end = 64.dp, bottom = 24.dp).widthIn(max = 340.dp)) {
+            WeatherSummaryCard(repo, state, now) { nav.go(Screen.Weather) }
+        }
         Column(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Legenda: wat de symbolen en kleuren betekenen (spec app-usability "Betekenis niet alleen in kleur").
             SmallFloatingActionButton(onClick = { legend = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Filled.HelpOutline, "Legenda") }
             SmallFloatingActionButton(onClick = { ctl.centerOnMe() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.MyLocation, "Mijn locatie") }
+            MapWeatherButton(state, now, weatherOpen) { weatherOpen = !weatherOpen }
         }
     }
     if (legend) MapLegendSheet { legend = false }

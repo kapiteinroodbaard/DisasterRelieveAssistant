@@ -98,8 +98,7 @@ fun MapPackagesScreen(repo: Repository, nav: Nav) {
                 }
             }
 
-            SectionTitle("Gebied downloaden (internet nodig)")
-            Hint("Doe dit vóór een ramp. Het pakket wordt daarna via wifi of Bluetooth met alle leden gedeeld.")
+            SectionTitle("Gebied downloaden (internet nodig)", info = "Doe dit vóór een ramp. Het pakket wordt daarna via wifi of Bluetooth met alle leden gedeeld.")
             OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Woerden") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(center, { center = it }, label = { Text("Middelpunt: breedte, lengte (leeg = mijn locatie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(radiusKm, { radiusKm = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Straal in km") }, singleLine = true, modifier = Modifier.fillMaxWidth())

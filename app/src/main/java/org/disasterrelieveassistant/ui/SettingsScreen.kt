@@ -39,13 +39,12 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Instellingen", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionTitle("Weergave")
+            SectionTitle("Weergave", info = "Donker spaart batterij op OLED-schermen en verblindt minder 's nachts. De kaart wisselt mee.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(ThemeMode.SYSTEM to "Zoals toestel", ThemeMode.LIGHT to "Licht", ThemeMode.DARK to "Donker").forEach { (mode, label) ->
                     FilterChip(s.theme == mode, onClick = { repo.settings.update { it.copy(theme = mode) } }, label = { Text(label) })
                 }
             }
-            Hint("Donker spaart batterij op OLED-schermen en verblindt minder 's nachts. De kaart wisselt mee.")
 
             LeaveZone(repo)
         }
@@ -57,7 +56,7 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
 private fun LeaveZone(repo: Repository) {
     var confirm by remember { mutableStateOf(false) }
     val error = MaterialTheme.colorScheme.error
-    SectionTitle("Gevarenzone")
+    SectionTitle("Gevarenzone", color = error)
     Card(
         Modifier.fillMaxWidth().border(1.dp, error, MaterialTheme.shapes.medium),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)),

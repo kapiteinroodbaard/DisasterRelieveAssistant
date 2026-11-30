@@ -118,9 +118,13 @@ fun openGeo(context: Context, lat: Double, lon: Double, label: String) {
     }
 }
 
+/** Kopje van een sectie, in dezelfde stijl als op het scherm Gemeenschap; met [info] een "i" voor uitleg. */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = modifier.padding(top = 16.dp, bottom = 4.dp))
+fun SectionTitle(text: String, modifier: Modifier = Modifier, info: String? = null, color: Color = MaterialTheme.colorScheme.primary) {
+    Row(modifier.padding(top = if (info == null) 16.dp else 8.dp, bottom = if (info == null) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = color)
+        info?.let { InfoButton(text, it) }
+    }
 }
 
 /** Kopje van een sectie, duidelijk groter dan de inhoud eronder. */
@@ -139,7 +143,7 @@ fun InfoRow(label: String, value: String) {
 
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 
 @Composable

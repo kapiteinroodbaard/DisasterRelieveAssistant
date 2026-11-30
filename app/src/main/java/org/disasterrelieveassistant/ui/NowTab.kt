@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import org.disasterrelieveassistant.core.domain.TaskStatus
 import org.disasterrelieveassistant.core.event.ContactKind
 import org.disasterrelieveassistant.core.event.Health
@@ -48,8 +50,9 @@ import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
 
 /**
- * Startscherm "Nu" (spec app-usability "Startscherm Nu"): delen met anderen aan/uit, lokale weerswaarschuwingen, wat de coordinator moet
- * beoordelen, een melding als de gebruiker de enige coordinator is, mijn lopende taken met "Klaar" en mijn eigen status.
+ * Startscherm "Nu" (spec app-usability "Startscherm Nu"): rode melding als delen uit staat, lokale weerswaarschuwingen, wat de coordinator moet
+ * beoordelen, een melding als de gebruiker de enige coordinator is, mijn lopende taken met "Klaar", mijn eigen status en
+ * onderaan de schakelaar voor delen met anderen.
  */
 @Composable
 fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
@@ -71,7 +74,12 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier)
-        SharingCard(turnOn)
+        val running by DeploymentService.running.collectAsState()
+        val sharingOff = repo.settings.flow.collectAsState().value.sharingOff
+        // Bij het openen van de app draait de dienst nog even niet; dan niet meteen rood.
+        var stoppedLong by remember { mutableStateOf(false) }
+        LaunchedEffect(running) { stoppedLong = false; if (!running) { delay(4_000); stoppedLong = true } }
+        if (!running && (sharingOff || stoppedLong)) Notice("Delen met anderen staat uit: je deelt geen gegevens en geen locatie. Zet het onderaan weer aan.", NoticeKind.ERROR)
         warnings.forEach { wa ->
             Card(
                 Modifier.fillMaxWidth().clickable { nav.go(Screen.Weather) },
@@ -152,6 +160,7 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
                 }
             }
         }
+        SharingCard(running, turnOn)
         VSpace(80.dp)
     }
 
@@ -171,26 +180,18 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
  * dezelfde dienst; het blijft uit tot de gebruiker het weer aanzet.
  */
 @Composable
-private fun SharingCard(turnOn: () -> Unit) {
+private fun SharingCard(running: Boolean, turnOn: () -> Unit) {
     val context = LocalContext.current
-    val running by DeploymentService.running.collectAsState()
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (running) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = if (running) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer,
         ),
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (running) Icons.Default.Sync else Icons.Default.SyncDisabled, null)
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(if (running) "Delen met anderen staat aan" else "Offline", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (running) "Je wisselt gegevens uit met telefoons in de buurt en deelt je locatie."
-                    else "Je deelt geen gegevens en geen locatie. Je wijzigingen blijven bewaard.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            Text(if (running) "Delen met anderen staat aan" else "Delen met anderen staat uit", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Switch(running, { on -> if (on) turnOn() else DeploymentService.Control(context).stop() })
         }
     }

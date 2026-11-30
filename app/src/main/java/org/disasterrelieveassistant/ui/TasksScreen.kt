@@ -47,6 +47,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -252,7 +253,12 @@ fun TaskRow(
 ) {
     val group = t.personId?.let { state.people[it]?.group }
         ?: t.addressKey?.let { state.addresses[it] }?.residents?.mapNotNull { state.people[it]?.group }?.distinct()?.singleOrNull()
-    ListItem(
+    // Elke taak als tegel met afgeronde hoeken.
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).alpha(if (dimmed) 0.6f else 1f),
+    ) { ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { PriorityBadge(t.priority) },
         headlineContent = { Text(t.title, maxLines = 2) },
         supportingContent = {
@@ -277,8 +283,7 @@ fun TaskRow(
                 }
             }
         },
-        modifier = Modifier.clickable(onClick = onClick).alpha(if (dimmed) 0.6f else 1f),
-    )
+    ) }
 }
 
 /** Toewijzing boven de takenlimiet: een taak teruggeven of de overschrijding accepteren. */
@@ -356,7 +361,7 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             if (t.description.isNotBlank() || isAdmin) {
                 Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Omschrijving", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Omschrijving", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         if (t.description.isNotBlank()) Text(t.description)
                         else Hint("Nog geen omschrijving. Leg uit wat er precies moet gebeuren.")
                         if (isAdmin) TextButton(onClick = { dialog = "description" }) { Text(if (t.description.isBlank()) "Omschrijving toevoegen" else "Omschrijving wijzigen") }
@@ -490,7 +495,7 @@ private fun <T> PropertyDropdown(
     enabled: Boolean = true, placeholder: String = "Kiezen", onPick: (T) -> Unit,
 ) {
     Column(Modifier.padding(vertical = 4.dp)) {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 6.dp))
         StatusDropdown(options, selected, label, color, Modifier.fillMaxWidth(), enabled, placeholder, onPick)
     }
 }

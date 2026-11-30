@@ -62,14 +62,15 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
                 return@Column
             }
             SettingRow("Naam", state.name ?: "–") { renaming = true }
-            SettingRow("Locatie", state.settings.location?.label ?: "Nog niet gekozen", extra = {
-                Notice("Het gebied van de offline kaart en het weerbericht.")
-            }) { nav.go(Screen.MapPackages) }
+            SettingRow("Locatie", state.settings.location?.label ?: "Nog niet gekozen", info = "Het gebied van de offline kaart en het weerbericht.") {
+                nav.go(Screen.MapPackages)
+            }
             HeadquartersSection(repo, state.settings.headquarters, nav)
             SettingRow("Weerswaarschuwingen", areaText(repo.warningArea(state))) { pickingRegion = true }
-            SettingRow("Taken tegelijk per hulpverlener", "${state.settings.taskLimit} taken tegelijk", extra = {
-                Notice("Zoveel taken pakt een hulpverlener hoogstens tegelijk op. Bij een lagere limiet blijft iedereen aangemeld.")
-            }) { pickingLimit = true }
+            SettingRow(
+                "Taken tegelijk per hulpverlener", "${state.settings.taskLimit} taken tegelijk",
+                info = "Zoveel taken pakt een hulpverlener hoogstens tegelijk op. Bij een lagere limiet blijft iedereen aangemeld.",
+            ) { pickingLimit = true }
             DangerZone(repo)
         }
     }
@@ -102,26 +103,6 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
             confirmButton = {},
             dismissButton = { TextButton(onClick = { pickingLimit = false }) { Text("Annuleren") } },
         )
-    }
-}
-
-/**
- * Eén instelling in een vast patroon: kopje (groter dan de waarde), de huidige waarde, eventuele uitleg en één knop
- * om te wijzigen.
- */
-@Composable
-private fun SettingRow(
-    title: String,
-    value: String,
-    changeLabel: String = "Wijzigen",
-    extra: @Composable () -> Unit = {},
-    onChange: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text(value, style = MaterialTheme.typography.bodyLarge)
-        extra()
-        OutlinedButton(onClick = onChange, modifier = Modifier.heightIn(min = 48.dp)) { Text(changeLabel) }
     }
 }
 

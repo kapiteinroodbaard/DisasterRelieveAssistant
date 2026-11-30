@@ -86,8 +86,10 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     CompositionLocalProvider(LocalFeedback provides feedback) {
         Column(Modifier.fillMaxSize()) {
             // Niet-blokkerende statusbalken boven elk scherm (spec peer-sync, design D8).
-            // Bewust offline is alleen op Nu te zien en te wijzigen; deze balk is voor onverwacht stoppen.
-            if (stoppedLong && !sharingOff) StatusBanner(
+            // Bewust offline is alleen op Nu te zien en te wijzigen; deze balk is voor onverwacht stoppen (op Nu staat
+            // dan al een rode melding).
+            val onNow = nav.current == Screen.Main && nav.tab == Tab.NOW
+            if (stoppedLong && !sharingOff && !onNow) StatusBanner(
                 "Delen met anderen staat uit", MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError,
                 action = "Aanzetten", onClick = turnOn,
             )
@@ -245,7 +247,7 @@ private fun MoreTab(nav: Nav, isAdmin: Boolean) {
         MoreItem("Hulpverleners", "Wie de app gebruikt: toelaten, coordinators", Icons.Default.Groups, Screen.Members),
         if (isAdmin) MoreItem("Gemeenschap", "Naam, locatie, hoofdkwartier, taken tegelijk", Icons.Default.Home, Screen.Community) else null,
         MoreItem("Offline kaarten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
-        MoreItem("Instellingen", "Weergave, locatie delen", Icons.Default.Settings, Screen.Settings),
+        MoreItem("Instellingen", "Weergave, gemeenschap verlaten", Icons.Default.Settings, Screen.Settings),
         MoreItem("Hulp en voorbereiding", "Checklist router, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
         MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
         MoreItem("Over Rampenhulp", "Versie ${BuildConfig.VERSION_NAME}, licentie, bronnen", Icons.Default.Info, Screen.About),
