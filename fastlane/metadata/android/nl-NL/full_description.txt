@@ -1,0 +1,22 @@
+<p>Rampenhulp helpt een gemeenschap, zoals een kerkelijke gemeente, een buurt of een vereniging, om tijdens een ramp samen een overzicht bij te houden. Ook als internet, het mobiele netwerk en de stroom zijn uitgevallen.</p>
+
+<p>Telefoons wisselen gegevens rechtstreeks met elkaar uit via wifi, Wi-Fi Aware en Bluetooth. Er is geen server en geen account nodig. Wie op pad is, neemt de gegevens mee en geeft ze door zodra hij een andere telefoon tegenkomt.</p>
+
+<p><b>Wat je ermee doet</b></p>
+<ul>
+<li><b>Mensen:</b> wie hoort bij de gemeenschap, waar wonen ze, hoe gaat het met ze en waar zijn ze nu. Importeren uit je contacten kan ook.</li>
+<li><b>Hulpvragen en taken:</b> een coordinator geeft prioriteit, hulpverleners pakken zelf taken op en melden wanneer ze klaar zijn. Taken zonder nieuws vallen vanzelf op.</li>
+<li><b>Mededelingen:</b> de coordinator stuurt een bericht aan iedereen. Wie later bijkomt of op pad was, krijgt het alsnog. De coordinator ziet wie het al heeft.</li>
+<li><b>Offline kaart:</b> een kaart en adreslijst van je eigen gebied, met huizen, statussen en plekken zoals opvang.</li>
+<li><b>Weer:</b> verwachting en officiële weerswaarschuwingen voor je regio, zodra er ergens internet is.</li>
+<li><b>App delen:</b> de app zelf doorgeven aan een andere Android-telefoon, zonder internet of app-winkel.</li>
+</ul>
+
+<p><b>Veilig en vrij</b></p>
+<ul>
+<li>Alles wat je vastlegt is ondertekend en versleuteld; alleen leden van de gemeenschap kunnen het lezen.</li>
+<li>Geen reclame, geen tracking en geen propriëtaire onderdelen.</li>
+<li>Internet wordt alleen gebruikt om de offline kaart (Protomaps, OpenStreetMap via Overpass, plaatsen zoeken via Nominatim) en het weer (Open-Meteo, MeteoAlarm) op te halen, zonder account of sleutel.</li>
+</ul>
+
+<p>Werkt op Android 10 of nieuwer. De app is in het Nederlands.</p>

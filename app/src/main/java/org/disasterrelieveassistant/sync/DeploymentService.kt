@@ -175,7 +175,7 @@ class DeploymentService : Service() {
 
     private fun notificationText(s: EngineState): String {
         val active = s.sessions.size
-        val last = s.lastSuccess?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(it.at) }
+        val last = s.lastSuccess?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, org.disasterrelieveassistant.ui.DUTCH).format(it.at) }
         return buildString {
             append("Delen staat aan")
             if (active > 0) append(" · wisselt uit met $active") else if (last != null) append(" · bijgewerkt $last")
@@ -350,7 +350,7 @@ class DeploymentService : Service() {
     }
 
     private fun shortTime(t: Long) =
-        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(t))
+        org.disasterrelieveassistant.ui.timeText(t)
 
     private fun canNotify() =
         Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

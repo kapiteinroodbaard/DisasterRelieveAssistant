@@ -1,0 +1,5 @@
+• Mededelingen van de coordinator aan iedereen, met "ontvangen door"
+• Melding bij taken waar al een uur geen nieuws over is
+• Dubbele personen samenvoegen
+• Installatiegids bij App delen; na toetreden wachten op de offline kaart
+• Links naar broncode en problemen melden onder Over

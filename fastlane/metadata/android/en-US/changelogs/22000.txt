@@ -1,0 +1,5 @@
+• Announcements from the coordinator to everyone, with "received by"
+• Notification for tasks without news for an hour
+• Merge duplicate people
+• Installation guide when sharing the app; wait for the offline map after joining
+• Links to source code and issue tracker under About

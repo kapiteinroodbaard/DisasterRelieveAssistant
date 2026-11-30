@@ -1,0 +1,22 @@
+<p>Rampenhulp ("disaster relief") helps a community, such as a church congregation, a neighbourhood or a club, keep a shared picture during a disaster. Even when the internet, the mobile network and the power are down.</p>
+
+<p>Phones exchange data directly with each other over Wi-Fi, Wi-Fi Aware and Bluetooth. There is no server and no account. Whoever is out and about carries the data along and passes it on as soon as they meet another phone.</p>
+
+<p><b>What you can do</b></p>
+<ul>
+<li><b>People:</b> who belongs to the community, where they live, how they are doing and where they are now. You can import them from your contacts.</li>
+<li><b>Requests and tasks:</b> a coordinator sets priorities, helpers pick up tasks themselves and report when they are done. Tasks without news stand out automatically.</li>
+<li><b>Announcements:</b> the coordinator sends a message to everyone. People who join later or were out get it as well. The coordinator sees who already has it.</li>
+<li><b>Offline map:</b> a map and address list of your own area, with homes, statuses and places such as shelters.</li>
+<li><b>Weather:</b> forecast and official weather warnings for your region, as soon as there is internet somewhere.</li>
+<li><b>Share the app:</b> pass the app itself to another Android phone, without internet or an app store.</li>
+</ul>
+
+<p><b>Safe and free</b></p>
+<ul>
+<li>Everything you record is signed and encrypted; only members of the community can read it.</li>
+<li>No ads, no tracking and no proprietary components.</li>
+<li>The internet is only used to fetch the offline map (Protomaps, OpenStreetMap via Overpass, place search via Nominatim) and the weather (Open-Meteo, MeteoAlarm), without an account or key.</li>
+</ul>
+
+<p>Requires Android 10 or newer. The app is in Dutch.</p>

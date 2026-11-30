@@ -129,6 +129,18 @@ blijven ongewijzigd (bijv. `Role.ADMIN`), alleen de labels volgen deze lijst.
 scripts/release.sh patch   # of minor / major
 ```
 
+## F-Droid
+
+- F-Droid bouwt elke tag `v<versionName>` uit GitHub na en publiceert **onze** ondertekende APK (reproduceerbare build,
+  `Binaries` + `AllowedAPKSigningKeys` in fdroiddata `metadata/org.disasterrelieveassistant.yml`). Daarom staan in
+  `app/build.gradle.kts` `vcsInfo.include = false` en zijn de ArtProfile-taken uit; niet terugdraaien.
+- Store-teksten, icoon en screenshots staan in `fastlane/metadata/android/` (nl-NL en en-US). Per uitgebrachte versie
+  een `changelogs/<versionCode>.txt` (max. 500 tekens) in beide talen.
+- Uitbrengen: `scripts/release.sh <soort>`, changelogs schrijven, committen, dan `scripts/publish.sh` (tag, push,
+  GitHub-release met de APK).
+- Screenshots opnieuw maken: emulator (Pixel 7, 1080x2400) met internet starten en `scripts/screenshots.sh` draaien
+  (`ScreenshotTest` vult een verzonnen gemeenschap; wist de app-data).
+
 ## Ondertekening en APK-naam
 
 - Release-APK's zijn **altijd ondertekend** met `keystore/release.jks`; wachtwoorden en alias staan in

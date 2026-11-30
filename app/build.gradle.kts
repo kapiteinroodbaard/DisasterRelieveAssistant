@@ -22,8 +22,8 @@ android {
         targetSdk = 36
         // Semantic versioning (zie CLAUDE.md "Versiebeheer"). Bump bij ELKE build.
         // versionCode = MAJOR*10000 + MINOR*100 + PATCH, strikt oplopend (F-Droid).
-        versionCode = 21900
-        versionName = "2.19.0"
+        versionCode = 22000
+        versionName = "2.20.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -49,6 +49,9 @@ android {
             // Alleen ARM (vrijwel alle telefoons); debug-builds houden x86 voor de emulator.
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             signingConfig = signingConfigs.findByName("release")
+            // Reproduceerbaar (F-Droid publiceert onze eigen ondertekende APK als zijn build bit-voor-bit gelijk is):
+            // geen git-informatie in de APK, die verschilt bij een build uit een niet-schone werkmap.
+            vcsInfo.include = false
         }
     }
 
@@ -76,6 +79,9 @@ android {
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
+// Reproduceerbaar: het baseline-profiel (assets/dexopt/baseline.prof) is niet altijd bit-voor-bit gelijk.
+tasks.configureEach { if (name.contains("ArtProfile")) enabled = false }
 
 // APK-naam: DisasterRelieveAssistant-v<versionName>.apk
 @Suppress("DEPRECATION")

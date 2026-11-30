@@ -124,8 +124,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        /** Navigatie overleeft een herstart van de activity (zie [Nav]). */
-        private val nav = Nav()
+        /** Navigatie overleeft een herstart van de activity (zie [Nav]); internal voor de screenshot-test. */
+        internal val nav = Nav()
         const val EXTRA_SCREEN = "screen"
         const val SCREEN_WEATHER = "weather"
         const val SCREEN_TASK = "task"

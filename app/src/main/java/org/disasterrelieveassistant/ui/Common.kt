@@ -50,6 +50,7 @@ import org.disasterrelieveassistant.core.event.Safety
 import org.disasterrelieveassistant.core.event.WhereaboutsKind
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material.icons.filled.Warning
@@ -163,11 +164,14 @@ fun ago(t: Long, now: Long = System.currentTimeMillis()): String {
         d < 60 -> "zojuist"
         d < 3600 -> "${d / 60} min geleden"
         d < 86400 -> "${d / 3600} u ${(d % 3600) / 60} min geleden"
-        else -> DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(t))
+        else -> timeText(t)
     }
 }
 
-fun timeText(t: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(t))
+/** De app is Nederlands: ook op een telefoon met een andere taal Nederlandse datums ("30-11-2026 20:46"). */
+val DUTCH: Locale = Locale.forLanguageTag("nl-NL")
+
+fun timeText(t: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, DUTCH).format(Date(t))
 
 fun severityColor(s: Severity): Color = when (s) {
     Severity.CRITICAL -> Color(0xFFD32F2F)
