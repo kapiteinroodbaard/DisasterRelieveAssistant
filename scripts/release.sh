@@ -23,7 +23,8 @@ echo "Versie: $CUR -> $NEW (versionCode $CODE)"
 export JAVA_HOME="${JAVA_HOME:-$HOME/tools/jdk-21.0.12+8}"
 export PATH="$JAVA_HOME/bin:$PATH"
 [ -f keystore.properties ] || { echo "keystore.properties ontbreekt: kan niet ondertekenen" >&2; exit 1; }
-./gradlew --no-daemon -q checkNoProprietaryDeps :app:assembleRelease
+# Altijd schoon bouwen: oude uitvoer (bijv. van uitgezette taken) mag niet in de APK belanden (reproduceerbaar).
+./gradlew --no-daemon -q clean checkNoProprietaryDeps :app:assembleRelease
 
 APK="app/build/outputs/apk/release/DisasterRelieveAssistant-v$NEW.apk"
 SDK=$(grep -oP 'sdk.dir=\K.*' local.properties)
