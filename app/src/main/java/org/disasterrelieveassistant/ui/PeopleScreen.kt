@@ -156,11 +156,11 @@ fun PeopleTab(repo: Repository, nav: Nav) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { addChoice = false; nav.go(Screen.PersonNew()) }, modifier = Modifier.fillMaxWidth()) { Text("Handmatig invoeren") }
-                    // Toelaten zoeken mensen hier (spec community-identity "Toetreden via uitnodiging in persoon").
-                    OutlinedButton(onClick = { addChoice = false; nav.go(Screen.Admit()) }, modifier = Modifier.fillMaxWidth()) { Text("Iemand toelaten tot de app") }
                     if (repo.state.value.isAdmin(me)) {
                         OutlinedButton(onClick = { addChoice = false; nav.go(Screen.ContactImport) }, modifier = Modifier.fillMaxWidth()) { Text("Importeren uit contacten") }
                     }
+                    // Toelaten zoeken mensen hier (spec community-identity "Toetreden via uitnodiging in persoon"); onderaan.
+                    OutlinedButton(onClick = { addChoice = false; nav.go(Screen.Admit()) }, modifier = Modifier.fillMaxWidth()) { Text("Iemand toelaten tot de app") }
                 }
             },
             confirmButton = {},

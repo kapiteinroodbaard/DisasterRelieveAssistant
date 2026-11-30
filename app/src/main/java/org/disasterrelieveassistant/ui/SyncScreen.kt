@@ -45,10 +45,13 @@ import org.disasterrelieveassistant.transport.LanTransport
 import java.net.InetSocketAddress
 import java.net.Socket
 
-/** Synchronisatiestatus (spec peer-sync "Synchronisatiestatus zichtbaar") en handmatig verbinden via QR. */
+/**
+ * Synchronisatiestatus (spec peer-sync "Synchronisatiestatus zichtbaar"): bovenaan of delen aan staat en wanneer bijgewerkt,
+ * daaronder de telefoons in de buurt; hulp (handmatig verbinden via QR) en technische details zijn ingeklapt.
+ */
 @SuppressLint("BatteryLife")
 @Composable
-fun SyncScreen(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
+fun SyncScreen(repo: Repository, nav: Nav) {
     val context = LocalContext.current
     val engine by DeploymentService.engine.collectAsState()
     val running by DeploymentService.running.collectAsState()
@@ -67,82 +70,105 @@ fun SyncScreen(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
         scope.launch { testResult = testConnection(repo, code.host, code.port) }
     }
 
+    var details by remember { mutableStateOf(false) }
+    var help by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Gegevens delen", nav::back)
-        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (running) "Delen met anderen staat aan" else "Delen met anderen staat uit", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (running) OutlinedButton(onClick = { DeploymentService.Control(context).stop() }) { Text("Uitzetten") }
-                else Button(onClick = requestPermissions) { Text("Aanzetten") }
+        Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Status bovenaan; aan- en uitzetten gebeurt alleen op Nu.
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (running) "Delen met anderen staat aan" else "Offline", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        es.lastSuccess?.let { "Bijgewerkt ${ago(it.at)} met ${state.memberName(it.peerId)}" } ?: "Nog niet bijgewerkt",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (running) Text(
+                        if (es.sessions.isEmpty()) "Zoekt telefoons in de buurt…" else "Wisselt gegevens uit met ${es.sessions.size} ${if (es.sessions.size == 1) "telefoon" else "telefoons"}",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    else Text("Je deelt geen gegevens en geen locatie. Aanzetten doe je op Nu.", style = MaterialTheme.typography.bodyLarge)
+                }
             }
-            Hint("Staat het aan, dan deelt de app ook met vergrendeld scherm en deelt hij je locatie. Staat het uit, dan blijven je wijzigingen bewaard tot je het weer aanzet.")
-            InfoRow("Bijgewerkt", es.lastSuccess?.let { "${ago(it.at)} met ${state.memberName(it.peerId)} (${it.kind.label})" } ?: "nog niet")
-            InfoRow("Verbindingen", "${es.sessions.size} open · maximum ${es.maxConnections}" + when {
-                engine == null -> ""
-                es.discovering -> " · zoekt"
-                else -> " · zoekt niet (maximum bereikt)"
-            })
-            InfoRow("Events", "${repo.events.count()} in het logboek")
 
-            SectionTitle("Lopende overdrachten")
-            if (es.sessions.isEmpty()) Hint("Geen.")
             es.sessions.forEach { s ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(10.dp)) {
-                        Text("${state.memberName(s.peerId)} · ${s.kind.label} · ${if (s.outgoing) "uitgaand" else "inkomend"}")
-                        val p = s.progress
-                        Hint("Events: ${p.eventsReceived} ontvangen, ${p.eventsSent} verstuurd · delen: ${p.chunksReceived} ontvangen, ${p.chunksSent} verstuurd")
-                        if (p.currentBlob != null && p.blobChunksMissing > 0) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
-                            Hint("Bestand: nog ${p.blobChunksMissing} delen")
-                        }
+                val p = s.progress
+                if (p.currentBlob != null && p.blobChunksMissing > 0) Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Bestand van ${state.memberName(s.peerId)}: nog ${p.blobChunksMissing} delen", style = MaterialTheme.typography.bodyLarge)
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
             }
 
-            SectionTitle("Toestellen in de buurt")
-            if (es.visiblePeers.isEmpty()) Hint("Geen gevonden.")
+            Heading("Telefoons in de buurt")
+            if (es.visiblePeers.isEmpty()) Text(if (running) "Nog geen gevonden." else "Zet delen aan om telefoons te zoeken.", style = MaterialTheme.typography.bodyLarge)
             es.visiblePeers.forEach { a ->
                 val member = state.members.values.firstOrNull { SyncEngine.nodeTagOf(it.id) == a.nodeTag }
-                Text("${member?.name ?: a.address} · ${a.kind.label}" + if (a.digest == engine?.digest()) " · gelijk" else " · verschilt")
-            }
-
-            SectionTitle("Geschiedenis")
-            es.history.take(15).forEach { r ->
-                Text(
-                    "${timeText(r.at)} · ${state.memberName(r.peerId)} · ${r.kind.label}: " +
-                        (r.error?.let { "mislukt ($it)" } ?: "${r.progress.eventsReceived} in / ${r.progress.eventsSent} uit"),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionTitle("Handmatig verbinden (wifi)")
-            Hint("Vinden toestellen op hetzelfde wifi-netwerk elkaar niet? Toon je netwerk-QR en laat de ander die scannen.")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { showQr = !showQr }) { Text(if (showQr) "QR verbergen" else "Mijn netwerk-QR") }
-                Button(onClick = scan) { Text("QR scannen") }
-            }
-            if (showQr) {
-                val addr = LanTransport.localAddresses().firstOrNull()
-                val port = lan?.port ?: 0
-                if (addr == null || port == 0) Hint("Geen wifi-adres gevonden. Staat delen aan en ben je met een wifi-netwerk verbonden?")
-                else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    QrCode(Invites.networkCode(addr, port))
-                    Text("$addr:$port")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(member?.name ?: a.address, style = MaterialTheme.typography.bodyLarge)
+                        Text(a.kind.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(if (a.digest == engine?.digest()) "✓ gelijk" else "heeft andere gegevens", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            testResult?.let { Text(it) }
 
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            val pm = context.getSystemService(PowerManager::class.java)
-            if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
-                Hint("Batterijbesparing kan het delen op de achtergrond stoppen.")
-                OutlinedButton(onClick = {
-                    context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName)))
-                }) { Text("Batterijbesparing uitzetten voor deze app") }
+            HorizontalDivider()
+            Collapsible("Lukt het niet?", help, { help = !help }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Vinden telefoons op hetzelfde wifi-netwerk elkaar niet? Toon je netwerk-QR en laat de ander die scannen.", style = MaterialTheme.typography.bodyLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { showQr = !showQr }) { Text(if (showQr) "QR verbergen" else "Mijn netwerk-QR") }
+                        Button(onClick = scan) { Text("QR scannen") }
+                    }
+                    if (showQr) {
+                        val addr = LanTransport.localAddresses().firstOrNull()
+                        val port = lan?.port ?: 0
+                        if (addr == null || port == 0) Notice("Geen wifi-adres gevonden. Staat delen aan en ben je met een wifi-netwerk verbonden?", NoticeKind.WARNING)
+                        else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                            QrCode(Invites.networkCode(addr, port))
+                            Text("$addr:$port")
+                        }
+                    }
+                    testResult?.let { Notice(it) }
+                    val pm = context.getSystemService(PowerManager::class.java)
+                    if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
+                        Notice("Batterijbesparing kan het delen op de achtergrond stoppen.", NoticeKind.WARNING)
+                        OutlinedButton(onClick = {
+                            context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName)))
+                        }) { Text("Batterijbesparing uitzetten voor deze app") }
+                    }
+                    OutlinedButton(onClick = { nav.go(Screen.Help) }) { Text("Checklist router") }
+                }
             }
-            OutlinedButton(onClick = { nav.go(Screen.Help) }) { Text("Checklist router") }
+            Collapsible("Technische details", details, { details = !details }) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    es.lastSuccess?.let { InfoRow("Laatste", "${ago(it.at)} via ${it.kind.label}") }
+                    InfoRow("Verbindingen", "${es.sessions.size} open · maximum ${es.maxConnections}" + when {
+                        engine == null -> ""
+                        es.discovering -> " · zoekt"
+                        else -> " · zoekt niet (maximum bereikt)"
+                    })
+                    InfoRow("Events", "${repo.events.count()} in het logboek")
+                    es.sessions.forEach { s ->
+                        val p = s.progress
+                        Text(
+                            "${state.memberName(s.peerId)} · ${s.kind.label} · ${if (s.outgoing) "uitgaand" else "inkomend"}: " +
+                                "events ${p.eventsReceived} in / ${p.eventsSent} uit · delen ${p.chunksReceived} in / ${p.chunksSent} uit",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    SectionTitle("Geschiedenis")
+                    es.history.take(15).forEach { r ->
+                        Text(
+                            "${timeText(r.at)} · ${state.memberName(r.peerId)} · ${r.kind.label}: " +
+                                (r.error?.let { "mislukt ($it)" } ?: "${r.progress.eventsReceived} in / ${r.progress.eventsSent} uit"),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -24,6 +24,7 @@ import org.disasterrelieveassistant.core.event.MarkerTextSet
 import org.disasterrelieveassistant.core.event.MemberAdded
 import org.disasterrelieveassistant.core.event.MemberPersonLinked
 import org.disasterrelieveassistant.core.event.MemberRevoked
+import org.disasterrelieveassistant.core.event.TaskReopened
 import org.disasterrelieveassistant.core.event.NeedAdded
 import org.disasterrelieveassistant.core.event.NeedCategory
 import org.disasterrelieveassistant.core.event.NeedRemoved
@@ -423,6 +424,13 @@ object Projector {
                         t.completedAt = e.hlc; t.completedBy = e.author; t.completionNote = b.note
                         t.pendingAssignments.clear()
                         log(e, ActivityCategory.TASK, "rondde taak af: ${t.title}" + if (b.note.isNotBlank()) " — ${b.note}" else "", taskId = t.id)
+                    }
+                }
+                is TaskReopened -> if (admin(e.author)) tasks[b.taskId]?.let { t ->
+                    if (t.completedAt != null && t.completedAt!! < e.hlc) {
+                        t.completedAt = null; t.completedBy = null; t.completionNote = ""
+                        if (t.helpers.isEmpty()) t.openSince = e.hlc
+                        log(e, ActivityCategory.TASK, "heropende taak: ${t.title}", taskId = t.id)
                     }
                 }
                 is StatusRequested -> if (admin(e.author)) tasks[b.taskId]?.let { t ->

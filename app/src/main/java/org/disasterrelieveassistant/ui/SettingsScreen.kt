@@ -15,7 +15,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,15 +23,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.data.ThemeMode
 
 /**
- * Instellingen per toestel (spec app-settings "Instellingen per toestel"): weergave, locatie delen en onderaan de
- * gevarenzone met "Gemeenschap verlaten". Technische waarden staan vast in [org.disasterrelieveassistant.data.Fixed];
+ * Instellingen per toestel (spec app-settings "Instellingen per toestel"): weergave en onderaan de gevarenzone met
+ * "Gemeenschap verlaten". Delen met anderen en locatie gaan samen aan en uit op Nu. Technische waarden staan vast in [org.disasterrelieveassistant.data.Fixed];
  * gemeenschapsinstellingen op [CommunityScreen].
  */
 @Composable
@@ -48,13 +46,6 @@ fun SettingsScreen(repo: Repository, nav: Nav) {
                 }
             }
             Hint("Donker spaart batterij op OLED-schermen en verblindt minder 's nachts. De kaart wisselt mee.")
-
-            SectionTitle("Locatie")
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Mijn locatie delen", Modifier.weight(1f))
-                Switch(!s.locationPaused, { on -> repo.settings.update { it.copy(locationPaused = !on) } })
-            }
-            Hint(if (s.locationPaused) "Anderen zien je laatste positie grijs." else "Anderen zien op de kaart waar je bent.")
 
             LeaveZone(repo)
         }

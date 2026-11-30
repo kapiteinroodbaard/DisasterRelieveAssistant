@@ -26,20 +26,21 @@ object Fixed {
 
 /** Instellingen per toestel (niet gesynchroniseerd). */
 data class Settings(
-    val locationPaused: Boolean = false,
     val lastGroup: Int = 1,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     /** HLC-wandtijd van de nieuwste logboekregel die de coordinator gezien heeft. */
     val activitySeen: Long = 0,
     /** Al gevraagd wie de gebruiker is (zelfregistratie na aanmaken of toetreden). */
     val selfSetupAsked: Boolean = false,
+    /** Bewust offline: delen met anderen (en daarmee locatie) staat uit en gaat niet vanzelf weer aan. */
+    val sharingOff: Boolean = false,
 )
 
 class AppSettings(context: Context) {
-    /** Instellingen die sinds 2.9 vaste waarden zijn ([Fixed]); oude opgeslagen waarden worden opgeruimd. */
+    /** Instellingen die sinds 2.9 vaste waarden zijn ([Fixed]) of vervallen (locatie pauzeren: 2.14, nu via Nu); oude opgeslagen waarden worden opgeruimd. */
     private val obsoleteKeys = listOf(
         "locationIntervalSec", "staleMinutes", "maxConnections", "weatherStaleHours", "selfStatusHours",
-        "protomapsBuildsUrl", "protomapsBaseUrl", "overpassUrl", "openMeteoUrl", "meteoAlarmUrl", "nominatimUrl",
+        "locationPaused", "protomapsBuildsUrl", "protomapsBaseUrl", "overpassUrl", "openMeteoUrl", "meteoAlarmUrl", "nominatimUrl",
     )
 
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -50,24 +51,24 @@ class AppSettings(context: Context) {
     private fun read(): Settings {
         val d = Settings()
         return Settings(
-            locationPaused = prefs.getBoolean("locationPaused", d.locationPaused),
             lastGroup = prefs.getInt("lastGroup", d.lastGroup),
             theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: d.theme,
             activitySeen = prefs.getLong("activitySeen", d.activitySeen),
             selfSetupAsked = prefs.getBoolean("selfSetupAsked", d.selfSetupAsked),
+            sharingOff = prefs.getBoolean("sharingOff", d.sharingOff),
         )
     }
 
     fun update(f: (Settings) -> Settings) {
         val s = f(value)
         prefs.edit()
-            .putBoolean("locationPaused", s.locationPaused)
             .remove("appLock") // vervallen app-vergrendeling (tot 1.5)
             .also { e -> obsoleteKeys.forEach { e.remove(it) } }
             .putInt("lastGroup", s.lastGroup)
             .putString("theme", s.theme.name)
             .putLong("activitySeen", s.activitySeen)
             .putBoolean("selfSetupAsked", s.selfSetupAsked)
+            .putBoolean("sharingOff", s.sharingOff)
             .apply()
         _flow.value = read()
     }

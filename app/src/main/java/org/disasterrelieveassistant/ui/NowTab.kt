@@ -15,12 +15,15 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.SyncDisabled
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.TaskStatus
@@ -41,13 +45,14 @@ import org.disasterrelieveassistant.core.event.TaskCompleted
 import org.disasterrelieveassistant.core.weather.WeatherParsers
 import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.sync.DeploymentService
 
 /**
- * Startscherm "Nu" (spec app-usability "Startscherm Nu"): lokale weerswaarschuwingen, wat de coordinator moet
+ * Startscherm "Nu" (spec app-usability "Startscherm Nu"): delen met anderen aan/uit, lokale weerswaarschuwingen, wat de coordinator moet
  * beoordelen, een melding als de gebruiker de enige coordinator is, mijn lopende taken met "Klaar" en mijn eigen status.
  */
 @Composable
-fun NowTab(repo: Repository, nav: Nav) {
+fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
     val state by repo.state.collectAsState()
     val me = repo.me ?: return
     val feedback = LocalFeedback.current
@@ -66,7 +71,7 @@ fun NowTab(repo: Repository, nav: Nav) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier)
-        WeatherSummaryCard(repo, state, now) { nav.go(Screen.Weather) }
+        SharingCard(turnOn)
         warnings.forEach { wa ->
             Card(
                 Modifier.fillMaxWidth().clickable { nav.go(Screen.Weather) },
@@ -157,6 +162,36 @@ fun NowTab(repo: Repository, nav: Nav) {
                 feedback.show("✓ Taak klaar: ${t.title}")
                 completing = null
             }
+        }
+    }
+}
+
+/**
+ * Online of offline: delen met anderen aan of uit. Uit stopt ook het delen van de locatie, want die loopt via
+ * dezelfde dienst; het blijft uit tot de gebruiker het weer aanzet.
+ */
+@Composable
+private fun SharingCard(turnOn: () -> Unit) {
+    val context = LocalContext.current
+    val running by DeploymentService.running.collectAsState()
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (running) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer,
+        ),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (running) Icons.Default.Sync else Icons.Default.SyncDisabled, null)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (running) "Delen met anderen staat aan" else "Offline", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (running) "Je wisselt gegevens uit met telefoons in de buurt en deelt je locatie."
+                    else "Je deelt geen gegevens en geen locatie. Je wijzigingen blijven bewaard.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Switch(running, { on -> if (on) turnOn() else DeploymentService.Control(context).stop() })
         }
     }
 }

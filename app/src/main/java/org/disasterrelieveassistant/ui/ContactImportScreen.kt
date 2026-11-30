@@ -194,7 +194,7 @@ fun ContactImportScreen(repo: Repository, nav: Nav) {
                         OutlinedButton(
                             onClick = { ContactImportHolder.selected = selected + shown.filter { it.contactId !in duplicates }.map { it.contactId } },
                             enabled = shown.any { it.contactId !in selected && it.contactId !in duplicates },
-                        ) { Text("Selecteer zichtbare") }
+                        ) { Text("Selecteer alles") }
                         OutlinedButton(onClick = { ContactImportHolder.selected = emptySet() }, enabled = selected.isNotEmpty()) { Text("Wis selectie") }
                     }
                     Button(

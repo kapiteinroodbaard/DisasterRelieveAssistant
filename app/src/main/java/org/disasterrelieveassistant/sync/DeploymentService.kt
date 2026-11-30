@@ -12,7 +12,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
@@ -38,6 +37,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.disasterrelieveassistant.MainActivity
 import org.disasterrelieveassistant.R
 import org.disasterrelieveassistant.core.event.StatusRequestReceived
+import org.disasterrelieveassistant.core.location.Fix
+import org.disasterrelieveassistant.core.location.FixFilter
 import org.disasterrelieveassistant.core.location.LocationRecord
 import org.disasterrelieveassistant.core.weather.WeatherParsers
 import org.disasterrelieveassistant.data.Fixed
@@ -63,15 +64,19 @@ class DeploymentService : Service() {
     private var started = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var locationJob: Job? = null
-    private var latestFix: Location? = null
+    private val fixes = FixFilter()
     private val locationListener = LocationListener { loc ->
-        val cur = latestFix
-        if (cur == null || loc.time >= cur.time) latestFix = loc
-        // De eerste fix direct delen, niet pas na een volledig interval.
-        if (cur == null && !repo.settings.value.locationPaused) {
-            repo.identity.value?.let { id ->
-                repo.offerOwnLocation(LocationRecord.create(id, loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis()))
-            }
+        val first = fixes.last == null
+        if (!fixes.offer(Fix(loc.latitude, loc.longitude, if (loc.hasAccuracy()) loc.accuracy else 1_000f, loc.time))) return@LocationListener
+        // De eerste meting direct delen, niet pas na een volledig interval.
+        if (first) shareFix()
+    }
+
+    private fun shareFix() {
+        val identity = repo.identity.value ?: return
+        val now = System.currentTimeMillis()
+        fixes.current(now, Fixed.LOCATION_INTERVAL_SEC * 3000L)?.let { f ->
+            repo.offerOwnLocation(LocationRecord.create(identity, f.lat, f.lon, f.accuracy, now))
         }
     }
 
@@ -84,10 +89,6 @@ class DeploymentService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
         if (!startInForeground()) {
             stopSelf()
             return START_NOT_STICKY
@@ -112,9 +113,6 @@ class DeploymentService : Service() {
     private fun startService() {
         started = true
         _running.value = true
-        scope.launch {
-            repo.settings.flow.map { it.locationPaused }.distinctUntilChanged().collect { restartLocation() }
-        }
         startEngine()
         scope.launch { watchRequests() }
         scope.launch { watchSelfStatus() }
@@ -325,37 +323,16 @@ class DeploymentService : Service() {
         val lm = getSystemService(LocationManager::class.java)
         runCatching { lm.removeUpdates(locationListener) }
         if (!hasLocation()) return
-        val settings = repo.settings.value
-        val identity = repo.identity.value ?: return
+        if (repo.identity.value == null) return
         val intervalMs = Fixed.LOCATION_INTERVAL_SEC * 1000L
-        if (!settings.locationPaused) {
-            // Streamen over alle ingeschakelde providers (GPS en netwerk), niet één "beste".
-            lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }.forEach { p ->
-                runCatching { lm.requestLocationUpdates(p, minOf(intervalMs, 30_000L), 0f, locationListener, Looper.getMainLooper()) }
-            }
+        // Streamen over alle ingeschakelde providers (GPS en netwerk); [FixFilter] kiest welke meting telt.
+        lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }.forEach { p ->
+            runCatching { lm.requestLocationUpdates(p, minOf(intervalMs, 30_000L), 0f, locationListener, Looper.getMainLooper()) }
         }
         locationJob = scope.launch {
-            var lastPausedShared = false
             while (isActive) {
-                if (repo.settings.value.locationPaused) {
-                    if (!lastPausedShared) {
-                        repo.locations.all().firstOrNull { it.member == identity.id }?.let { last ->
-                            repo.offerOwnLocation(LocationRecord.create(identity, last.lat, last.lon, last.accuracy, last.time + 1, paused = true))
-                        }
-                        lastPausedShared = true
-                    }
-                } else {
-                    lastPausedShared = false
-                    latestFix?.let { fix ->
-                        val age = System.currentTimeMillis() - fix.time
-                        if (age < intervalMs * 3) {
-                            repo.offerOwnLocation(
-                                LocationRecord.create(identity, fix.latitude, fix.longitude, fix.accuracy, System.currentTimeMillis()),
-                            )
-                        }
-                    }
-                }
                 delay(intervalMs)
+                shareFix()
             }
         }
     }
@@ -418,27 +395,25 @@ class DeploymentService : Service() {
     )
 
     private fun notification(text: String): Notification {
-        val stop = PendingIntent.getService(
-            this, 1, Intent(this, DeploymentService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
-        )
         return Notification.Builder(this, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(openApp())
-            .addAction(Notification.Action.Builder(null, "Delen uitzetten", stop).build())
             .build()
     }
 
-    /** Laat de locatie-instellingen opnieuw toepassen (interval, pauze). */
+    /** Aan- en uitzetten vanaf Nu. */
     class Control(private val context: Context) {
         fun start() {
             val i = Intent(context, DeploymentService::class.java)
             context.startForegroundService(i)
         }
 
+        /** Bewust uitzetten: blijft uit (ook na herstart van de app) tot de gebruiker het weer aanzet. */
         fun stop() {
+            Repository.get(context).settings.update { it.copy(sharingOff = true) }
             context.stopService(Intent(context, DeploymentService::class.java))
         }
     }
@@ -451,7 +426,6 @@ class DeploymentService : Service() {
         const val CHANNEL_ALERTS = "alerts"
         const val CHANNEL_SELF = "self_status"
         const val CHANNEL_WEATHER = "weather_warnings"
-        const val ACTION_STOP = "stop"
 
         private val _running = MutableStateFlow(false)
         /** Draait de inzet-dienst (ook als synchronisatie gepauzeerd is). */

@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,7 +89,9 @@ import org.disasterrelieveassistant.ui.SHELTER_KINDS
 import org.disasterrelieveassistant.ui.Nav
 import org.disasterrelieveassistant.ui.Notice
 import org.disasterrelieveassistant.ui.NoticeKind
+import org.disasterrelieveassistant.ui.MapWeather
 import org.disasterrelieveassistant.ui.Screen
+import org.disasterrelieveassistant.ui.rememberNow
 import org.disasterrelieveassistant.ui.ago
 import org.disasterrelieveassistant.ui.loadBlobBitmap
 import org.disasterrelieveassistant.ui.severityColor
@@ -157,6 +160,7 @@ fun MapTab(repo: Repository, nav: Nav) {
     ctl.onMemberClick = { bubble = it }
     var hqSheet by remember { mutableStateOf(false) }
     var legend by remember { mutableStateOf(false) }
+    var weatherOpen by rememberSaveable { mutableStateOf(false) }
     ctl.onHqClick = { hqSheet = true }
     ctl.onCameraMove = { if (bubble != null) cameraTick++ }
     LaunchedEffect(bubble) {
@@ -257,6 +261,10 @@ fun MapTab(repo: Repository, nav: Nav) {
                 onClick = { bubble = null },
             )
         }
+        MapWeather(
+            repo, state, rememberNow(), weatherOpen, { weatherOpen = !weatherOpen }, { nav.go(Screen.Weather) },
+            Modifier.align(Alignment.BottomStart).padding(16.dp).padding(end = 64.dp, bottom = 24.dp),
+        )
         Column(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Legenda: wat de symbolen en kleuren betekenen (spec app-usability "Betekenis niet alleen in kleur").
             SmallFloatingActionButton(onClick = { legend = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Filled.HelpOutline, "Legenda") }

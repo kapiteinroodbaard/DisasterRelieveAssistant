@@ -68,6 +68,9 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
+    // Aanzetten door de gebruiker heft bewust offline op; de start bij het openen van de app respecteert het.
+    val turnOn = remember(requestPermissions) { { repo.settings.update { it.copy(sharingOff = false) }; requestPermissions() } }
+    val sharingOff = repo.settings.flow.collectAsState().value.sharingOff
     // Per scherm in de stack eigen bewaarde state (scrollpositie, invoer), ook als er een scherm bovenop komt.
     val holder = rememberSaveableStateHolder()
     // Hier lezen (niet alleen binnen de content-lambda's hieronder), zodat AppRoot bij elke schermwissel opnieuw
@@ -83,13 +86,14 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     CompositionLocalProvider(LocalFeedback provides feedback) {
         Column(Modifier.fillMaxSize()) {
             // Niet-blokkerende statusbalken boven elk scherm (spec peer-sync, design D8).
-            if (stoppedLong) StatusBanner(
+            // Bewust offline is alleen op Nu te zien en te wijzigen; deze balk is voor onverwacht stoppen.
+            if (stoppedLong && !sharingOff) StatusBanner(
                 "Delen met anderen staat uit", MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError,
-                action = "Aanzetten", onClick = requestPermissions,
+                action = "Aanzetten", onClick = turnOn,
             )
             if (nav.current != Screen.PhoneCheck) PhoneCheckBanner(issues) { nav.go(Screen.PhoneCheck) }
             Box(Modifier.weight(1f)) {
-                holder.SaveableStateProvider(screenKey) { Screens(repo, nav, requestPermissions) }
+                holder.SaveableStateProvider(screenKey) { Screens(repo, nav, turnOn) }
                 // Boven de navigatiebalk en de vaste actieknop onderaan.
                 SnackbarHost(feedback.host, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
             }
@@ -113,7 +117,7 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
 @Composable
 private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     when (val s = nav.current) {
-        Screen.Main -> MainScaffold(repo, nav)
+        Screen.Main -> MainScaffold(repo, nav, requestPermissions)
         Screen.Members -> MembersScreen(repo, nav)
         is Screen.MemberDetail -> MemberDetailScreen(repo, nav, s.id)
         is Screen.Admit -> AdmitScreen(repo, nav, s.personId)
@@ -127,7 +131,7 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         is Screen.MarkerDetail -> MarkerDetailScreen(repo, nav, s.id)
         is Screen.PhotoView -> PhotoViewScreen(repo, nav, s.photo, s.title)
         Screen.Weather -> WeatherScreen(repo, nav)
-        Screen.Sync -> SyncScreen(repo, nav, requestPermissions)
+        Screen.Sync -> SyncScreen(repo, nav)
         Screen.MapPackages -> MapPackagesScreen(repo, nav)
         Screen.ContactImport -> ContactImportScreen(repo, nav)
         Screen.ShareApp -> ShareAppScreen(nav)
@@ -141,7 +145,7 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScaffold(repo: Repository, nav: Nav) {
+private fun MainScaffold(repo: Repository, nav: Nav, turnOn: () -> Unit) {
     val tab = nav.tab
     val tabStates = rememberSaveableStateHolder()
     val state by repo.state.collectAsState()
@@ -219,7 +223,7 @@ private fun MainScaffold(repo: Repository, nav: Nav) {
             }
             tabStates.SaveableStateProvider(tab.name) {
                 when (tab) {
-                    Tab.NOW -> NowTab(repo, nav)
+                    Tab.NOW -> NowTab(repo, nav, turnOn)
                     Tab.MAP -> MapTab(repo, nav)
                     Tab.TASKS -> TasksTab(repo, nav)
                     Tab.PEOPLE -> PeopleTab(repo, nav)

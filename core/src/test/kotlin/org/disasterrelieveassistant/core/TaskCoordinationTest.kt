@@ -21,6 +21,7 @@ import org.disasterrelieveassistant.core.event.TaskCompleted
 import org.disasterrelieveassistant.core.event.TaskCreated
 import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.TaskLeft
+import org.disasterrelieveassistant.core.event.TaskReopened
 import org.disasterrelieveassistant.core.event.TaskLimitSet
 import org.disasterrelieveassistant.core.domain.DEFAULT_TASK_LIMIT
 import org.disasterrelieveassistant.core.event.TaskTriaged
@@ -59,6 +60,25 @@ class TaskCoordinationTest {
         emit(r[1], TaskCompleted("t", "klaar"))
         assertEquals(TaskStatus.DONE, state().tasks["t"]!!.status)
         assertTrue(state().activeTasksOf(r[1].id).isEmpty())
+    }
+
+    @Test
+    fun `coordinator heropent en wijzigt een afgeronde taak`() {
+        emit(admin, TaskCreated("t", "Water", ""))
+        emit(admin, TaskTriaged("t", 2, 1))
+        emit(r[0], TaskJoined("t"))
+        emit(r[0], TaskCompleted("t", "klaar"))
+        emit(r[1], TaskReopened("t"))
+        assertEquals(TaskStatus.DONE, state().tasks["t"]!!.status)
+        emit(admin, TaskTriaged("t", 1, 2))
+        assertEquals(1, state().tasks["t"]!!.priority)
+        emit(admin, TaskReopened("t"))
+        val t = state().tasks["t"]!!
+        assertEquals(TaskStatus.IN_PROGRESS, t.status)
+        assertEquals(null, t.completedAt)
+        assertTrue(r[0].id in t.helpers)
+        emit(r[0], TaskCompleted("t"))
+        assertEquals(TaskStatus.DONE, state().tasks["t"]!!.status)
     }
 
     @Test

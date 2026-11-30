@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
     private var askedBackground = false
 
     private fun startDeployment() {
-        if (repo.credentials.value != null && repo.identity.value != null && !DeploymentService.running.value) {
+        if (repo.credentials.value != null && repo.identity.value != null && !DeploymentService.running.value && !repo.settings.value.sharingOff) {
             runCatching { DeploymentService.Control(this).start() }
         }
     }

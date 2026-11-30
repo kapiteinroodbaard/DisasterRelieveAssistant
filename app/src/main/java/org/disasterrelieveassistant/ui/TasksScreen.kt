@@ -84,6 +84,7 @@ import org.disasterrelieveassistant.core.event.TaskCreated
 import org.disasterrelieveassistant.core.event.TaskDescriptionSet
 import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.TaskLeft
+import org.disasterrelieveassistant.core.event.TaskReopened
 import org.disasterrelieveassistant.core.event.TaskTriaged
 import org.disasterrelieveassistant.core.event.TaskUpdatePosted
 import org.disasterrelieveassistant.data.Repository
@@ -373,7 +374,8 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                 else "Nog beoordelen – de coordinator kiest eerst een prioriteit.",
                 NoticeKind.WARNING, Modifier.padding(vertical = 8.dp),
             )
-            if (isAdmin && t.status != TaskStatus.DONE) {
+            // De coordinator kan een taak altijd bewerken, ook als hij klaar is (heropenen via de status).
+            if (isAdmin) {
                 TaskProperties(repo, state, t, onComplete = { dialog = "complete" })
             } else {
                 InfoRow("Status", Labels.taskStatus(t.status))
@@ -501,20 +503,28 @@ private fun <T> PropertyDropdown(
 private fun TaskProperties(repo: Repository, state: CommunityState, t: Task, onComplete: () -> Unit) {
     val statuses = listOf(t.status) + when (t.status) {
         TaskStatus.NEW -> listOf(TaskStatus.OPEN, TaskStatus.DONE)
+        TaskStatus.DONE -> listOf(TaskStatus.OPEN)
         else -> listOf(TaskStatus.DONE)
     }
+    val feedback = LocalFeedback.current
     PropertyDropdown(
         "Status", statuses, t.status,
-        { if (t.status == TaskStatus.NEW && it == TaskStatus.OPEN) "Open (${Labels.priority(3)})" else Labels.taskStatus(it) },
+        {
+            when {
+                t.status == TaskStatus.NEW && it == TaskStatus.OPEN -> "Open (${Labels.priority(3)})"
+                t.status == TaskStatus.DONE && it == TaskStatus.OPEN -> "Heropenen"
+                else -> Labels.taskStatus(it)
+            }
+        },
         { STATUS_COLORS.getValue(it) },
     ) { s ->
         when {
             s == t.status -> Unit
+            t.status == TaskStatus.DONE -> feedback.pending("✓ Taak heropend: ${t.title}", listOf(TaskReopened(t.id)))
             s == TaskStatus.OPEN -> repo.emit(TaskTriaged(t.id, 3, t.maxHelpers))
             s == TaskStatus.DONE -> onComplete()
         }
     }
-    val feedback = LocalFeedback.current
     // Terugzetten kan alleen naar een eerdere prioriteit; een verzoek kan niet terug naar "geen prioriteit".
     val revert = t.priority?.let { TaskTriaged(t.id, it, t.maxHelpers) }
     PropertyDropdown("Prioriteit", (1..5).toList(), t.priority, { Labels.priority(it) }, ::priorityColor, placeholder = "Kies een prioriteit") { p ->
@@ -528,7 +538,8 @@ private fun TaskProperties(repo: Repository, state: CommunityState, t: Task, onC
     ) { n -> t.priority?.let { if (n != t.maxHelpers) feedback.revertible("✓ Maximaal $n hulpverleners", TaskTriaged(t.id, it, n), revert) } }
     val limit = state.settings.taskLimit
     val candidates = state.activeMembers.filter { it.id !in t.helpers }.sortedBy { it.name }
-    // Ingeklapt: hulpverleners pakken taken zelf op, toewijzen is niet nodig.
+    // Ingeklapt: hulpverleners pakken taken zelf op, toewijzen is niet nodig. Een afgeronde taak eerst heropenen.
+    if (t.status == TaskStatus.DONE) return
     var assigning by rememberSaveable(t.id) { mutableStateOf(false) }
     Collapsible("Zelf iemand vragen (optioneel)", assigning, { assigning = !assigning }) {
         PropertyDropdown(

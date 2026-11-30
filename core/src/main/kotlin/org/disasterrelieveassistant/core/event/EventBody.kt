@@ -219,6 +219,10 @@ data class TaskUpdatePosted(val taskId: String, val updateId: String, val text: 
 @Serializable @SerialName("task_completed")
 data class TaskCompleted(val taskId: String, val note: String = "") : EventBody()
 
+/** Coordinator zet een afgeronde taak terug naar open; aangemelde hulpverleners blijven aangemeld. */
+@Serializable @SerialName("task_reopened")
+data class TaskReopened(val taskId: String) : EventBody()
+
 @Serializable @SerialName("status_requested")
 data class StatusRequested(val taskId: String, val requestId: String) : EventBody()
 

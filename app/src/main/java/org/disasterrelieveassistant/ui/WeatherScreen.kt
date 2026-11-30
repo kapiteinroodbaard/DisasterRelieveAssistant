@@ -1,5 +1,15 @@
 package org.disasterrelieveassistant.ui
 
+import androidx.compose.material.icons.filled.ExpandLess
+
+import androidx.compose.material.icons.filled.ExpandMore
+
+import androidx.compose.foundation.layout.heightIn
+
+import androidx.compose.foundation.layout.widthIn
+
+import androidx.compose.foundation.layout.Box
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -296,6 +306,28 @@ fun WeatherSummaryCard(repo: Repository, state: CommunityState, now: Long, onOpe
                     Spacer(Modifier.width(6.dp))
                     Text(t.sunset?.toLocalTime()?.toString()?.take(5) ?: "–", fontWeight = FontWeight.Bold)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Ingeklapt weer op de kaart: een knop met icoon en temperatuur; uitgeklapt het weerkaartje (tik opent het weerscherm).
+ */
+@Composable
+fun MapWeather(repo: Repository, state: CommunityState, now: Long, open: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val h = state.weather?.let { w -> w.hours.lastOrNull { it.time <= now } ?: w.hours.firstOrNull() }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (open) Box(Modifier.widthIn(max = 340.dp)) { WeatherSummaryCard(repo, state, now, onOpen) }
+        androidx.compose.material3.Surface(
+            onClick = onToggle, shape = MaterialTheme.shapes.large, shadowElevation = 3.dp,
+            color = MaterialTheme.colorScheme.surface, modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(weatherIcon(h?.weatherCode), null, Modifier.size(24.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(h?.temperature?.let { "%.0f °C".format(it) } ?: "Weer", style = MaterialTheme.typography.titleSmall)
+                Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, if (open) "Weer inklappen" else "Weer uitklappen")
             }
         }
     }
