@@ -110,16 +110,38 @@ fun ShareAppScreen(nav: Nav) {
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
             SectionTitle("Installatie-instructie voor de ontvanger")
-            Text(
-                "1. Open de link en download ${server.fileName}. Meldt de browser \"Beveiligde website niet beschikbaar\", tik dan op \"Doorgaan naar HTTP-website\".\n" +
-                    "2. Android vraagt om toestemming om apps uit deze bron te installeren: kies Instellingen en zet \"Toestaan vanuit deze bron\" aan.\n" +
-                    "3. Ga terug en tik op Installeren.\n" +
-                    "4. Open Rampenhulp, vul je naam in en kies \"Lid worden\".\n" +
-                    "5. Laat een lid je QR-code scannen en scan daarna de uitnodiging.",
+            Notice(
+                "Vertel de ontvanger vooraf: de telefoon toont onderweg een paar waarschuwingen. Dat is normaal, omdat de app " +
+                    "niet uit een app-winkel komt. Werkt op Android 10 of nieuwer, niet op een iPhone.",
             )
+            InstallSteps.forEachIndexed { i, (step, warning) ->
+                Column(Modifier.fillMaxWidth()) {
+                    Text("${i + 1}. $step", fontWeight = FontWeight.Bold)
+                    warning?.let { Text(it) }
+                }
+            }
         }
     }
 }
+
+/**
+ * Installatiestappen met de waarschuwingen die de ontvanger onderweg ziet (stap, wat je ziet en wat je doet). Ook op
+ * de downloadpagina van [ApkServer].
+ */
+val InstallSteps = listOf(
+    "Open de link en download het bestand." to
+        "Meldt de browser \"Beveiligde website niet beschikbaar\" of \"Bestand kan schadelijk zijn\": tik op \"Doorgaan naar HTTP-website\" of \"Toch downloaden\".",
+    "Open het gedownloade bestand." to
+        "Android vraagt of je apps uit deze bron wilt installeren: kies Instellingen, zet \"Toestaan vanuit deze bron\" aan en ga terug.",
+    "Tik op Installeren." to
+        "Meldt Play Protect dat de app onbekend is: tik op \"Meer details\" en \"Toch installeren\". Sommige telefoons (bijv. Xiaomi) " +
+        "doen eerst een eigen veiligheidscontrole met een aftelklok: wacht die af en kies doorgaan.",
+    "Open Rampenhulp, vul je naam in en kies \"Lid worden\"." to null,
+    "Laat een lid je QR-code scannen en scan daarna de uitnodiging." to null,
+    "Sta de vragen om toestemming toe." to
+        "Meldingen (taken en vragen), locatie (je plek op de kaart) en apparaten in de buurt (gegevens delen zonder internet).",
+    "Houd de telefoons bij elkaar tot de gegevens en de offline kaart binnen zijn." to null,
+)
 
 /** Uitleg bij een mislukte LocalOnlyHotspot, met wat de gebruiker kan doen. */
 private fun hotspotError(context: android.content.Context, reason: Int): String {

@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.disasterrelieveassistant.MainActivity
 import org.disasterrelieveassistant.R
+import org.disasterrelieveassistant.core.domain.TASK_QUIET_MINUTES
+import org.disasterrelieveassistant.core.event.AnnouncementReceived
 import org.disasterrelieveassistant.core.event.StatusRequestReceived
 import org.disasterrelieveassistant.core.location.Fix
 import org.disasterrelieveassistant.core.location.FixFilter
@@ -116,6 +118,7 @@ class DeploymentService : Service() {
         startEngine()
         scope.launch { watchRequests() }
         scope.launch { watchSelfStatus() }
+        scope.launch { watchQuietTasks() }
         scope.launch { watchWeather() }
         watchInternet()
         // Locatie later aangezet (of uitgezet): providers opnieuw kiezen, anders blijft het delen stil.
@@ -182,7 +185,8 @@ class DeploymentService : Service() {
     /**
      * Statusupdate-verzoeken, toewijzingen en nieuwe berichten bij taken voor mij: ontvangst bevestigen en een
      * notificatie tonen. Een bericht meldt de app aan wie aan de taak werkt en aan wie er eerder op schreef (zo krijgt
-     * de coordinator die iets vroeg ook het antwoord); berichten van vóór het starten van de dienst niet.
+     * de coordinator die iets vroeg ook het antwoord); berichten van vóór het starten van de dienst niet. Geldende
+     * mededelingen die deze telefoon nog niet had worden bevestigd en gemeld.
      */
     private suspend fun watchRequests() {
         val notified = HashSet<String>()
@@ -206,6 +210,22 @@ class DeploymentService : Service() {
                 if (me in task.pendingAssignments) {
                     notifyUser("assign:${task.id}", "Taak aan jou toegewezen", task.title, notified)
                 }
+            }
+            // Mededelingen: ontvangst bevestigen en melden, ook als ze van vóór het toetreden zijn (spec announcements).
+            val now = System.currentTimeMillis()
+            for (a in state.announcements) {
+                if (me in a.received || !a.isActive(now) || !notified.add("ann:${a.id}")) continue
+                repo.emit(AnnouncementReceived(a.id))
+                if (!canNotify()) continue
+                val n = Notification.Builder(this, CHANNEL_ANNOUNCEMENTS)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle("Mededeling van ${state.memberName(a.by)}")
+                    .setContentText(a.text)
+                    .setStyle(Notification.BigTextStyle().bigText(a.text))
+                    .setContentIntent(openApp(MainActivity.SCREEN_ANNOUNCEMENTS))
+                    .setAutoCancel(true)
+                    .build()
+                getSystemService(NotificationManager::class.java).notify("ann:${a.id}".hashCode(), n)
             }
         }
     }
@@ -245,6 +265,46 @@ class DeploymentService : Service() {
                 nm.notify(SELF_NOTIF_ID, n)
             }
             // Elke 5 minuten, of meteen na een wijziging (zodat de notificatie verdwijnt na een melding in de app).
+            withTimeoutOrNull(5 * 60_000L) { repo.state.drop(1).first() }
+        }
+    }
+
+    /**
+     * "Hoe gaat het met je taak?" bij een opgepakte taak zonder nieuws: na [TASK_QUIET_MINUTES] en daarna elk uur
+     * opnieuw, tot een van de hulpverleners iets laat horen. "Nog bezig" en "Klaar" werken zonder de app te openen
+     * ([TaskStatusReceiver]); aantikken opent de taak.
+     */
+    private suspend fun watchQuietTasks() {
+        // Taak -> (laatste teken van leven, aantal uren stil) waarvoor de melding staat.
+        val shown = HashMap<String, Pair<Long, Long>>()
+        while (true) {
+            val nm = getSystemService(NotificationManager::class.java)
+            val me = repo.me
+            val now = System.currentTimeMillis()
+            val quiet = if (me == null) emptyList() else repo.state.value.tasks.values
+                .filter { me in it.helpers && me !in it.pendingAssignments && it.isQuiet(now) }
+            val ids = quiet.map { it.id }.toSet()
+            shown.keys.filter { it !in ids }.forEach { nm.cancel(TaskStatusReceiver.notifId(it)); shown.remove(it) }
+            for (t in quiet) {
+                val quietFor = t.quietFor(now) ?: continue
+                val key = (t.lastActivity ?: t.createdAt).wall to quietFor / 3_600_000L
+                if (shown[t.id] == key || !canNotify()) continue
+                shown[t.id] = key
+                val text = "${t.title}: al ${quietFor / 3_600_000L} uur geen nieuws. Laat de anderen weten hoe het gaat."
+                val n = Notification.Builder(this, CHANNEL_ALERTS)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle("Hoe gaat het met je taak?")
+                    .setContentText(text)
+                    .setStyle(Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(openTask(t.id))
+                    .setAutoCancel(true)
+                    .addAction(Notification.Action.Builder(null, "Nog bezig", TaskStatusReceiver.intent(this, t.id, TaskStatusReceiver.ACTION_BUSY)).build())
+                    .addAction(Notification.Action.Builder(null, "Klaar", TaskStatusReceiver.intent(this, t.id, TaskStatusReceiver.ACTION_DONE)).build())
+                    .addAction(Notification.Action.Builder(null, "Bericht plaatsen", openTask(t.id)).build())
+                    .build()
+                nm.notify(TaskStatusReceiver.notifId(t.id), n)
+            }
+            // Elke 5 minuten, of meteen na een wijziging (zodat de melding verdwijnt zodra er nieuws is).
             withTimeoutOrNull(5 * 60_000L) { repo.state.drop(1).first() }
         }
     }
@@ -406,6 +466,13 @@ class DeploymentService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    private fun openTask(taskId: String) = PendingIntent.getActivity(
+        this, "task:$taskId".hashCode(),
+        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_TASK).putExtra(MainActivity.EXTRA_TASK, taskId),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     private fun notification(text: String): Notification {
         return Notification.Builder(this, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
@@ -438,6 +505,7 @@ class DeploymentService : Service() {
         const val CHANNEL_ALERTS = "alerts"
         const val CHANNEL_SELF = "self_status"
         const val CHANNEL_WEATHER = "weather_warnings"
+        const val CHANNEL_ANNOUNCEMENTS = "announcements"
 
         private val _running = MutableStateFlow(false)
         /** Draait de inzet-dienst (ook als synchronisatie gepauzeerd is). */
@@ -459,6 +527,7 @@ class DeploymentService : Service() {
             nm.createNotificationChannel(NotificationChannel(CHANNEL_ALERTS, "Taken en vragen", NotificationManager.IMPORTANCE_HIGH))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_SELF, "Hoe gaat het met jou?", NotificationManager.IMPORTANCE_DEFAULT))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_WEATHER, "Weerswaarschuwingen", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_ANNOUNCEMENTS, "Mededelingen", NotificationManager.IMPORTANCE_DEFAULT))
         }
     }
 }

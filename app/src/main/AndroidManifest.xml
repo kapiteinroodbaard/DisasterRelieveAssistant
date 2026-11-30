@@ -53,6 +53,9 @@
         <receiver
             android:name=".sync.SelfStatusReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".sync.TaskStatusReceiver"
+            android:exported="false" />
         <service
             android:name=".sync.DeploymentService"
             android:exported="false"

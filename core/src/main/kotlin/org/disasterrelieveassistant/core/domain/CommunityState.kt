@@ -34,6 +34,10 @@ data class CommunityState(
     val settings: Settings,
     /** Tijdstip van de laatste [org.disasterrelieveassistant.core.event.DataCleared], om lokale bestanden op te ruimen. */
     val dataClearedAt: Hlc? = null,
+    /** Samengevoegde personen: dubbel -> persoon waarin die opging (spec people "Dubbele personen samenvoegen"). */
+    val mergedPeople: Map<String, String> = emptyMap(),
+    /** Mededelingen van coordinatoren, oudste eerst (spec announcements). */
+    val announcements: List<Announcement> = emptyList(),
 ) {
     val activeMembers: List<Member> get() = members.values.filter { !it.isRevoked }
     val admins: List<Member> get() = activeMembers.filter { it.role == Role.ADMIN }
@@ -250,6 +254,11 @@ data class Task(
     val pendingAssignments: Set<String>,
     /** Sinds wanneer de taak open staat zonder hulpverleners (laatste triage of afmelding); null als hij nooit open was. */
     val openSince: Hlc? = null,
+    /**
+     * Laatste teken van leven van de hulpverleners: oppakken, toewijzing, bericht of (bij "status opnemen") een
+     * statuswijziging van een bewoner; null als niemand de taak ooit oppakte.
+     */
+    val lastActivity: Hlc? = null,
 ) {
     val status: TaskStatus
         get() = when {
@@ -261,6 +270,30 @@ data class Task(
 
     val isOverbooked get() = status != TaskStatus.DONE && helpers.size > maxHelpers
     val isFull get() = helpers.size >= maxHelpers
+
+    /** Hoe lang een opgepakte taak al zonder nieuws is (ms); null als de taak niet bezig is. */
+    fun quietFor(now: Long): Long? =
+        if (status != TaskStatus.IN_PROGRESS) null else maxOf(0L, now - (lastActivity ?: createdAt).wall)
+
+    /** Bezig en al [TASK_QUIET_MINUTES] zonder nieuws: statusvraag aan de hulpverleners en een waarschuwing op de kaart. */
+    fun isQuiet(now: Long): Boolean = (quietFor(now) ?: 0L) >= TASK_QUIET_MINUTES * 60_000L
+}
+
+/** Mededeling van een coordinator aan de hele gemeenschap (spec announcements). */
+data class Announcement(
+    val id: String,
+    val text: String,
+    val at: Hlc,
+    val by: String,
+    /** Tot wanneer de mededeling geldt (ms sinds epoch); null: tot hij wordt ingetrokken. */
+    val validUntil: Long?,
+    val withdrawnAt: Hlc?,
+    val withdrawnBy: String?,
+    /** Leden van wie de telefoon de mededeling heeft; de plaatser telt mee. */
+    val received: Set<String>,
+) {
+    /** Niet ingetrokken en niet verlopen: staat op Nu en wordt gemeld. */
+    fun isActive(now: Long) = withdrawnAt == null && (validUntil == null || validUntil > now)
 }
 
 enum class ActivityCategory { TASK, MAP, PEOPLE, MEMBERS }
@@ -290,6 +323,8 @@ data class MapPackage(val event: MapPackagePublished, val publishedBy: String, v
 const val DEFAULT_TASK_LIMIT = 2
 const val MAX_TASK_LIMIT = 10
 const val DEFAULT_MAX_HELPERS = 2
+/** Na zoveel minuten zonder nieuws vraagt de app de hulpverleners van een bezige taak hoe het gaat. */
+const val TASK_QUIET_MINUTES = 60
 /** "Status opnemen" is direct op te pakken, zonder triage door de coordinator (design D5). */
 const val STATUS_CHECK_PRIORITY = 2
 const val STATUS_CHECK_MAX_HELPERS = 1

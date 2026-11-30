@@ -210,9 +210,11 @@ class Repository(private val context: Context) {
         saveCredentials(code.communityId, code.key.fromB64())
         clock.observe(code.memberAdded.hlc)
         events.add(code.memberAdded)
-        prefs.edit().putString("pending_community_name", code.communityName).putBoolean("initial_sync_pending", true).apply()
+        prefs.edit().putString("pending_community_name", code.communityName).putBoolean("initial_sync_pending", true)
+            .putBoolean("map_wait_pending", true).apply()
         suggestedPerson = code.suggestedPerson
         _initialSyncPending.value = true
+        _mapWaitPending.value = true
         requestReproject()
         localChanges.tryEmit(Unit)
     }
@@ -226,6 +228,19 @@ class Repository(private val context: Context) {
      * nog niet gevraagd wie de gebruiker is (de personenlijst is dan nog niet compleet).
      */
     val initialSyncPending: StateFlow<Boolean> = _initialSyncPending
+
+    private val _mapWaitPending = MutableStateFlow(prefs.getBoolean("map_wait_pending", false))
+
+    /**
+     * Na toetreden en de eerste synchronisatie: wachten tot overzicht en adreslijst van de offline kaart binnen zijn,
+     * zodat een nieuwe hulpverlener niet zonder kaart (en dus zonder adressen) op pad gaat.
+     */
+    val mapWaitPending: StateFlow<Boolean> = _mapWaitPending
+
+    fun finishMapWait() {
+        prefs.edit().putBoolean("map_wait_pending", false).apply()
+        _mapWaitPending.value = false
+    }
 
     /**
      * Na een sessie waarin de peer al zijn ontbrekende events gestuurd heeft: rondt de eerste synchronisatie af,

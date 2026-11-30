@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
@@ -121,6 +122,7 @@ private fun Screens(repo: Repository, nav: Nav, requestPermissions: () -> Unit) 
         is Screen.MarkerDetail -> MarkerDetailScreen(repo, nav, s.id)
         is Screen.PhotoView -> PhotoViewScreen(repo, nav, s.photo, s.title)
         Screen.Weather -> WeatherScreen(repo, nav)
+        Screen.Announcements -> AnnouncementsScreen(repo, nav)
         Screen.Sync -> SyncScreen(repo, nav)
         Screen.MapPackages -> MapPackagesScreen(repo, nav)
         Screen.ContactImport -> ContactImportScreen(repo, nav)
@@ -230,6 +232,7 @@ private data class MoreItem(val label: String, val sub: String, val icon: ImageV
 private fun MoreTab(nav: Nav, isAdmin: Boolean) {
     // Op hoe vaak iets tijdens een ramp nodig is (spec app-usability "Volgorde van het tabblad Meer").
     val items = listOfNotNull(
+        MoreItem("Mededelingen", "Berichten van de coordinator aan iedereen", Icons.Default.Campaign, Screen.Announcements),
         MoreItem("Weer", "Verwachting, waarschuwingen, zon", Icons.Default.Cloud, Screen.Weather),
         MoreItem("Gegevens delen", "Met wie en wanneer, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
         MoreItem("Hulpverleners", "Wie de app gebruikt: toelaten, coordinators", Icons.Default.Groups, Screen.Members),

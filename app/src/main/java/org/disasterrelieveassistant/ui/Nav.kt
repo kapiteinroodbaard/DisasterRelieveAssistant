@@ -28,6 +28,8 @@ sealed interface Screen {
     data class MarkerDetail(val id: String) : Screen
     data class PhotoView(val photo: PhotoRef, val title: String) : Screen
     data object Weather : Screen
+    /** Mededelingen van de coordinator (spec announcements). */
+    data object Announcements : Screen
     data object Sync : Screen
     data object MapPackages : Screen
     data object ContactImport : Screen

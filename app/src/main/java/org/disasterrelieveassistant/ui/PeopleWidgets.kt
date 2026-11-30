@@ -128,12 +128,15 @@ fun MarkerPickerDialog(state: CommunityState, onDismiss: () -> Unit, onPick: (St
     )
 }
 
-/** Persoon zoeken op naam. */
+/** Persoon zoeken op naam; personen waarvoor [likely] waar is staan bovenaan. */
 @Composable
-fun PersonPickerDialog(state: CommunityState, title: String, exclude: String? = null, onDismiss: () -> Unit, onPick: (Person) -> Unit) {
+fun PersonPickerDialog(
+    state: CommunityState, title: String, exclude: String? = null, likely: (Person) -> Boolean = { false },
+    onDismiss: () -> Unit, onPick: (Person) -> Unit,
+) {
     var q by remember { mutableStateOf("") }
     val hits = state.people.values.filter { it.id != exclude && (q.isBlank() || it.name.contains(q.trim(), ignoreCase = true)) }
-        .sortedBy { it.name.lowercase() }.take(50)
+        .sortedWith(compareByDescending(likely).thenBy { it.name.lowercase() }).take(50)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

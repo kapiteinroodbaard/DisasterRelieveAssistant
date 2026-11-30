@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import org.disasterrelieveassistant.core.event.NeedRemoved
 import org.disasterrelieveassistant.core.event.PersonAddressSet
 import org.disasterrelieveassistant.core.event.PersonContact
 import org.disasterrelieveassistant.core.event.PersonDetailsSet
+import org.disasterrelieveassistant.core.event.PersonMerged
 import org.disasterrelieveassistant.core.event.PersonRemoved
 import org.disasterrelieveassistant.data.Repository
 
@@ -57,12 +59,21 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
     val p = state.people[personId]
     val me = repo.me ?: return
     if (p == null) {
-        Column { SubScreenBar("Persoon", nav::back); Hint("Deze persoon staat niet (meer) in de app.", Modifier.padding(16.dp)) }
+        val into = state.mergedPeople[personId]?.let { state.people[it] }
+        Column(Modifier.padding(bottom = 16.dp)) {
+            SubScreenBar("Persoon", nav::back)
+            if (into == null) Hint("Deze persoon staat niet (meer) in de app.", Modifier.padding(16.dp))
+            else Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Notice("Deze persoon was dubbel ingevoerd en is samengevoegd met ${into.name}. Status en hulpvragen staan daar.")
+                OutlinedButton(onClick = { nav.replace(Screen.PersonDetail(into.id)) }, modifier = Modifier.fillMaxWidth()) { Text("Naar ${into.name}") }
+            }
+        }
         return
     }
     val isAdmin = state.isAdmin(me)
     val feedback = LocalFeedback.current
     var dialog by remember { mutableStateOf<String?>(null) }
+    var mergeWith by remember { mutableStateOf<Person?>(null) }
     var more by rememberSaveable { mutableStateOf<String?>(null) }
     fun toggle(k: String) { more = if (more == k) null else k }
 
@@ -114,6 +125,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
                     OutlinedButton(onClick = { dialog = "address" }) { Text(if (p.address == null) "Woonadres kiezen" else "Woonadres wijzigen") }
                     if (p.address != null) TextButton(onClick = { repo.emit(PersonAddressSet(p.id, null)) }) { Text("Geen woonadres") }
                     LinkSection(repo, state, p, me, isAdmin)
+                    if (isAdmin) OutlinedButton(onClick = { dialog = "merge" }) { Text("Dubbel? Samenvoegen met…") }
                     if (isAdmin) TextButton(onClick = { dialog = "remove" }) { Text("Persoon verwijderen", color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -130,6 +142,14 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
         }
     }
 
+    mergeWith?.let { other ->
+        MergeDialog(p, other, onDismiss = { mergeWith = null }) { from, into ->
+            mergeWith = null
+            feedback.pending("✓ ${from.name} samengevoegd met ${into.name}", listOf(PersonMerged(from.id, into.id)))
+            if (from.id == p.id) nav.replace(Screen.PersonDetail(into.id))
+        }
+    }
+
     when (dialog) {
         "need" -> NeedDialog(repo, p) { dialog = null }
         "details" -> DetailsDialog(p, onDismiss = { dialog = null }) { given, family, group ->
@@ -139,14 +159,72 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
         "address" -> AddressPickerDialog(repo, state, "Woonadres", onDismiss = { dialog = null }) { ref, _ ->
             if (ref != null) repo.emit(PersonAddressSet(p.id, ref)); dialog = null
         }
+        "merge" -> PersonPickerDialog(
+            state, "${p.name} samenvoegen met", exclude = p.id, likely = { similarPerson(p, it) },
+            onDismiss = { dialog = null },
+        ) { other -> mergeWith = other; dialog = null }
         "remove" -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text("${p.name} verwijderen?") },
-            text = { Text("Bijvoorbeeld als iemand dubbel is ingevoerd. Open behoeften van deze persoon vervallen.") },
+            text = {
+                val open = p.openNeeds
+                Text(
+                    (if (open.isEmpty()) "Status en geschiedenis van deze persoon verdwijnen."
+                    else "Deze hulpvragen vervallen: " + open.joinToString("; ") { "${Labels.need(it.category).lowercase()}: ${it.text}" } + ".") +
+                        "\n\nDubbel ingevoerd? Gebruik dan \"Samenvoegen met…\": dan blijven status en hulpvragen bewaard.",
+                )
+            },
             confirmButton = { TextButton(onClick = { repo.emit(PersonRemoved(p.id)); dialog = null; nav.back() }) { Text("Verwijderen") } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Annuleren") } },
         )
     }
+}
+
+/**
+ * Bevestiging van samenvoegen: de coordinator kiest wie overblijft (standaard de persoon met woonadres) en ziet wat
+ * er overgaat (spec people "Dubbele personen samenvoegen").
+ */
+@Composable
+private fun MergeDialog(a: Person, b: Person, onDismiss: () -> Unit, onMerge: (from: Person, into: Person) -> Unit) {
+    var keepA by remember { mutableStateOf(a.address != null || b.address == null) }
+    val into = if (keepA) a else b
+    val from = if (keepA) b else a
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Samenvoegen") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Wie blijft er over?", fontWeight = FontWeight.Bold)
+                listOf(a, b).forEach { p ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { keepA = p === a },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = into === p, onClick = { keepA = p === a })
+                        Column {
+                            Text(p.name)
+                            Hint(p.address?.label ?: "Geen woonadres")
+                        }
+                    }
+                }
+                Text(
+                    "Van ${from.name} gaan naar ${into.name}: de nieuwste status, " +
+                        (if (from.openNeeds.isEmpty()) "" else "${from.openNeeds.size} hulpvraag/-vragen, ") +
+                        "de geschiedenis" + (if (from.linkedMember != null) ", de koppeling met de hulpverlener" else "") +
+                        (if (into.address == null && from.address != null) " en het woonadres" else "") +
+                        ". Naam en adres van ${into.name} blijven. ${from.name} verdwijnt uit de lijst.",
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onMerge(from, into) }) { Text("Samenvoegen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuleren") } },
+    )
+}
+
+/** Waarschijnlijk dezelfde persoon of hetzelfde huishouden: zelfde familienaam of zelfde woonadres. */
+private fun similarPerson(a: Person, b: Person): Boolean {
+    fun family(p: Person) = p.familyName.trim().lowercase().removePrefix("fam.").trim()
+    return (family(a).isNotEmpty() && family(a) == family(b)) || (a.address != null && a.address?.key == b.address?.key)
 }
 
 /** Behoeften met de status van hun taak; aantikken opent de taak, het kruisje laat de behoefte vervallen. */

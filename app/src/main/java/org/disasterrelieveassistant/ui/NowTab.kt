@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ExpandLess
@@ -48,9 +49,9 @@ import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
 
 /**
- * Startscherm "Nu" (spec app-usability "Startscherm Nu"): lokale weerswaarschuwingen, wat de coordinator moet
- * beoordelen, een melding als de gebruiker de enige coordinator is, mijn lopende taken met "Klaar", mijn eigen status en
- * onderaan de schakelaar voor delen met anderen.
+ * Startscherm "Nu" (spec app-usability "Startscherm Nu"): lokale weerswaarschuwingen, geldende mededelingen, wat de
+ * coordinator moet beoordelen, een melding als de gebruiker de enige coordinator is, mijn lopende taken met "Klaar",
+ * mijn eigen status en onderaan de schakelaar voor delen met anderen.
  */
 @Composable
 fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
@@ -60,6 +61,7 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
     val now = rememberNow()
     var completing by remember { mutableStateOf<String?>(null) }
     var selfOpen by remember { mutableStateOf(false) }
+    var posting by remember { mutableStateOf(false) }
     val isAdmin = state.isAdmin(me)
     val mine = state.activeTasksOf(me).sortedWith(compareBy({ it.priority ?: 9 }, { it.createdAt }))
     val requests = state.tasks.values.count { it.status == TaskStatus.NEW }
@@ -87,6 +89,14 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
                     }
                 }
             }
+        }
+
+        // Geldende mededelingen, nieuwste eerst (spec announcements).
+        state.announcements.filter { it.isActive(now) }.asReversed().forEach { a ->
+            AnnouncementCard(repo, state, a, now, isAdmin, onClick = { nav.go(Screen.Announcements) })
+        }
+        if (isAdmin) OutlinedButton(onClick = { posting = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Default.Campaign, null); Spacer(Modifier.width(8.dp)); Text("Mededeling aan iedereen")
         }
 
         if (isAdmin && state.admins.size == 1) {
@@ -153,6 +163,8 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
         SharingCard(running, turnOn)
         VSpace(80.dp)
     }
+
+    if (posting) PostAnnouncementDialog(repo) { posting = false }
 
     completing?.let { id ->
         state.tasks[id]?.let { t ->

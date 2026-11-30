@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Badge
@@ -251,6 +252,7 @@ fun TaskRow(
     state: CommunityState, t: Task, showHelpers: Boolean = false, dimmed: Boolean = false,
     note: String? = null, noteWarning: Boolean = false, onClick: () -> Unit,
 ) {
+    val now = rememberNow()
     val group = t.personId?.let { state.people[it]?.group }
         ?: t.addressKey?.let { state.addresses[it] }?.residents?.mapNotNull { state.people[it]?.group }?.distinct()?.singleOrNull()
     // Elke taak als tegel met afgeronde hoeken; de prioriteit staat altijd verticaal in het midden.
@@ -273,6 +275,11 @@ fun TaskRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (t.isOverbooked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (t.isQuiet(now)) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                    Spacer(Modifier.width(4.dp))
+                    Text(quietText(t, now), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (showHelpers && t.helpers.isNotEmpty()) {
                     Text("Bezig: " + t.helpers.joinToString(", ") { state.memberName(it) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 }
@@ -285,6 +292,12 @@ fun TaskRow(
             }
         }
     }
+}
+
+/** "Al 3 uur geen nieuws" bij een bezige taak zonder teken van leven van de hulpverleners. */
+fun quietText(t: Task, now: Long): String {
+    val hours = (t.quietFor(now) ?: 0L) / 3_600_000L
+    return if (hours < 1) "Geen nieuws" else "Al $hours uur geen nieuws"
 }
 
 /** Toewijzing boven de takenlimiet: een taak teruggeven of de overschrijding accepteren. */
@@ -320,6 +333,7 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
     val isAdmin = state.isAdmin(me)
     val joined = me in t.helpers
     val myLoad = state.activeTasksOf(me).size
+    val now = rememberNow()
     val joinable = !joined && (t.status == TaskStatus.OPEN || t.status == TaskStatus.IN_PROGRESS)
     val limit = state.settings.taskLimit
     val canJoin = joinable && !t.isFull && myLoad < limit
@@ -368,6 +382,10 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                     }
                 }
             }
+            if (t.isQuiet(now)) Notice(
+                quietText(t, now) + if (me in t.helpers) ". Plaats een bericht of tik op Klaar." else ". Vraag hoe het gaat.",
+                NoticeKind.WARNING, Modifier.padding(vertical = 8.dp),
+            )
             if (t.isOverbooked) Notice("${t.helpers.size}/${t.maxHelpers}: te veel mensen. De coordinator beslist wie blijft.", NoticeKind.ERROR, Modifier.padding(vertical = 8.dp))
             openRequest?.let {
                 Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {

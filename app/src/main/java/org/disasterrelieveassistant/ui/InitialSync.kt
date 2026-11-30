@@ -12,22 +12,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
 
 /**
  * Eerste synchronisatie na toetreden (spec people "Zelfregistratie"): een laadbalk tot de events van de community
  * binnen zijn. Pas daarna vraagt de app "Wie ben jij?", zodat de gebruiker zichzelf in een volledige lijst kan vinden.
- * Het scherm verdwijnt vanzelf zodra [Repository.initialSyncPending] onwaar wordt.
+ * Daarna wacht het scherm op overzicht en adreslijst van de offline kaart ([Repository.mapWaitPending]). Het scherm
+ * verdwijnt vanzelf zodra beide rond zijn.
  */
 @Composable
 fun InitialSyncScreen(repo: Repository, onSkip: () -> Unit) {
+    val initialSync by repo.initialSyncPending.collectAsState()
+    if (initialSync) EventsPhase(repo, onSkip) else MapPhase(repo, onSkip)
+}
+
+@Composable
+private fun EventsPhase(repo: Repository, onSkip: () -> Unit) {
     val engine by DeploymentService.engine.collectAsState()
     val engineState = engine?.state?.collectAsState()?.value
     // De sessie die het meest te sturen heeft bepaalt de balk.
@@ -62,7 +74,41 @@ fun InitialSyncScreen(repo: Repository, onSkip: () -> Unit) {
         }
         Text(status, style = MaterialTheme.typography.titleMedium)
         if (progress == null && lastError != null) Hint("Vorige poging mislukt: $lastError. De app probeert het opnieuw.")
-        Hint("Daarna vraagt de app wie jij bent. Foto's en kaarten komen later.")
+        Hint("Daarna komt de offline kaart binnen. Foto's komen later.")
         TextButton(onClick = onSkip) { Text("Nu overslaan") }
+    }
+}
+
+/**
+ * Wachten op de offline kaart: overzicht en adreslijst van de actieve pakketten. Zonder adreslijst kan een nieuwe
+ * hulpverlener onderweg geen adres kiezen; de details (inzoomen) komen daarna vanzelf.
+ */
+@Composable
+private fun MapPhase(repo: Repository, onSkip: () -> Unit) {
+    val state by repo.state.collectAsState()
+    val version by repo.blobVersion.collectAsState()
+    // blobVersion telt alleen bij een complete blob; tussendoor elke 2 s de voortgang opnieuw tellen.
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(2_000); tick++ } }
+    val refs = state.activeMapPackages.flatMap { listOfNotNull(it.event.overview, it.event.addresses) }
+    val total = refs.sumOf { it.chunks.size }
+    val missing = remember(refs, version, tick) { refs.sumOf { repo.blobs.missingChunks(it).size } }
+    LaunchedEffect(refs.isEmpty(), missing) { if (refs.isEmpty() || missing == 0) repo.finishMapWait() }
+
+    Column(
+        Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Offline kaart ophalen", style = MaterialTheme.typography.headlineSmall)
+        Text("Houd je telefoon nog even bij die van de ander.", textAlign = TextAlign.Center)
+        if (total > 0) {
+            LinearProgressIndicator(progress = { (total - missing).toFloat() / total }, modifier = Modifier.fillMaxWidth())
+            Text("${100 * (total - missing) / total}% binnen", style = MaterialTheme.typography.titleMedium)
+        } else {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        Notice("Zonder offline kaart kun je onderweg geen adressen kiezen. De details om in te zoomen komen daarna vanzelf.")
+        TextButton(onClick = { repo.finishMapWait(); onSkip() }) { Text("Zonder kaart verder") }
     }
 }

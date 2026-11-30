@@ -35,6 +35,7 @@ import org.disasterrelieveassistant.core.event.PersonAdded
 import org.disasterrelieveassistant.core.event.PersonAddressSet
 import org.disasterrelieveassistant.core.event.PersonContact
 import org.disasterrelieveassistant.core.event.PersonDetailsSet
+import org.disasterrelieveassistant.core.event.PersonMerged
 import org.disasterrelieveassistant.core.event.PersonHealthSet
 import org.disasterrelieveassistant.core.event.PersonRemoved
 import org.disasterrelieveassistant.core.event.PersonWhereaboutsSet
@@ -518,5 +519,60 @@ class PeopleTest {
         assertEquals(1000, s.people.size)
         assertEquals(334, s.addresses.size)
         assertTrue("projectie duurde $ms ms", ms < 200)
+    }
+
+    @Test
+    fun `samenvoegen neemt nieuwste status, hulpvragen, geschiedenis en koppeling over`() {
+        emit(admin, PersonAdded("fam", "Fam.", "de Graaf", 0, address = kerkstraat))
+        emit(jan, PersonAdded("dub", "mevr.", "De Graaf", 2))
+        emit(jan, PersonHealthSet("dub", Health.LIGHTLY_INJURED))
+        emit(jan, NeedAdded("n1", "dub", NeedCategory.OTHER, "koud, geen licht"))
+        emit(kees, MemberPersonLinked(kees.id, "dub"))
+        emit(jan, PersonWhereaboutsSet("piet", WhereaboutsKind.UNKNOWN))
+        emit(jan, PersonAdded("buur", "Buur", "Man", 0))
+        emit(jan, PersonWhereaboutsSet("buur", WhereaboutsKind.WITH_PERSON, withPersonId = "dub"))
+
+        // Alleen een coordinator mag samenvoegen.
+        emit(jan, PersonMerged("dub", "fam"))
+        assertNotNull(state().people["dub"])
+
+        emit(admin, PersonMerged("dub", "fam"))
+        val s = state()
+        assertNull(s.people["dub"])
+        assertEquals("fam", s.mergedPeople["dub"])
+        val fam = s.people["fam"]!!
+        assertEquals(Health.LIGHTLY_INJURED, fam.health)
+        assertEquals(kerkstraat.key, fam.address!!.key)
+        assertEquals(2, fam.group)
+        assertEquals(listOf("koud, geen licht"), fam.openNeeds.map { it.text })
+        assertEquals("fam", s.tasks["need:n1"]!!.personId)
+        assertEquals(kees.id, fam.linkedMember)
+        assertEquals("fam", s.people["buur"]!!.whereabouts.withPersonId)
+        assertTrue(fam.history.any { it.text.startsWith("samengevoegd met mevr. De Graaf") })
+        assertTrue(fam.history.any { it.text.contains("koud, geen licht") })
+    }
+
+    @Test
+    fun `events over een samengevoegde persoon van een telefoon die het nog niet wist komen bij de overgebleven persoon`() {
+        emit(admin, PersonAdded("fam", "Fam.", "Bosman", 0, address = kerkstraat))
+        emit(jan, PersonAdded("dub", "Wim", "Bosman", 0))
+        emit(admin, PersonMerged("dub", "fam"))
+        // Jan wist nog niets van het samenvoegen: status telt, naam en adres van het dubbel niet.
+        emit(jan, PersonHealthSet("dub", Health.HEALTHY))
+        emit(jan, NeedAdded("n2", "dub", NeedCategory.OTHER, "medicijnen"))
+        emit(jan, PersonDetailsSet("dub", "Willem", "Bosman", 0))
+        emit(jan, PersonAddressSet("dub", dorpsweg))
+        val fam = state().people["fam"]!!
+        assertEquals(Health.HEALTHY, fam.health)
+        assertEquals(listOf("medicijnen"), fam.openNeeds.map { it.text })
+        assertEquals("Fam. Bosman", fam.name)
+        assertEquals(kerkstraat.key, fam.address!!.key)
+        assertEquals(1, state().people.size)
+        // Doorgaand samenvoegen: wat in "fam" opging volgt mee naar de volgende.
+        emit(admin, PersonAdded("bos", "W.", "Bosman", 0, address = kerkstraat))
+        emit(admin, PersonMerged("fam", "bos"))
+        emit(jan, PersonContact("dub", ContactKind.SEEN))
+        assertEquals("bos", state().mergedPeople["dub"])
+        assertNotNull(state().people["bos"]!!.lastContact)
     }
 }

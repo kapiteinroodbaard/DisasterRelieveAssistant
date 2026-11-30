@@ -117,6 +117,14 @@ data class PersonAddressSet(val personId: String, val address: AddressRef?) : Ev
 @Serializable @SerialName("person_removed")
 data class PersonRemoved(val personId: String) : EventBody()
 
+/**
+ * Alleen door een coordinator: [personId] is dubbel ingevoerd en gaat op in [intoPersonId]. De nieuwste status per
+ * soort, hulpvragen, geschiedenis en koppeling gaan over; latere events over [personId] (van telefoons die het
+ * samenvoegen nog niet kenden) gelden voor [intoPersonId]. Oudere versies negeren dit event en tonen beide personen.
+ */
+@Serializable @SerialName("person_merged")
+data class PersonMerged(val personId: String, val intoPersonId: String) : EventBody()
+
 @Serializable @SerialName("person_contact")
 data class PersonContact(val personId: String, val kind: ContactKind, val note: String = "") : EventBody()
 
@@ -232,6 +240,23 @@ data class StatusRequested(val taskId: String, val requestId: String) : EventBod
 
 @Serializable @SerialName("status_request_received")
 data class StatusRequestReceived(val requestId: String) : EventBody()
+
+// --- Mededelingen (spec announcements) ---
+
+/**
+ * Alleen door een coordinator: mededeling aan de hele gemeenschap. [validUntil] (ms sinds epoch) laat hem vanzelf
+ * verlopen; zonder geldt hij tot hij wordt ingetrokken.
+ */
+@Serializable @SerialName("announcement_posted")
+data class AnnouncementPosted(val announcementId: String, val text: String, val validUntil: Long? = null) : EventBody()
+
+/** Alleen door een coordinator. */
+@Serializable @SerialName("announcement_withdrawn")
+data class AnnouncementWithdrawn(val announcementId: String) : EventBody()
+
+/** Automatisch door elke telefoon die de mededeling binnenkrijgt, zodat de coordinator ziet wie hem heeft. */
+@Serializable @SerialName("announcement_received")
+data class AnnouncementReceived(val announcementId: String) : EventBody()
 
 // --- Weer (spec weather-info) ---
 

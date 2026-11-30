@@ -205,4 +205,27 @@ class TaskCoordinationTest {
         emit(r[1], pkg("elders", 3, BBox(51.0, 3.0, 51.1, 3.1)))
         assertEquals(setOf("nieuw", "elders"), state().activeMapPackages.map { it.id }.toSet())
     }
+
+    @Test
+    fun `bezige taak zonder nieuws wordt stil na een uur en een bericht van een hulpverlener telt als nieuws`() {
+        val hour = 60 * 60_000L
+        emit(admin, TaskCreated("t", "Water", ""))
+        emit(admin, TaskTriaged("t", 2, 2))
+        assertEquals(null, state().tasks["t"]!!.quietFor(now))
+        emit(r[0], TaskJoined("t"))
+        val joined = state().tasks["t"]!!.lastActivity!!
+        assertFalse(state().tasks["t"]!!.isQuiet(now))
+        now += hour
+        assertTrue(state().tasks["t"]!!.isQuiet(now))
+        // Een bericht van de coordinator is geen teken van leven van de hulpverlener.
+        emit(admin, TaskUpdatePosted("t", "u1", "Hoe gaat het?"))
+        assertEquals(joined, state().tasks["t"]!!.lastActivity)
+        emit(r[0], TaskUpdatePosted("t", "u2", "Nog bezig"))
+        assertFalse(state().tasks["t"]!!.isQuiet(now))
+        now += hour
+        emit(admin, TaskAssigned("t", r[1].id))
+        assertFalse(state().tasks["t"]!!.isQuiet(now))
+        emit(r[1], TaskCompleted("t"))
+        assertEquals(null, state().tasks["t"]!!.quietFor(now + 5 * hour))
+    }
 }

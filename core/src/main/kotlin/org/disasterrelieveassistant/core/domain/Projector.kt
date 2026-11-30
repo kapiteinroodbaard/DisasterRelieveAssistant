@@ -1,6 +1,9 @@
 package org.disasterrelieveassistant.core.domain
 
 import org.disasterrelieveassistant.core.event.AddressCorrected
+import org.disasterrelieveassistant.core.event.AnnouncementPosted
+import org.disasterrelieveassistant.core.event.AnnouncementReceived
+import org.disasterrelieveassistant.core.event.AnnouncementWithdrawn
 import org.disasterrelieveassistant.core.event.AddressPhotoAdded
 import org.disasterrelieveassistant.core.event.AddressRef
 import org.disasterrelieveassistant.core.event.AddressSafetySet
@@ -34,6 +37,7 @@ import org.disasterrelieveassistant.core.event.PersonAdded
 import org.disasterrelieveassistant.core.event.PersonAddressSet
 import org.disasterrelieveassistant.core.event.PersonContact
 import org.disasterrelieveassistant.core.event.PersonDetailsSet
+import org.disasterrelieveassistant.core.event.PersonMerged
 import org.disasterrelieveassistant.core.event.PersonHealthSet
 import org.disasterrelieveassistant.core.event.PersonRemoved
 import org.disasterrelieveassistant.core.event.PersonWhereaboutsSet
@@ -86,6 +90,7 @@ object Projector {
         var addressKey: String?, val createdAt: Hlc, val createdBy: String,
     ) {
         var health = Health.UNKNOWN
+        var healthAt: Hlc? = null
         var contact: Contact? = null
         var whereabouts = Whereabouts.UNKNOWN
         val needs = LinkedHashMap<String, MNeed>()
@@ -104,7 +109,7 @@ object Projector {
 
     private class MTask(
         val id: String, val kind: TaskKind, var title: String, var description: String,
-        val addressKey: String?, val personId: String?,
+        val addressKey: String?, var personId: String?,
         val lat: Double?, val lon: Double?, val createdAt: Hlc, val createdBy: String,
     ) {
         var priority: Int? = null
@@ -117,6 +122,16 @@ object Projector {
         var completionNote = ""
         val statusRequests = LinkedHashMap<String, MStatusRequest>()
         val pendingAssignments = LinkedHashSet<String>()
+        var lastActivity: Hlc? = null
+
+        /** Teken van leven van een hulpverlener (zie [Task.lastActivity]). */
+        fun touch(e: Event) { if (e.author in helpers) lastActivity = e.hlc }
+    }
+
+    private class MAnnouncement(val id: String, val text: String, val at: Hlc, val by: String, val validUntil: Long?) {
+        var withdrawnAt: Hlc? = null
+        var withdrawnBy: String? = null
+        val received = LinkedHashSet<String>()
     }
 
     private class MStatusRequest(val id: String, val at: Hlc, val by: String, val recipients: List<String>) {
@@ -132,6 +147,9 @@ object Projector {
         val addresses = LinkedHashMap<String, MAddress>()
         /** Hulpverlener -> gekoppelde persoon. */
         val memberPerson = LinkedHashMap<String, String>()
+        val announcements = LinkedHashMap<String, MAnnouncement>()
+        /** Samengevoegde personen: dubbel -> persoon waarin die opging. */
+        val merged = HashMap<String, String>()
         /** Verwijderde behoeften: een later afgespeeld [NeedAdded] met dezelfde id brengt ze niet terug. */
         val removedNeeds = HashSet<String>()
         val markers = LinkedHashMap<String, Marker>()
@@ -168,6 +186,45 @@ object Projector {
         fun active(author: String) = members[author]?.let { it.revokedAt == null } == true
         fun admin(author: String) = members[author]?.let { it.revokedAt == null && it.role == Role.ADMIN } == true
 
+        /** Persoon waarin [id] (eventueel via meerdere samenvoegingen) is opgegaan, of [id] zelf. */
+        fun resolve(id: String): String {
+            var current = id
+            repeat(merged.size) { current = merged[current] ?: return current }
+            return current
+        }
+
+        /** Personen waarin het event over [id] terechtkomt: na samenvoegen de overgebleven persoon. */
+        fun person(id: String): MPerson? = people[resolve(id)]
+
+        /**
+         * Dubbel [from] gaat op in [into]: per soort de nieuwste status, hulpvragen (met hun taken), geschiedenis,
+         * groep en woonadres als [into] die nog niet heeft, en de koppeling met een hulpverlener.
+         */
+        fun merge(from: MPerson, into: MPerson, e: Event) {
+            if (from.healthAt != null && (into.healthAt == null || from.healthAt!! > into.healthAt!!)) {
+                into.health = from.health; into.healthAt = from.healthAt
+            }
+            if (from.contact != null && (into.contact == null || from.contact!!.at > into.contact!!.at)) into.contact = from.contact
+            val fw = from.whereabouts.at
+            if (fw != null && (into.whereabouts.at == null || fw > into.whereabouts.at!!)) into.whereabouts = from.whereabouts
+            if (into.group == Person.NO_GROUP) into.group = from.group
+            val oldAddress = from.addressKey
+            if (into.addressKey == null) into.addressKey = oldAddress
+            from.needs.forEach { (id, n) -> into.needs[id] = n; tasks[needTaskId(id)]?.personId = into.id }
+            into.history += from.history
+            into.history.sortBy { it.at }
+            val linkedToFrom = memberPerson.filterValues { it == from.id }.keys
+            val intoLinked = into.id in memberPerson.values
+            linkedToFrom.forEach { m -> if (intoLinked) memberPerson.remove(m) else memberPerson[m] = into.id }
+            people.values.forEach { o -> if (o.whereabouts.withPersonId == from.id) o.whereabouts = o.whereabouts.copy(withPersonId = into.id) }
+            if (into.whereabouts.withPersonId == into.id) into.whereabouts = Whereabouts.UNKNOWN
+            people.remove(from.id)
+            merged[from.id] = into.id
+            note(into, e, "samengevoegd met ${from.name}" + (from.addressKey?.let { k -> addresses[k]?.let { " (${it.label})" } } ?: ""))
+            oldAddress?.let { if (it != into.addressKey) checkStatusTask(it, e) }
+            into.addressKey?.let { checkStatusTask(it, e) }
+        }
+
         fun touch(ref: AddressRef): MAddress = addresses.getOrPut(ref.key) { MAddress(ref.key, ref.label, ref.lat, ref.lon) }
 
         fun residents(key: String) = people.values.filter { it.addressKey == key }
@@ -175,6 +232,8 @@ object Projector {
         /** Contact vastleggen (design D4) en kijken of "status opnemen" daarmee rond is. */
         fun contact(p: MPerson, e: Event, kind: ContactKind) {
             p.contact = Contact(e.hlc, e.author, kind)
+            p.addressKey?.let { tasks[statusTaskId(it)]?.touch(e) }
+            p.needs.keys.forEach { tasks[needTaskId(it)]?.touch(e) }
             p.addressKey?.let { checkStatusTask(it, e) }
         }
 
@@ -290,23 +349,30 @@ object Projector {
                     p.needs.keys.forEach { n -> tasks[needTaskId(n)]?.let { if (it.completedAt == null) tasks.remove(it.id) } }
                     p.addressKey?.let { checkStatusTask(it, e) }
                 }
-                is PersonContact -> people[b.personId]?.let { p ->
+                is PersonMerged -> if (admin(e.author)) {
+                    val from = people[b.personId]
+                    val into = person(b.intoPersonId)
+                    if (from != null && into != null && from !== into) merge(from, into, e)
+                }
+                is PersonContact -> person(b.personId)?.let { p ->
                     contact(p, e, b.kind)
                     val what = if (b.kind == ContactKind.SEEN) "contact gehad" else "contact (${Labels.contact(b.kind).lowercase()})"
                     note(p, e, what + if (b.note.isNotBlank()) ": ${b.note}" else "")
                 }
-                is PersonHealthSet -> people[b.personId]?.let { p ->
+                is PersonHealthSet -> person(b.personId)?.let { p ->
                     p.health = b.health
+                    p.healthAt = e.hlc
                     note(p, e, Labels.health(b.health) + if (b.via) " (via een ander)" else "")
                     contact(p, e, implicitKind(p, e, b.via))
                 }
-                is PersonWhereaboutsSet -> people[b.personId]?.let { p ->
-                    if (b.kind == WhereaboutsKind.WITH_PERSON && (b.withPersonId == null || b.withPersonId == p.id)) return@let
-                    p.whereabouts = Whereabouts(b.kind, b.markerId, b.withPersonId, b.address, b.note.trim(), e.hlc, e.author)
+                is PersonWhereaboutsSet -> person(b.personId)?.let { p ->
+                    val with = b.withPersonId?.let(::resolve)
+                    if (b.kind == WhereaboutsKind.WITH_PERSON && (with == null || with == p.id)) return@let
+                    p.whereabouts = Whereabouts(b.kind, b.markerId, with, b.address, b.note.trim(), e.hlc, e.author)
                     note(p, e, "verblijf: " + whereaboutsText(p.whereabouts))
                     contact(p, e, implicitKind(p, e, b.via))
                 }
-                is NeedAdded -> people[b.personId]?.let { p ->
+                is NeedAdded -> person(b.personId)?.let { p ->
                     val tid = needTaskId(b.needId)
                     if (b.needId !in p.needs && tid !in tasks && b.needId !in removedNeeds) {
                         p.needs[b.needId] = MNeed(b.needId, b.category, b.text.trim(), e.hlc, e.author)
@@ -344,7 +410,7 @@ object Projector {
                         memberPerson.remove(b.member)?.let { pid ->
                             log(e, ActivityCategory.MEMBERS, "ontkoppelde ${members[b.member]!!.name} van ${people[pid]?.name ?: "een persoon"}", personId = pid)
                         }
-                    } else people[b.personId]?.let { p ->
+                    } else person(b.personId)?.let { p ->
                         val other = memberPerson.entries.firstOrNull { it.value == p.id && it.key != b.member }?.key
                         if (other != null && !admin(e.author)) return@let
                         other?.let { memberPerson.remove(it) }
@@ -390,6 +456,7 @@ object Projector {
                 is TaskJoined -> tasks[b.taskId]?.let {
                     if (it.completedAt == null && e.author !in it.helpers) {
                         it.helpers += e.author
+                        it.lastActivity = e.hlc
                         log(e, ActivityCategory.TASK, "nam taak op zich: ${it.title}", taskId = it.id)
                     }
                 }
@@ -404,6 +471,7 @@ object Projector {
                     if (t.completedAt == null && active(b.member) && b.member !in t.helpers) {
                         val load = tasks.values.count { it.completedAt == null && b.member in it.helpers }
                         t.helpers += b.member
+                        t.lastActivity = e.hlc
                         if (load >= settings.taskLimit) t.pendingAssignments += b.member
                         val who = if (b.member == e.author) "zichzelf" else members[b.member]!!.name
                         log(e, ActivityCategory.TASK, "wees taak toe aan $who: ${t.title}", taskId = t.id)
@@ -417,11 +485,12 @@ object Projector {
                     }
                     t.pendingAssignments.remove(b.member)
                 }
-                is AssignmentResolved -> tasks[b.taskId]?.pendingAssignments?.remove(e.author)
+                is AssignmentResolved -> tasks[b.taskId]?.let { t -> t.pendingAssignments.remove(e.author); t.touch(e) }
                 is TaskUpdatePosted -> tasks[b.taskId]?.let { t ->
                     if (e.author in t.helpers || admin(e.author)) {
                         if (t.updates.none { it.id == b.updateId }) {
                             t.updates += TaskUpdate(b.updateId, b.text, b.photo, e.hlc, e.author)
+                            t.touch(e)
                             val photo = if (b.photo != null) " (met foto)" else ""
                             log(e, ActivityCategory.TASK, "plaatste een update$photo bij ${t.title}" + if (b.text.isNotBlank()) ": ${b.text}" else "", taskId = t.id)
                         }
@@ -438,7 +507,7 @@ object Projector {
                 is TaskReopened -> if (admin(e.author)) tasks[b.taskId]?.let { t ->
                     if (t.completedAt != null && t.completedAt!! < e.hlc) {
                         t.completedAt = null; t.completedBy = null; t.completionNote = ""
-                        if (t.helpers.isEmpty()) t.openSince = e.hlc
+                        if (t.helpers.isEmpty()) t.openSince = e.hlc else t.lastActivity = e.hlc
                         log(e, ActivityCategory.TASK, "heropende taak: ${t.title}", taskId = t.id)
                     }
                 }
@@ -451,6 +520,20 @@ object Projector {
                 }
                 is StatusRequestReceived -> statusRequestTask[b.requestId]?.let { tasks[it] }
                     ?.statusRequests?.get(b.requestId)?.received?.add(e.author)
+
+                is AnnouncementPosted -> if (admin(e.author) && b.announcementId !in announcements && b.text.isNotBlank()) {
+                    val a = MAnnouncement(b.announcementId, b.text.trim(), e.hlc, e.author, b.validUntil)
+                    a.received += e.author
+                    announcements[a.id] = a
+                    log(e, ActivityCategory.MEMBERS, "plaatste een mededeling: ${a.text}")
+                }
+                is AnnouncementWithdrawn -> if (admin(e.author)) announcements[b.announcementId]?.let { a ->
+                    if (a.withdrawnAt == null) {
+                        a.withdrawnAt = e.hlc; a.withdrawnBy = e.author
+                        log(e, ActivityCategory.MEMBERS, "trok een mededeling in: ${a.text}")
+                    }
+                }
+                is AnnouncementReceived -> announcements[b.announcementId]?.received?.add(e.author)
 
                 is WeatherFetched -> if (weather == null || b.fetchedAt >= weather!!.fetchedAt) { weather = b; weatherBy = e.author }
                 is MapPackagePublished -> if (packages.none { it.first.packageId == b.packageId }) {
@@ -465,7 +548,7 @@ object Projector {
         fun clear(e: Event, what: Set<String>) {
             val labels = ArrayList<String>()
             if (DataCategory.PEOPLE in what) {
-                people.clear(); addresses.clear(); memberPerson.clear()
+                people.clear(); addresses.clear(); memberPerson.clear(); merged.clear()
                 tasks.values.removeAll { it.addressKey != null || it.personId != null }
                 labels += "mensen en adressen"
             }
@@ -536,6 +619,10 @@ object Projector {
                 mapPackages = frozenPackages,
                 settings = settings,
                 dataClearedAt = dataClearedAt,
+                mergedPeople = merged.keys.associateWith(::resolve),
+                announcements = announcements.values.map {
+                    Announcement(it.id, it.text, it.at, it.by, it.validUntil, it.withdrawnAt, it.withdrawnBy, it.received.toSet())
+                },
             )
         }
     }
@@ -588,7 +675,7 @@ object Projector {
             t.priority, t.maxHelpers, t.helpers.toList(), t.updates.toList(), t.completedAt, t.completedBy,
             t.completionNote,
             t.statusRequests.values.map { StatusRequest(it.id, it.at, it.by, it.recipients, it.received.toSet(), it.answered.toSet()) },
-            t.pendingAssignments.toSet(), t.openSince,
+            t.pendingAssignments.toSet(), t.openSince, t.lastActivity,
         )
     }
 

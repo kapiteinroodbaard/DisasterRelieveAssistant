@@ -60,8 +60,9 @@ class MainActivity : ComponentActivity() {
                         OnboardingScreen(repo)
                     } else {
                         val initialSync by repo.initialSyncPending.collectAsState()
+                        val mapWait by repo.mapWaitPending.collectAsState()
                         var skipped by rememberSaveable { mutableStateOf(false) }
-                        if (initialSync && !skipped) {
+                        if ((initialSync || mapWait) && !skipped) {
                             InitialSyncScreen(repo, onSkip = { skipped = true })
                         } else {
                             BackHandler(enabled = nav.canGoBack) { nav.back() }
@@ -83,8 +84,13 @@ class MainActivity : ComponentActivity() {
     private fun openScreen(intent: Intent?) {
         when (intent?.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_WEATHER -> if (nav.current != Screen.Weather) nav.go(Screen.Weather)
+            SCREEN_ANNOUNCEMENTS -> if (nav.current != Screen.Announcements) nav.go(Screen.Announcements)
+            SCREEN_TASK -> intent.getStringExtra(EXTRA_TASK)?.let { id ->
+                if (nav.current != Screen.TaskDetail(id)) nav.go(Screen.TaskDetail(id))
+            }
         }
         intent?.removeExtra(EXTRA_SCREEN)
+        intent?.removeExtra(EXTRA_TASK)
     }
 
     private fun missing(perms: List<String>) = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
@@ -122,5 +128,8 @@ class MainActivity : ComponentActivity() {
         private val nav = Nav()
         const val EXTRA_SCREEN = "screen"
         const val SCREEN_WEATHER = "weather"
+        const val SCREEN_TASK = "task"
+        const val SCREEN_ANNOUNCEMENTS = "announcements"
+        const val EXTRA_TASK = "task_id"
     }
 }

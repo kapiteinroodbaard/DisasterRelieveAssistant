@@ -2,6 +2,7 @@ package org.disasterrelieveassistant.share
 
 import android.content.Context
 import org.disasterrelieveassistant.BuildConfig
+import org.disasterrelieveassistant.ui.InstallSteps
 import java.io.BufferedInputStream
 import java.io.File
 import java.net.ServerSocket
@@ -69,14 +70,16 @@ class ApkServer(context: Context) {
                 <title>Rampenhulp</title></head><body style="font-family:sans-serif;padding:16px">
                 <h2>Rampenhulp installeren</h2>
                 <p><a href="/$fileName" style="font-size:1.3em">$fileName downloaden</a> (${apk.length() / 1024 / 1024} MB)</p>
-                <ol><li>Tik op de link en open het bestand na het downloaden.</li>
-                <li>Sta toe dat je browser of bestandsbeheer apps installeert ("Onbekende apps installeren").</li>
-                <li>Tik op Installeren en open de app.</li></ol></body></html>""".toByteArray()
+                <p>Je telefoon toont onderweg een paar waarschuwingen. Dat is normaal: de app komt niet uit een app-winkel.</p>
+                <ol>${InstallSteps.joinToString("") { (step, warning) -> "<li><b>${escape(step)}</b>" + (warning?.let { "<br>" + escape(it) } ?: "") + "</li>" }}</ol>
+                </body></html>""".toByteArray()
             out.write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${html.size}\r\nConnection: close\r\n\r\n".toByteArray())
             if (!head) out.write(html)
         }
         out.flush()
     }
+
+    private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     companion object {
         const val PORT = 8080
