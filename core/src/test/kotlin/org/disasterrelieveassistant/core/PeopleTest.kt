@@ -171,6 +171,15 @@ class PeopleTest {
     }
 
     @Test
+    fun `eigen status gevraagd zolang gezondheid onbekend`() {
+        emit(admin, PersonAdded("wim", "Wim", "Lenaerts", 1))
+        val created = state().people["wim"]!!.createdAt.wall
+        assertTrue(state().people["wim"]!!.selfStatusDue(6, created + 1)) // net toegetreden, nog niets bekend
+        emit(admin, PersonHealthSet("wim", Health.HEALTHY))
+        assertFalse(state().people["wim"]!!.selfStatusDue(6, created + 1))
+    }
+
+    @Test
     fun `standaardomschrijving is kort en noemt wat je invult`() {
         jansens()
         val task = state().tasks.values.single { it.kind == TaskKind.STATUS_CHECK }

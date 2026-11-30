@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -53,6 +54,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -82,6 +85,8 @@ import org.disasterrelieveassistant.map.AddressIndex
 import org.disasterrelieveassistant.map.MapPackages
 import org.disasterrelieveassistant.map.PlaceSearch
 import org.disasterrelieveassistant.ui.PeopleFilterPanel
+import org.disasterrelieveassistant.core.domain.NameParser
+import org.disasterrelieveassistant.core.domain.Person
 import org.disasterrelieveassistant.ui.ContactImportHolder
 import org.disasterrelieveassistant.ui.pinnedImportAddress
 import org.disasterrelieveassistant.ui.LocalDarkTheme
@@ -179,6 +184,21 @@ fun MapTab(repo: Repository, nav: Nav) {
     LaunchedEffect(search) {
         results = if (search.length < 2) emptyList() else withContext(Dispatchers.IO) { runCatching { AddressIndex.search(repo, search) }.getOrDefault(emptyList()) }
     }
+    val focus = LocalFocusManager.current
+    // Mensen op naam: een hulpverlener naar zijn laatste positie, anderen (of zonder positie) naar hun huis.
+    val peopleHits = if (search.trim().length < 2) emptyList() else state.people.values
+        .filter { NameParser.matches(search.trim(), it.name) }
+        .sortedBy { it.name.lowercase() }.take(8)
+    fun pickPerson(p: Person) {
+        val loc = p.linkedMember?.let { m -> locations.firstOrNull { it.member == m } }
+        val home = p.address
+        when {
+            loc != null -> { ctl.flyTo(loc.lat, loc.lon, 18.0); bubble = loc.member }
+            home != null -> ctl.flyTo(home.lat, home.lon, 18.0)
+            else -> return
+        }
+        search = ""; results = emptyList(); focus.clearFocus()
+    }
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
@@ -203,7 +223,7 @@ fun MapTab(repo: Repository, nav: Nav) {
         Column(Modifier.fillMaxWidth().padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
-                    search, { search = it }, singleLine = true, placeholder = { Text("Adres zoeken") },
+                    search, { search = it }, singleLine = true, placeholder = { Text("Adres of naam zoeken") },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     modifier = Modifier.weight(1f).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
                 )
@@ -216,19 +236,37 @@ fun MapTab(repo: Repository, nav: Nav) {
                     Icon(if (filter.active) Icons.Default.FilterAlt else Icons.Outlined.FilterAlt, "Filters")
                 }
             }
-            if (results.isNotEmpty()) {
-                Card(Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
+            if (results.isNotEmpty() || peopleHits.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                     LazyColumn {
+                        items(peopleHits, key = { "p" + it.id }) { p ->
+                            val loc = p.linkedMember?.let { m -> locations.firstOrNull { it.member == m } }
+                            val where = when {
+                                loc != null -> "hulpverlener, positie ${ago(loc.time)}"
+                                p.address != null -> p.address!!.label
+                                else -> "geen woonadres"
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().clickable(enabled = loc != null || p.address != null) { pickPerson(p) }.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Default.Person, null, Modifier.padding(end = 8.dp))
+                                Column {
+                                    Text(p.name, fontWeight = FontWeight.Bold)
+                                    Text(where, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                         items(results) { a ->
                             Text(
                                 a.label + if (a.postcode.isNotBlank()) " (${a.postcode})" else "",
-                                Modifier.fillMaxWidth().clickable { ctl.flyTo(a.lat, a.lon, 18.0); search = ""; results = emptyList() }.padding(12.dp),
+                                Modifier.fillMaxWidth().clickable { ctl.flyTo(a.lat, a.lon, 18.0); search = ""; results = emptyList(); focus.clearFocus() }.padding(12.dp),
                             )
                         }
                     }
                 }
             } else if (search.length >= 2) {
-                Card { Text(if (state.activeMapPackages.any { it.event.addresses != null }) "Geen adres gevonden" else "Geen adreslijst: download een offline kaart", Modifier.padding(12.dp)) }
+                Card { Text(if (state.activeMapPackages.any { it.event.addresses != null }) "Geen adres of persoon gevonden" else "Niemand gevonden. Voor adressen: download een offline kaart", Modifier.padding(12.dp)) }
             }
             if (showFilters) Card(Modifier.padding(top = 4.dp)) { PeopleFilterPanel(state) }
             ContactImportHolder.pinFor?.let { row ->

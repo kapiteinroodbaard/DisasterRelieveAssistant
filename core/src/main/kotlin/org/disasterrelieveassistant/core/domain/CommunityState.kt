@@ -155,6 +155,12 @@ data class Person(
     val openNeeds get() = needs.filter { it.open }
 
     /** Laatste melding (of aanmaken) ouder dan [hours]: tijd voor "Hoe gaat het met jou?" (spec people "Zelf status doorgeven"). */
+    /**
+     * "Hoe gaat het met jou?" vragen: gezondheid nog onbekend (bijv. net toegetreden) of eigen melding verouderd
+     * ([selfStatusStale]).
+     */
+    fun selfStatusDue(hours: Int, now: Long): Boolean = health == Health.UNKNOWN || selfStatusStale(hours, now)
+
     fun selfStatusStale(hours: Int, now: Long): Boolean = now - (lastContact?.at?.wall ?: createdAt.wall) > hours * 3_600_000L
 
     /** Ernstigste zorg (kleur in lijst en op de kaart). */

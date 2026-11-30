@@ -16,6 +16,8 @@ import org.disasterrelieveassistant.core.crypto.toB64
 import org.disasterrelieveassistant.core.domain.CommunityLocation
 import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.core.domain.Projector
+import org.disasterrelieveassistant.core.event.MemberPersonLinked
+import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.CommunityCreated
 import org.disasterrelieveassistant.core.event.CommunityLocationSet
 import org.disasterrelieveassistant.core.event.CommunitySettings
@@ -194,6 +196,19 @@ class Repository(private val context: Context) {
         return Invites.joinCode(
             Invites.JoinCode(creds.communityId, _state.value.name ?: "", creds.key.toB64(), added, hint),
         )
+    }
+
+    /**
+     * Koppelt de gebruiker aan persoon [personId] ("Wie ben jij?") en neemt "status opnemen" van het eigen huishouden
+     * op zich als die taak nog open staat en niemand ermee bezig is: wie er woont, weet het snelst hoe het met de
+     * huisgenoten gaat.
+     */
+    fun linkSelf(personId: String) {
+        val me = me ?: return
+        emit(MemberPersonLinked(me, personId))
+        val key = _state.value.people[personId]?.address?.key ?: return
+        val task = _state.value.tasks[Projector.statusTaskId(key)] ?: return
+        if (task.completedAt == null && task.helpers.isEmpty()) emit(TaskJoined(task.id))
     }
 
     /** Voorstel van het toelatende lid ("Ben jij …?"), tot de gebruiker het bevestigt of afwijst. */

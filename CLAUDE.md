@@ -98,7 +98,7 @@ blijven ongewijzigd (bijv. `Role.ADMIN`), alleen de labels volgen deze lijst.
 | Synchronisatie (menu) | Gegevens delen |
 | kaartpakket(ten), adresindex | offline kaart(en), adreslijst |
 | verzoek, open, in uitvoering, afgerond | nog beoordelen, wacht op iemand, bezig, klaar |
-| aanmelden / afmelden / afronden | Ik doe dit / Ik stop hiermee / Klaar |
+| aanmelden / afmelden / afronden | Ik doe dit / Gaat me niet lukken / Klaar |
 | statusupdate vragen, update plaatsen | vragen hoe het gaat, bericht plaatsen |
 | overboekt, takenlimiet | te veel mensen, maximaal n taken tegelijk |
 | gemeenschapstaak | taak |

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -345,7 +346,6 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
     val person = t.personId?.let { state.people[it] }
     val openRequest = t.statusRequests.lastOrNull { me in it.recipients && it.deliveryOf(me) != StatusRequest.Delivery.ANSWERED }
     val feedback = LocalFeedback.current
-    var menu by remember { mutableStateOf(false) }
     // Een getypt bericht is het enige dat niet meteen wordt opgeslagen: bij teruggaan vragen wat ermee moet.
     val draft = updateText.isNotBlank() || updatePhoto != null
     fun post() {
@@ -359,16 +359,6 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
         SubScreenBar(Labels.taskKind(t.kind), { if (draft) dialog = "unsent" else nav.back() }) {
             // De projectie volgt het actuele adres of de verblijfplaats van de persoon.
             if (t.lat != null && t.lon != null) LocationActions(nav, t.lat!!, t.lon!!, address?.label ?: t.title)
-            // "Ik stop hiermee" niet naast "Klaar" maar in het menu (spec task-coordination "Aanmelden en afmelden").
-            if (joined && t.status != TaskStatus.DONE) Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Meer acties") }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("Ik stop hiermee") }, onClick = {
-                        menu = false
-                        feedback.pending("✓ Je bent gestopt met \"${t.title}\"", listOf(TaskLeft(t.id)))
-                    })
-                }
-            }
         }
         Column(Modifier.weight(1f).padding(horizontal = 16.dp).verticalScrollable()) {
             Text(t.title, style = MaterialTheme.typography.titleLarge)
@@ -472,6 +462,8 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             }
         } else if (joined && t.status != TaskStatus.DONE) BottomActionBar {
             PrimaryAction("Klaar", icon = Icons.Default.Check) { dialog = "complete" }
+            // Teruggeven: de taak komt weer in de lijst voor iemand anders (spec task-coordination "Aanmelden en afmelden").
+            OutlinedButton(onClick = { dialog = "giveUp" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Gaat me niet lukken") }
         }
     }
 
@@ -479,6 +471,12 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
         "complete" -> TextDialog("Taak afronden", "Afsluitende opmerking (optioneel)", allowEmpty = true, onDismiss = { dialog = null }) {
             repo.emit(TaskCompleted(t.id, it.trim())); dialog = null
             feedback.show("✓ Taak klaar: ${t.title}")
+        }
+        // De reden gaat als bericht bij de taak, zodat wie hem daarna oppakt weet waarom.
+        "giveUp" -> TextDialog("Gaat je niet lukken?", "Waarom niet? (mag leeg)", allowEmpty = true, onDismiss = { dialog = null }) { reason ->
+            val note = reason.trim().takeIf { it.isNotEmpty() }?.let { listOf(TaskUpdatePosted(t.id, newId(), "Gaat me niet lukken: $it", null)) }.orEmpty()
+            feedback.pending("✓ Teruggegeven: \"${t.title}\" staat weer in de lijst voor anderen", note + TaskLeft(t.id))
+            dialog = null
         }
         "unsent" -> AlertDialog(
             onDismissRequest = { dialog = null },

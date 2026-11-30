@@ -151,8 +151,7 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
         else {
             // De grote knoppen alleen als er om een melding gevraagd wordt (eigen melding verouderd) of als de
             // gebruiker zelf uitklapt; na antwoorden klapt het weer in.
-            // Ook open als je nog nooit iets doorgaf (net jezelf ingevoerd).
-            val due = person.selfStatusStale(Fixed.SELF_STATUS_HOURS, now) || person.lastContact == null
+            val due = person.selfStatusDue(Fixed.SELF_STATUS_HOURS, now)
             val open = due || selfOpen
             Card(Modifier.fillMaxWidth().tutorialTarget("now.status").clickable(enabled = !due) { selfOpen = !selfOpen }) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

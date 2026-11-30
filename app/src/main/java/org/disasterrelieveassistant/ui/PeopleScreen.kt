@@ -126,7 +126,7 @@ fun PeopleFilterPanel(state: CommunityState) {
             NeedCategory.entries.forEach { c -> FilterChip(f.need == c, { set(f.copy(need = if (f.need == c) null else c)) }, { Text(Labels.need(c)) }) }
         }
         ChipRow {
-            Heading("Groep")
+            Text("Groep", style = MaterialTheme.typography.labelMedium)
             state.people.values.map { it.group }.distinct().sorted().forEach { g ->
                 FilterChip(f.group == g, { set(f.copy(group = if (f.group == g) null else g)) }, { Text(if (g == Person.NO_GROUP) "Zonder groep" else "$g") })
             }
@@ -243,7 +243,7 @@ fun SelfStatusGate(repo: Repository, nav: Nav): Boolean {
     val mine = repo.me?.let { state.personOf(it) } ?: return false
     val screen = nav.current
     if (initialSync || screen == Screen.SelfSetup || screen == Screen.PersonDetail(mine.id)) return false
-    if (!mine.selfStatusStale(Fixed.SELF_STATUS_HOURS, now)) return false
+    if (!mine.selfStatusDue(Fixed.SELF_STATUS_HOURS, now)) return false
     Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
         Card {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -336,7 +336,7 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
             repo.emit(PersonAdded(id, g.trim(), family.trim(), group, address = ref))
             if (first == null) first = id
         }
-        if (self) first?.let { repo.emit(MemberPersonLinked(repo.me!!, it)) }
+        if (self) first?.let { repo.linkSelf(it) }
         repo.settings.update { it.copy(lastGroup = group) }
         return ref?.key to first
     }
@@ -375,7 +375,7 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
                     label = { Text("Voornaam ${i + 1}") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Heading("Groep")
+            Text("Groep", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(group == Person.NO_GROUP, { group = Person.NO_GROUP; customGroup = "" }, { Text("geen") })
                 (1..12).forEach { g -> FilterChip(group == g, { group = g }, { Text("$g") }) }

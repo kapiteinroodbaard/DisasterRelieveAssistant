@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.NameParser
-import org.disasterrelieveassistant.core.event.MemberPersonLinked
 import org.disasterrelieveassistant.data.Repository
 
 /**
@@ -48,7 +47,7 @@ fun SelfSetupScreen(repo: Repository, nav: Nav) {
 
     // Na koppelen naar Nu, niet naar het persoonsscherm: daar vraagt de app meteen hoe het met je gaat.
     fun link(personId: String) {
-        repo.emit(MemberPersonLinked(me, personId))
+        repo.linkSelf(personId)
         repo.suggestedPerson = null
         feedback.show("✓ Je bent gekoppeld aan ${state.people[personId]?.name ?: "jezelf"}")
         nav.toTab(Tab.NOW)
@@ -97,7 +96,8 @@ fun SelfSetupScreen(repo: Repository, nav: Nav) {
     // Zelfde familienaam maar niet de naam: misschien het eigen gezin, al door een ander ingevoerd.
     val family = NameParser.split(name).second
     val relatives = if (family.isBlank()) emptyList() else state.people.values
-        .filter { it.familyName.equals(family, ignoreCase = true) && it !in matches && it.address != null }
+        // Niet het huis van een treffer: dan is "Ben jij dit?" de juiste keuze, niet "Ik hoor bij familie …".
+        .filter { it.familyName.equals(family, ignoreCase = true) && it !in matches && it.address != null && matches.none { m -> m.address?.key == it.address!!.key } }
         .distinctBy { it.address!!.key }.take(5)
 
     Column(Modifier.fillMaxSize()) {
