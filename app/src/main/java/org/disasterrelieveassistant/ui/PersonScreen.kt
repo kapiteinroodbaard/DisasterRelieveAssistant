@@ -70,7 +70,6 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
         SubScreenBar(p.name, nav::back) {
             p.address?.let { LocationActions(nav, it.lat, it.lon, p.name) }
         }
-        SavedLine(repo)
         Column(Modifier.padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = severityColor(p.severity).copy(alpha = 0.15f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

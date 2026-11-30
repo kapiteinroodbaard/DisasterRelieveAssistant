@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,8 +32,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -50,7 +49,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -263,29 +261,27 @@ fun SelfStatusGate(repo: Repository, nav: Nav): Boolean {
 
 @Composable
 fun PersonRow(state: CommunityState, p: Person, onClick: () -> Unit) {
-    // Elke persoon als tegel met afgeronde hoeken, net als de taken.
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) { ListItem(
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { Icon(severityIcon(p.severity), null, Modifier.size(28.dp), tint = onBackground(severityColor(p.severity))) },
-        headlineContent = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(p.name, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                if (p.isHelper) HelperBadge()
-            }
-        },
-        supportingContent = {
-            Column {
+    // Elke persoon als tegel met afgeronde hoeken, net als de taken; het icoon staat altijd verticaal in het midden.
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(severityIcon(p.severity), null, Modifier.size(28.dp), tint = onBackground(severityColor(p.severity)))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                    if (p.isHelper) HelperBadge()
+                }
                 val health = if (p.health == Health.UNKNOWN) "Gezondheid onbekend" else Labels.health(p.health)
                 val where = if (p.whereabouts.kind == WhereaboutsKind.UNKNOWN) "verblijf onbekend" else whereaboutsText(state, p.whereabouts)
-                Text("$health · $where · ${p.groupLabel}", maxLines = 2)
+                Text("$health · $where · ${p.groupLabel}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 if (p.openNeeds.isNotEmpty()) Text(
                     "Nodig: " + p.openNeeds.joinToString { Labels.need(it.category).lowercase() },
-                    color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, maxLines = 1,
                 )
             }
-        },
-        trailingContent = { Text(p.lastContact?.let { ago(it.at.wall) } ?: "geen contact", style = MaterialTheme.typography.labelSmall) },
-    ) }
+            Text(p.lastContact?.let { ago(it.at.wall) } ?: "geen contact", style = MaterialTheme.typography.labelSmall)
+        }
+    }
 }
 
 /** Label "Hulpverlener" voor personen die zelf de app gebruiken. */

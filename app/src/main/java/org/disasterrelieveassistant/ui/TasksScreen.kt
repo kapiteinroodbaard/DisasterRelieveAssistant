@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,13 +42,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -78,7 +78,6 @@ import org.disasterrelieveassistant.core.domain.Task
 import org.disasterrelieveassistant.core.domain.TaskStatus
 import org.disasterrelieveassistant.core.event.AssignmentResolved
 import org.disasterrelieveassistant.core.event.PhotoRef
-import org.disasterrelieveassistant.core.event.StatusRequested
 import org.disasterrelieveassistant.core.event.TaskAssigned
 import org.disasterrelieveassistant.core.event.TaskCompleted
 import org.disasterrelieveassistant.core.event.TaskCreated
@@ -87,6 +86,7 @@ import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.TaskLeft
 import org.disasterrelieveassistant.core.event.TaskReopened
 import org.disasterrelieveassistant.core.event.TaskTriaged
+import org.disasterrelieveassistant.core.event.TaskUnassigned
 import org.disasterrelieveassistant.core.event.TaskUpdatePosted
 import org.disasterrelieveassistant.data.Repository
 
@@ -253,16 +253,16 @@ fun TaskRow(
 ) {
     val group = t.personId?.let { state.people[it]?.group }
         ?: t.addressKey?.let { state.addresses[it] }?.residents?.mapNotNull { state.people[it]?.group }?.distinct()?.singleOrNull()
-    // Elke taak als tegel met afgeronde hoeken.
+    // Elke taak als tegel met afgeronde hoeken; de prioriteit staat altijd verticaal in het midden.
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).alpha(if (dimmed) 0.6f else 1f),
-    ) { ListItem(
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { PriorityBadge(t.priority) },
-        headlineContent = { Text(t.title, fontWeight = FontWeight.Bold, maxLines = 2) },
-        supportingContent = {
-            Column {
+    ) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            PriorityBadge(t.priority)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2)
                 Text(
                     listOfNotNull(
                         Labels.taskKind(t.kind),
@@ -270,20 +270,21 @@ fun TaskRow(
                         Labels.taskStatus(t.status),
                         "${t.helpers.size}/${t.maxHelpers}" + when { t.isOverbooked -> " – te veel mensen"; dimmed && t.isFull -> " – vol"; else -> "" },
                     ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = if (t.isOverbooked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (showHelpers && t.helpers.isNotEmpty()) {
-                    Text("Bezig: " + t.helpers.joinToString(", ") { state.memberName(it) }, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                    Text("Bezig: " + t.helpers.joinToString(", ") { state.memberName(it) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 }
                 note?.let {
                     Text(
-                        it, fontWeight = if (noteWarning) FontWeight.Bold else FontWeight.Normal,
+                        it, style = MaterialTheme.typography.bodyMedium, fontWeight = if (noteWarning) FontWeight.Bold else FontWeight.Normal,
                         color = if (noteWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-        },
-    ) }
+        }
+    }
 }
 
 /** Toewijzing boven de takenlimiet: een taak teruggeven of de overschrijding accepteren. */
@@ -355,7 +356,6 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
                 }
             }
         }
-        if (joined || isAdmin) SavedLine(repo)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp).verticalScrollable()) {
             Text(t.title, style = MaterialTheme.typography.titleLarge)
             if (t.description.isNotBlank() || isAdmin) {
@@ -389,11 +389,13 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             }
             if (t.helpers.isNotEmpty()) Hint("Aangemeld: " + t.helpers.joinToString { state.memberName(it) })
             address?.let { a ->
-                InfoRow("Adres", a.label)
                 // Bij "status opnemen" pas openen als de taak op jouw naam staat, zodat de taaklimiet niet omzeild wordt.
                 val locked = t.id == Projector.statusTaskId(a.key) && !joined
-                if (locked) Notice("Tik eerst op \"Ik doe dit\"; daarna kun je het adres opnemen.")
-                else OutlinedButton(onClick = { nav.go(Screen.AddressDetail(a.key)) }, modifier = Modifier.fillMaxWidth()) { Text("Naar het adres") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { InfoRow("Adres", a.label) }
+                    if (locked) InfoButton("Adres opnemen", "Tik eerst op \"Ik doe dit\"; daarna kun je het adres opnemen.")
+                }
+                if (!locked) OutlinedButton(onClick = { nav.go(Screen.AddressDetail(a.key)) }, modifier = Modifier.fillMaxWidth()) { Text("Naar het adres") }
             }
             person?.let { p ->
                 InfoRow("Voor", "${p.name} · ${whereaboutsText(state, p.whereabouts)}")
@@ -403,21 +405,6 @@ fun TaskDetailScreen(repo: Repository, nav: Nav, taskId: String) {
             t.completedAt?.let { InfoRow("Afgerond", "${timeText(it.wall)} door ${state.memberName(t.completedBy)}") }
             if (t.completionNote.isNotBlank()) InfoRow("Opmerking", t.completionNote)
 
-            if (isAdmin && t.status != TaskStatus.DONE && t.helpers.isNotEmpty()) {
-                // Vraagt de hulpverleners die aan deze taak werken (niet de persoon zelf) om een bericht over de voortgang.
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                    OutlinedButton(onClick = {
-                        repo.emit(StatusRequested(t.id, newId()))
-                        feedback.show("✓ Gevraagd aan ${t.helpers.joinToString { state.memberName(it) }}")
-                    }) { Text("Hulpverleners vragen hoe het gaat") }
-                    InfoButton(
-                        "Hulpverleners vragen hoe het gaat",
-                        "De hulpverleners die aan deze taak werken (${t.helpers.joinToString { state.memberName(it) }}) krijgen een melding " +
-                            "op hun telefoon met de vraag een bericht te plaatsen over hoe het met de taak gaat. De persoon of het adres " +
-                            "van de taak krijgt niets. Hieronder zie je wie de vraag al ontvangen heeft.",
-                    )
-                }
-            }
             if (!joined && !canJoin && t.status != TaskStatus.DONE && t.status != TaskStatus.NEW) {
                 Notice(
                     if (myLoad >= limit) "Je hebt al $limit taken. Rond eerst een taak af." else "Deze taak heeft al genoeg mensen.",
@@ -551,17 +538,37 @@ private fun TaskProperties(repo: Repository, state: CommunityState, t: Task, onC
         { "$it" }, { outline }, enabled = t.priority != null, placeholder = "Kies eerst een prioriteit",
     ) { n -> t.priority?.let { if (n != t.maxHelpers) feedback.revertible("✓ Maximaal $n hulpverleners", TaskTriaged(t.id, it, n), revert) } }
     val limit = state.settings.taskLimit
-    val candidates = state.activeMembers.filter { it.id !in t.helpers }.sortedBy { it.name }
     // Ingeklapt: hulpverleners pakken taken zelf op, toewijzen is niet nodig. Een afgeronde taak eerst heropenen.
     if (t.status == TaskStatus.DONE) return
+    val me = repo.me
     var assigning by rememberSaveable(t.id) { mutableStateOf(false) }
-    Collapsible("Zelf iemand vragen (optioneel)", assigning, { assigning = !assigning }) {
-        PropertyDropdown(
-            "Toewijzen", candidates, null,
-            { m -> "${m.name} (${state.activeTasksOf(m.id).size}/$limit taken)" },
-            { m -> if (state.activeTasksOf(m.id).size >= limit) Color(0xFFE65100) else outline },
-            enabled = candidates.isNotEmpty(), placeholder = if (candidates.isEmpty()) "Iedereen is al aangemeld" else "Kies een hulpverlener",
-        ) { m -> repo.emit(TaskAssigned(t.id, m.id)) }
+    val who = if (t.helpers.isEmpty()) "niemand" else t.helpers.joinToString { state.memberName(it) }
+    Collapsible("Wie doet dit? ($who)", assigning, { assigning = !assigning }) {
+        // Meerkeuzelijst: aanvinken wijst toe, uitvinken haalt iemand (ook jezelf) van de taak.
+        Column {
+            state.activeMembers.sortedBy { it.name }.forEach { m ->
+                val on = m.id in t.helpers
+                val load = state.activeTasksOf(m.id).size
+                fun toggle() {
+                    when {
+                        !on -> feedback.pending("✓ ${m.name} toegewezen", listOf(TaskAssigned(t.id, m.id)))
+                        m.id == me -> feedback.pending("✓ Jij bent van de taak gehaald", listOf(TaskLeft(t.id)))
+                        else -> feedback.pending("✓ ${m.name} van de taak gehaald", listOf(TaskUnassigned(t.id, m.id)))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().clickable { toggle() }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(on, { toggle() })
+                    Column(Modifier.weight(1f)) {
+                        Text(m.name + if (m.id == me) " (jij)" else "", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "$load/$limit taken" + if (!on && load >= limit) " – vol" else "",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (!on && load >= limit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

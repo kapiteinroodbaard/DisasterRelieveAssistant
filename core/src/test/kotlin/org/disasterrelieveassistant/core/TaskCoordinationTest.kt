@@ -25,6 +25,7 @@ import org.disasterrelieveassistant.core.event.TaskReopened
 import org.disasterrelieveassistant.core.event.TaskLimitSet
 import org.disasterrelieveassistant.core.domain.DEFAULT_TASK_LIMIT
 import org.disasterrelieveassistant.core.event.TaskTriaged
+import org.disasterrelieveassistant.core.event.TaskUnassigned
 import org.disasterrelieveassistant.core.event.TaskUpdatePosted
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,6 +80,21 @@ class TaskCoordinationTest {
         assertTrue(r[0].id in t.helpers)
         emit(r[0], TaskCompleted("t"))
         assertEquals(TaskStatus.DONE, state().tasks["t"]!!.status)
+    }
+
+    @Test
+    fun `coordinator haalt hulpverleners van een taak`() {
+        emit(admin, TaskCreated("t", "Water", ""))
+        emit(admin, TaskTriaged("t", 2, 3))
+        emit(admin, TaskAssigned("t", r[0].id))
+        emit(admin, TaskAssigned("t", admin.id))
+        emit(r[1], TaskUnassigned("t", r[0].id))
+        assertTrue(r[0].id in state().tasks["t"]!!.helpers)
+        emit(admin, TaskUnassigned("t", r[0].id))
+        emit(admin, TaskUnassigned("t", admin.id))
+        val t = state().tasks["t"]!!
+        assertTrue(t.helpers.isEmpty())
+        assertEquals(TaskStatus.OPEN, t.status)
     }
 
     @Test

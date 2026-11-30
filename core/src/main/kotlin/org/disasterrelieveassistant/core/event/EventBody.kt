@@ -209,6 +209,10 @@ data class TaskLeft(val taskId: String) : EventBody()
 @Serializable @SerialName("task_assigned")
 data class TaskAssigned(val taskId: String, val member: String) : EventBody()
 
+/** De coordinator haalt een hulpverlener (of zichzelf) van een taak. */
+@Serializable @SerialName("task_unassigned")
+data class TaskUnassigned(val taskId: String, val member: String) : EventBody()
+
 /** Antwoord van de hulpverlener op een toewijzing boven de takenlimiet. */
 @Serializable @SerialName("assignment_resolved")
 data class AssignmentResolved(val taskId: String, val returnedTaskId: String? = null) : EventBody()

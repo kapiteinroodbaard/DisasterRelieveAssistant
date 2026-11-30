@@ -179,12 +179,24 @@ class DeploymentService : Service() {
         }
     }
 
-    /** Statusupdate-verzoeken en toewijzingen voor mij: ontvangst bevestigen en een notificatie tonen. */
+    /**
+     * Statusupdate-verzoeken, toewijzingen en nieuwe berichten bij taken voor mij: ontvangst bevestigen en een
+     * notificatie tonen. Een bericht meldt de app aan wie aan de taak werkt en aan wie er eerder op schreef (zo krijgt
+     * de coordinator die iets vroeg ook het antwoord); berichten van vóór het starten van de dienst niet.
+     */
     private suspend fun watchRequests() {
         val notified = HashSet<String>()
+        var seenUpdates: MutableSet<String>? = null
         repo.state.collectLatest { state ->
             val me = repo.me ?: return@collectLatest
+            val seen = seenUpdates ?: state.tasks.values.flatMap { t -> t.updates.map { it.id } }.toMutableSet().also { seenUpdates = it }
             for (task in state.tasks.values) {
+                for (u in task.updates) {
+                    if (!seen.add(u.id) || u.by == me) continue
+                    if (me in task.helpers || task.updates.any { it.by == me }) {
+                        notifyUser("upd:${u.id}", "Bericht bij: ${task.title}", "${state.memberName(u.by)}: ${u.text.ifBlank { "(foto)" }}", notified)
+                    }
+                }
                 for (req in task.statusRequests) {
                     if (me in req.recipients && me !in req.received) {
                         repo.emit(StatusRequestReceived(req.id))

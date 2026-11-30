@@ -170,11 +170,11 @@ class PeopleTest {
     }
 
     @Test
-    fun `standaardomschrijving legt het adresbezoek uit`() {
+    fun `standaardomschrijving is kort en noemt wat je invult`() {
         jansens()
         val task = state().tasks.values.single { it.kind == TaskKind.STATUS_CHECK }
-        assertTrue(task.description.contains("Tik op de kaart op het adres"))
-        assertTrue(task.description.contains("Bezoek afronden"))
+        assertTrue(task.description.length < 200)
+        assertTrue(task.description.contains("gezondheid"))
         assertEquals("Taak", org.disasterrelieveassistant.core.domain.Labels.taskKind(TaskKind.COMMUNITY))
     }
 

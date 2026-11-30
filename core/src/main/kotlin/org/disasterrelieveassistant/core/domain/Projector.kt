@@ -50,6 +50,7 @@ import org.disasterrelieveassistant.core.event.TaskJoined
 import org.disasterrelieveassistant.core.event.TaskLeft
 import org.disasterrelieveassistant.core.event.TaskLimitSet
 import org.disasterrelieveassistant.core.event.TaskTriaged
+import org.disasterrelieveassistant.core.event.TaskUnassigned
 import org.disasterrelieveassistant.core.event.TaskUpdatePosted
 import org.disasterrelieveassistant.core.event.WeatherFetched
 import org.disasterrelieveassistant.core.event.WhereaboutsKind
@@ -408,6 +409,14 @@ object Projector {
                         log(e, ActivityCategory.TASK, "wees taak toe aan $who: ${t.title}", taskId = t.id)
                     }
                 }
+                is TaskUnassigned -> if (admin(e.author)) tasks[b.taskId]?.let { t ->
+                    if (t.helpers.remove(b.member)) {
+                        if (t.helpers.isEmpty()) t.openSince = e.hlc
+                        val who = if (b.member == e.author) "zichzelf" else members[b.member]?.name ?: "iemand"
+                        log(e, ActivityCategory.TASK, "haalde $who van taak: ${t.title}", taskId = t.id)
+                    }
+                    t.pendingAssignments.remove(b.member)
+                }
                 is AssignmentResolved -> tasks[b.taskId]?.pendingAssignments?.remove(e.author)
                 is TaskUpdatePosted -> tasks[b.taskId]?.let { t ->
                     if (e.author in t.helpers || admin(e.author)) {
@@ -612,12 +621,6 @@ object Projector {
 
     /** Standaardomschrijving van de taak "Status opnemen" die bij elk nieuw adres ontstaat. */
     const val STATUS_CHECK_DESCRIPTION =
-        "Ga langs bij dit adres (of neem op een andere manier contact op) en breng voor iedere bewoner in kaart:\n" +
-            "• Contact: heb je de bewoner gezien of gesproken, of hoor je het via een ander?\n" +
-            "• Gezondheid: gezond, licht of ernstig gewond, vermist of overleden?\n" +
-            "• Verblijf: is de bewoner thuis, in de opvang, bij iemand anders of weg zonder dat bekend is waar?\n" +
-            "• Behoeften: is er dringend iets nodig, zoals medische zorg, medicijnen, water, voedsel of onderdak?\n" +
-            "Tik op de kaart op het adres (of kies hieronder \"Adres openen\") om het adresbezoek te openen. " +
-            "Vul daar ook in of het pand nog veilig is en tik op \"Bezoek afronden\". " +
-            "De taak rondt zichzelf af zodra er met iedere bewoner contact is geweest."
+        "Ga langs (of bel) en vul per bewoner in: contact, gezondheid, waar is … nu? en hulpvragen. " +
+            "Klaar zodra iedere bewoner gesproken is."
 }
