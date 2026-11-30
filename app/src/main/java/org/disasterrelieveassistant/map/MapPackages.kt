@@ -12,9 +12,11 @@ import org.disasterrelieveassistant.core.event.BBox
 import org.disasterrelieveassistant.core.event.MapPackagePublished
 import org.disasterrelieveassistant.core.pmtiles.PMTiles
 import org.disasterrelieveassistant.data.Fixed
+import org.disasterrelieveassistant.core.i18n.I18n
 import org.disasterrelieveassistant.data.Repository
 import java.io.File
 import java.net.URL
+import org.disasterrelieveassistant.core.i18n.tr
 
 /** Voortgang van het downloaden van een kaartpakket. */
 data class DownloadState(
@@ -45,23 +47,23 @@ object MapPackages {
         job = repo.scope.launch(Dispatchers.IO) {
             val tmp = File(dir(), "download").apply { mkdirs() }
             try {
-                _download.value = DownloadState(true, "Nieuwste kaartbuild zoeken…")
+                _download.value = DownloadState(true, tr("Nieuwste kaartbuild zoeken…"))
                 val build = latestBuild(Fixed.PROTOMAPS_BUILDS_URL)
                 val url = Fixed.PROTOMAPS_BASE_URL.trimEnd('/') + "/" + build
-                val src = PMTiles.HttpSource(url)
+                val src = PMTiles.HttpSource(url, Fixed.USER_AGENT)
                 val box = doubleArrayOf(bbox.south, bbox.west, bbox.north, bbox.east)
                 val low = File(tmp, "overview.pmtiles"); val high = File(tmp, "detail.pmtiles"); val addr = File(tmp, "addresses.db")
-                _download.value = DownloadState(true, "Overzicht (zoom 0–$OVERVIEW_MAX_ZOOM) ophalen…")
+                _download.value = DownloadState(true, tr("Overzicht (zoom 0–%s) ophalen…", OVERVIEW_MAX_ZOOM))
                 PMTiles.extract(src, low, box, 0, OVERVIEW_MAX_ZOOM) { p ->
                     _download.value = _download.value.copy(tilesDone = p.tilesDone, tilesTotal = p.tilesTotal, bytes = p.bytes)
                 }
-                _download.value = _download.value.copy(step = "Adressen ophalen (Overpass)…", tilesDone = 0, tilesTotal = 0)
+                _download.value = _download.value.copy(step = tr("Adressen ophalen (Overpass)…"), tilesDone = 0, tilesTotal = 0)
                 val addresses = runCatching { AddressIndex.download(Fixed.OVERPASS_URL, bbox, addr) }
-                _download.value = _download.value.copy(step = "Straatdetails (zoom ${OVERVIEW_MAX_ZOOM + 1}–$DETAIL_MAX_ZOOM) ophalen…")
+                _download.value = _download.value.copy(step = tr("Straatdetails (zoom %s–%s) ophalen…", OVERVIEW_MAX_ZOOM + 1, DETAIL_MAX_ZOOM))
                 PMTiles.extract(src, high, box, OVERVIEW_MAX_ZOOM + 1, DETAIL_MAX_ZOOM) { p ->
                     _download.value = _download.value.copy(tilesDone = p.tilesDone, tilesTotal = p.tilesTotal, bytes = src.bytesRead)
                 }
-                _download.value = _download.value.copy(step = "Opslaan en delen…")
+                _download.value = _download.value.copy(step = tr("Opslaan en delen…"))
                 val lowRef = low.inputStream().use { repo.blobs.put(it) }
                 val highRef = high.inputStream().use { repo.blobs.put(it) }
                 val addrRef = if (addresses.isSuccess) addr.inputStream().use { repo.blobs.put(it) } else null
@@ -75,8 +77,8 @@ object MapPackages {
                     )
                 }
                 _download.value = DownloadState(
-                    finished = "Klaar: ${(lowRef.size + highRef.size + (addrRef?.size ?: 0)) / 1024 / 1024} MB" +
-                        (addresses.getOrNull()?.let { ", $it adressen" } ?: ", adressen niet gelukt: ${addresses.exceptionOrNull()?.message}"),
+                    finished = tr("Klaar: %s MB", (lowRef.size + highRef.size + (addrRef?.size ?: 0)) / 1024 / 1024) +
+                        (addresses.getOrNull()?.let { tr(", %s adressen", it) } ?: tr(", adressen niet gelukt: %s", addresses.exceptionOrNull()?.message)),
                 )
             } catch (e: Exception) {
                 _download.value = DownloadState(error = e.message ?: e.javaClass.simpleName)
@@ -96,7 +98,7 @@ object MapPackages {
     private fun latestBuild(buildsUrl: String): String {
         val text = URL(buildsUrl).openStream().use { it.readBytes().decodeToString() }
         return Regex("\"key\"\\s*:\\s*\"(\\d{8}\\.pmtiles)\"").findAll(text).map { it.groupValues[1] }.maxOrNull()
-            ?: error("Geen kaartbuild gevonden")
+            ?: error(tr("Geen kaartbuild gevonden"))
     }
 
     private lateinit var appContext: Context
@@ -125,6 +127,8 @@ object MapPackages {
     /** Stijl-JSON met het lokale kaartbestand als bron; [dark] kiest de donkere Protomaps-flavor. */
     fun styleJson(context: Context, archive: File?, dark: Boolean = false): String {
         val template = context.assets.open(if (dark) "map/style-dark.json" else "map/style.json").use { it.readBytes().decodeToString() }
+            // De stijl is gegenereerd met Nederlandse labels; in het Engels dezelfde stijl met de Engelse namen.
+            .let { if (I18n.english) it.replace("\"name:nl\"", "\"name:en\"") else it }
         return if (archive != null) {
             template.replace("\"PMTILES_URL\"", "\"pmtiles://file://${archive.absolutePath}\"")
         } else {

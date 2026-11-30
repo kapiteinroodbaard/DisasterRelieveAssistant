@@ -44,6 +44,8 @@ import org.disasterrelieveassistant.sync.net.StreamConnection
 import org.disasterrelieveassistant.transport.LanTransport
 import java.net.InetSocketAddress
 import java.net.Socket
+import org.disasterrelieveassistant.core.i18n.tr
+import org.disasterrelieveassistant.core.i18n.trn
 
 /**
  * Synchronisatiestatus (spec peer-sync "Synchronisatiestatus zichtbaar"): bovenaan of delen aan staat en wanneer bijgewerkt,
@@ -62,32 +64,32 @@ fun SyncScreen(repo: Repository, nav: Nav) {
     val scope = rememberCoroutineScope()
     var testResult by remember { mutableStateOf<String?>(null) }
     var showQr by remember { mutableStateOf(false) }
-    val scan = rememberQrScanner("Scan de netwerk-QR van een ander toestel") { text ->
+    val scan = rememberQrScanner(tr("Scan de netwerk-QR van een ander toestel")) { text ->
         val code = Invites.parseNetwork(text)
-        if (code == null) { testResult = "Dit is geen netwerk-QR"; return@rememberQrScanner }
+        if (code == null) { testResult = tr("Dit is geen netwerk-QR"); return@rememberQrScanner }
         lan?.addManualPeer(code.host, code.port)
-        testResult = "Verbinding testen met ${code.host}…"
+        testResult = tr("Verbinding testen met %s…", code.host)
         scope.launch { testResult = testConnection(repo, code.host, code.port) }
     }
 
     var details by remember { mutableStateOf(false) }
     var help by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Gegevens delen", nav::back)
+        SubScreenBar(tr("Gegevens delen"), nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Status bovenaan; aan- en uitzetten gebeurt alleen op Nu.
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (running) "Delen met anderen staat aan" else "Offline", style = MaterialTheme.typography.titleLarge)
+                    Text(if (running) tr("Delen met anderen staat aan") else tr("Offline"), style = MaterialTheme.typography.titleLarge)
                     Text(
-                        es.lastSuccess?.let { "Bijgewerkt ${ago(it.at)} met ${state.memberName(it.peerId)}" } ?: "Nog niet bijgewerkt",
+                        es.lastSuccess?.let { tr("Bijgewerkt %s met %s", ago(it.at), state.memberName(it.peerId)) } ?: tr("Nog niet bijgewerkt"),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     if (running) Text(
-                        if (es.sessions.isEmpty()) "Zoekt telefoons in de buurt…" else "Wisselt gegevens uit met ${es.sessions.size} ${if (es.sessions.size == 1) "telefoon" else "telefoons"}",
+                        if (es.sessions.isEmpty()) tr("Zoekt telefoons in de buurt…") else trn(es.sessions.size, "Wisselt gegevens uit met %d telefoon", "Wisselt gegevens uit met %d telefoons"),
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    else Text("Je deelt geen gegevens en geen locatie. Aanzetten doe je op Nu.", style = MaterialTheme.typography.bodyLarge)
+                    else Text(tr("Je deelt geen gegevens en geen locatie. Aanzetten doe je op Nu."), style = MaterialTheme.typography.bodyLarge)
                 }
             }
 
@@ -95,14 +97,14 @@ fun SyncScreen(repo: Repository, nav: Nav) {
                 val p = s.progress
                 if (p.currentBlob != null && p.blobChunksMissing > 0) Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Bestand van ${state.memberName(s.peerId)}: nog ${p.blobChunksMissing} delen", style = MaterialTheme.typography.bodyLarge)
+                        Text(tr("Bestand van %s: nog %s delen", state.memberName(s.peerId), p.blobChunksMissing), style = MaterialTheme.typography.bodyLarge)
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
             }
 
-            Heading("Telefoons in de buurt")
-            if (es.visiblePeers.isEmpty()) Text(if (running) "Nog geen gevonden." else "Zet delen aan om telefoons te zoeken.", style = MaterialTheme.typography.bodyLarge)
+            Heading(tr("Telefoons in de buurt"))
+            if (es.visiblePeers.isEmpty()) Text(if (running) tr("Nog geen gevonden.") else tr("Zet delen aan om telefoons te zoeken."), style = MaterialTheme.typography.bodyLarge)
             es.visiblePeers.forEach { a ->
                 val member = state.members.values.firstOrNull { SyncEngine.nodeTagOf(it.id) == a.nodeTag }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -110,22 +112,22 @@ fun SyncScreen(repo: Repository, nav: Nav) {
                         Text(member?.name ?: a.address, style = MaterialTheme.typography.bodyLarge)
                         Text(a.kind.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(if (a.digest == engine?.digest()) "✓ gelijk" else "heeft andere gegevens", style = MaterialTheme.typography.bodyMedium)
+                    Text(if (a.digest == engine?.digest()) tr("✓ gelijk") else tr("heeft andere gegevens"), style = MaterialTheme.typography.bodyMedium)
                 }
             }
 
             HorizontalDivider()
-            Collapsible("Lukt het niet?", help, { help = !help }) {
+            Collapsible(tr("Lukt het niet?"), help, { help = !help }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Vinden telefoons op hetzelfde wifi-netwerk elkaar niet? Toon je netwerk-QR en laat de ander die scannen.", style = MaterialTheme.typography.bodyLarge)
+                    Text(tr("Vinden telefoons op hetzelfde wifi-netwerk elkaar niet? Toon je netwerk-QR en laat de ander die scannen."), style = MaterialTheme.typography.bodyLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { showQr = !showQr }) { Text(if (showQr) "QR verbergen" else "Mijn netwerk-QR") }
-                        Button(onClick = scan) { Text("QR scannen") }
+                        OutlinedButton(onClick = { showQr = !showQr }) { Text(if (showQr) tr("QR verbergen") else tr("Mijn netwerk-QR")) }
+                        Button(onClick = scan) { Text(tr("QR scannen")) }
                     }
                     if (showQr) {
                         val addr = LanTransport.localAddresses().firstOrNull()
                         val port = lan?.port ?: 0
-                        if (addr == null || port == 0) Notice("Geen wifi-adres gevonden. Staat delen aan en ben je met een wifi-netwerk verbonden?", NoticeKind.WARNING)
+                        if (addr == null || port == 0) Notice(tr("Geen wifi-adres gevonden. Staat delen aan en ben je met een wifi-netwerk verbonden?"), NoticeKind.WARNING)
                         else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                             QrCode(Invites.networkCode(addr, port))
                             Text("$addr:$port")
@@ -134,36 +136,36 @@ fun SyncScreen(repo: Repository, nav: Nav) {
                     testResult?.let { Notice(it) }
                     val pm = context.getSystemService(PowerManager::class.java)
                     if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
-                        Notice("Batterijbesparing kan het delen op de achtergrond stoppen.", NoticeKind.WARNING)
+                        Notice(tr("Batterijbesparing kan het delen op de achtergrond stoppen."), NoticeKind.WARNING)
                         OutlinedButton(onClick = {
                             context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName)))
-                        }) { Text("Batterijbesparing uitzetten voor deze app") }
+                        }) { Text(tr("Batterijbesparing uitzetten voor deze app")) }
                     }
-                    OutlinedButton(onClick = { nav.go(Screen.Help) }) { Text("Checklist router") }
+                    OutlinedButton(onClick = { nav.go(Screen.Help) }) { Text(tr("Checklist router")) }
                 }
             }
-            Collapsible("Technische details", details, { details = !details }) {
+            Collapsible(tr("Technische details"), details, { details = !details }) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    es.lastSuccess?.let { InfoRow("Laatste", "${ago(it.at)} via ${it.kind.label}") }
-                    InfoRow("Verbindingen", "${es.sessions.size} open · maximum ${es.maxConnections}" + when {
+                    es.lastSuccess?.let { InfoRow(tr("Laatste"), tr("%s via %s", ago(it.at), it.kind.label)) }
+                    InfoRow(tr("Verbindingen"), tr("%s open · maximum %s", es.sessions.size, es.maxConnections) + when {
                         engine == null -> ""
-                        es.discovering -> " · zoekt"
-                        else -> " · zoekt niet (maximum bereikt)"
+                        es.discovering -> tr(" · zoekt")
+                        else -> tr(" · zoekt niet (maximum bereikt)")
                     })
-                    InfoRow("Events", "${repo.events.count()} in het logboek")
+                    InfoRow(tr("Events"), tr("%s in het logboek", repo.events.count()))
                     es.sessions.forEach { s ->
                         val p = s.progress
                         Text(
-                            "${state.memberName(s.peerId)} · ${s.kind.label} · ${if (s.outgoing) "uitgaand" else "inkomend"}: " +
-                                "events ${p.eventsReceived} in / ${p.eventsSent} uit · delen ${p.chunksReceived} in / ${p.chunksSent} uit",
+                            "${state.memberName(s.peerId)} · ${s.kind.label} · ${if (s.outgoing) tr("uitgaand") else tr("inkomend")}: " +
+                                tr("events %s in / %s uit · delen %s in / %s uit", p.eventsReceived, p.eventsSent, p.chunksReceived, p.chunksSent),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    SectionTitle("Geschiedenis")
+                    SectionTitle(tr("Geschiedenis"))
                     es.history.take(15).forEach { r ->
                         Text(
                             "${timeText(r.at)} · ${state.memberName(r.peerId)} · ${r.kind.label}: " +
-                                (r.error?.let { "mislukt ($it)" } ?: "${r.progress.eventsReceived} in / ${r.progress.eventsSent} uit"),
+                                (r.error?.let { tr("mislukt (%s)", it) } ?: tr("%s in / %s uit", r.progress.eventsReceived, r.progress.eventsSent)),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -175,8 +177,8 @@ fun SyncScreen(repo: Repository, nav: Nav) {
 
 /** "Test verbinding": TCP plus handshake met de opgegeven peer. */
 private suspend fun testConnection(repo: Repository, host: String, port: Int): String = withContext(Dispatchers.IO) {
-    val identity = repo.identity.value ?: return@withContext "Geen identiteit"
-    val creds = repo.credentials.value ?: return@withContext "Geen gemeenschap"
+    val identity = repo.identity.value ?: return@withContext tr("Geen identiteit")
+    val creds = repo.credentials.value ?: return@withContext tr("Geen gemeenschap")
     runCatching {
         withTimeout(15_000) {
             val s = Socket()
@@ -184,10 +186,10 @@ private suspend fun testConnection(repo: Repository, host: String, port: Int): S
             val conn = StreamConnection("test", s.getInputStream(), s.getOutputStream()) { s.close() }
             try {
                 val secure = SecureChannel.initiate(conn, identity, creds)
-                "Verbinding werkt: ${repo.state.value.memberName(secure.peerId)}. Gegevens worden nu automatisch gedeeld."
+                tr("Verbinding werkt: %s. Gegevens worden nu automatisch gedeeld.", repo.state.value.memberName(secure.peerId))
             } finally {
                 conn.close()
             }
         }
-    }.getOrElse { "Verbinding mislukt: ${it.message ?: it.javaClass.simpleName}" }
+    }.getOrElse { tr("Verbinding mislukt: %s", it.message ?: it.javaClass.simpleName) }
 }

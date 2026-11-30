@@ -37,6 +37,7 @@ import org.disasterrelieveassistant.sync.protocol.WantedBlobs
 import org.disasterrelieveassistant.weather.WeatherFetcher
 import java.io.File
 import java.util.UUID
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Centrale toegang tot de lokale data: identiteit, community, eventlog, blobs en locaties.
@@ -173,7 +174,7 @@ class Repository(private val context: Context) {
     fun createCommunity(
         name: String, location: CommunityLocation, headquarters: HeadquartersRef? = null, warnings: CommunitySettings? = null,
     ) {
-        val id = _identity.value ?: error("geen identiteit")
+        val id = _identity.value ?: error(tr("geen identiteit"))
         val communityId = UUID.randomUUID().toString()
         saveCredentials(communityId, Crypto.randomBytes(32))
         emit(CommunityCreated(communityId, name.trim(), profileName))
@@ -191,7 +192,7 @@ class Repository(private val context: Context) {
 
     /** Laat een nieuwe gebruiker toe en geeft de uitnodigings-QR terug die de nieuwe gebruiker moet scannen. */
     fun admit(newMember: Invites.IdentityCode, hint: Invites.PersonHint? = null): String {
-        val creds = _credentials.value ?: error("geen community")
+        val creds = _credentials.value ?: error(tr("geen community"))
         val added = emit(MemberAdded(newMember.memberId, newMember.name))
         return Invites.joinCode(
             Invites.JoinCode(creds.communityId, _state.value.name ?: "", creds.key.toB64(), added, hint),
@@ -218,10 +219,10 @@ class Repository(private val context: Context) {
 
     /** Verwerkt de uitnodiging van een lid; de rest van de data komt binnen via synchronisatie. */
     fun join(code: Invites.JoinCode): Result<Unit> = runCatching {
-        val me = _identity.value ?: error("geen identiteit")
-        val body = code.memberAdded.decode() as? MemberAdded ?: error("ongeldige uitnodiging")
-        require(body.member == me.id) { "Deze uitnodiging is voor iemand anders" }
-        require(code.memberAdded.isAuthentic()) { "Uitnodiging is niet echt" }
+        val me = _identity.value ?: error(tr("geen identiteit"))
+        val body = code.memberAdded.decode() as? MemberAdded ?: error(tr("ongeldige uitnodiging"))
+        require(body.member == me.id) { tr("Deze uitnodiging is voor iemand anders") }
+        require(code.memberAdded.isAuthentic()) { tr("Uitnodiging is niet echt") }
         saveCredentials(code.communityId, code.key.fromB64())
         clock.observe(code.memberAdded.hlc)
         events.add(code.memberAdded)
@@ -276,7 +277,7 @@ class Repository(private val context: Context) {
     val lastSaved: StateFlow<Long?> = _lastSaved
 
     fun emit(body: EventBody): Event {
-        val id = _identity.value ?: error("geen identiteit")
+        val id = _identity.value ?: error(tr("geen identiteit"))
         val e = Event.create(id, clock.tick(), body)
         events.add(e)
         _lastSaved.value = System.currentTimeMillis()
@@ -293,7 +294,7 @@ class Repository(private val context: Context) {
      * gedeeld na [commitPending] (of [commitAllPending] als de app naar de achtergrond gaat).
      */
     fun emitPending(bodies: List<EventBody>): Long {
-        val id = _identity.value ?: error("geen identiteit")
+        val id = _identity.value ?: error(tr("geen identiteit"))
         val handle = pending.add(bodies.map { Event.create(id, clock.tick(), it) })
         _lastSaved.value = System.currentTimeMillis()
         reprojectNow()
@@ -318,7 +319,7 @@ class Repository(private val context: Context) {
     }
 
     fun emitAll(bodies: List<EventBody>): List<Event> {
-        val id = _identity.value ?: error("geen identiteit")
+        val id = _identity.value ?: error(tr("geen identiteit"))
         val list = bodies.map { Event.create(id, clock.tick(), it) }
         events.addAll(list)
         _lastSaved.value = System.currentTimeMillis()

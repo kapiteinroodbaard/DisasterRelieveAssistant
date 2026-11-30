@@ -48,6 +48,7 @@ import org.disasterrelieveassistant.map.PlaceSearch
 import org.disasterrelieveassistant.ui.Hint
 import org.disasterrelieveassistant.ui.toRef
 import java.util.Locale
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Kiest de locatie van de gemeenschap (spec community-identity): een plek (zie [PlacePicker]) plus de straal van het
@@ -64,11 +65,11 @@ fun CommunityLocationPicker(repo: Repository, initial: CommunityLocation?, onCha
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Hint("Deze plek wordt gebruikt voor het kaartgebied dat wordt gedownload en voor het weerbericht.")
+        Hint(tr("Deze plek wordt gebruikt voor het kaartgebied dat wordt gedownload en voor het weerbericht."))
         PlacePicker(repo, chosen) { chosen = it; publish() }
         OutlinedTextField(
             radius, { radius = it.filter { c -> c.isDigit() || c == '.' }; publish() },
-            label = { Text("Straal kaartgebied in km") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = { Text(tr("Straal kaartgebied in km")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -78,7 +79,7 @@ fun CommunityLocationPicker(repo: Repository, initial: CommunityLocation?, onCha
  * coördinaten. [onChange] krijgt de gekozen plek.
  */
 @Composable
-fun PlacePicker(repo: Repository, initial: PlaceSearch.Place?, label: String = "Plaats of adres", onChange: (PlaceSearch.Place) -> Unit) {
+fun PlacePicker(repo: Repository, initial: PlaceSearch.Place?, label: String = tr("Plaats of adres"), onChange: (PlaceSearch.Place) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
@@ -93,15 +94,15 @@ fun PlacePicker(repo: Repository, initial: PlaceSearch.Place?, label: String = "
     fun choose(p: PlaceSearch.Place) { chosen = p; results = emptyList(); onChange(p); reveal++ }
 
     fun useCurrent() {
-        status = "Locatie bepalen…"; reveal++
+        status = tr("Locatie bepalen…"); reveal++
         scope.launch {
             val loc = PlaceSearch.currentLocation(context)
-            if (loc == null) { status = "Geen locatie gevonden. Staat locatie aan? Zoek anders een plaats."; reveal++ }
-            else { status = null; choose(PlaceSearch.Place("Huidige locatie", loc.latitude, loc.longitude)) }
+            if (loc == null) { status = tr("Geen locatie gevonden. Staat locatie aan? Zoek anders een plaats."); reveal++ }
+            else { status = null; choose(PlaceSearch.Place(tr("Huidige locatie"), loc.latitude, loc.longitude)) }
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) useCurrent() else status = "Zonder locatietoestemming: zoek een plaats of vul coördinaten in."
+        if (ok) useCurrent() else status = tr("Zonder locatietoestemming: zoek een plaats of vul coördinaten in.")
     }
 
     fun search() {
@@ -109,15 +110,15 @@ fun PlacePicker(repo: Repository, initial: PlaceSearch.Place?, label: String = "
         focus.clearFocus()
         val coords = parseCoordinates(query)
         if (coords != null) { choose(PlaceSearch.Place("%.5f, %.5f".format(Locale.ROOT, coords.first, coords.second), coords.first, coords.second)); return }
-        status = "Zoeken…"; reveal++
+        status = tr("Zoeken…"); reveal++
         scope.launch {
             // Eerst de offline adresindex; zonder treffers (of zonder kaartpakket) Nominatim.
             val offline = withContext(Dispatchers.IO) { runCatching { AddressIndex.search(repo, query.trim(), 8) }.getOrDefault(emptyList()) }
                 .map { it.toRef() }.map { PlaceSearch.Place(it.label, it.lat, it.lon) }
             if (offline.isNotEmpty()) { results = offline; status = null; reveal++; return@launch }
             PlaceSearch.search(Fixed.NOMINATIM_URL, query).fold(
-                { results = it; status = if (it.isEmpty()) "Niets gevonden." else null },
-                { status = "Zoeken mislukt (internet nodig): ${it.message}" },
+                { results = it; status = if (it.isEmpty()) tr("Niets gevonden.") else null },
+                { status = tr("Zoeken mislukt (internet nodig): %s", it.message) },
             )
             reveal++
         }
@@ -134,23 +135,24 @@ fun PlacePicker(repo: Repository, initial: PlaceSearch.Place?, label: String = "
             keyboardActions = KeyboardActions(onSearch = { if (query.isNotBlank()) search() }),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = ::search, enabled = query.isNotBlank()) { Text("Zoeken") }
+            Button(onClick = ::search, enabled = query.isNotBlank()) { Text(tr("Zoeken")) }
             OutlinedButton(onClick = {
                 focus.clearFocus()
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) useCurrent()
                 else permission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-            }) { Text("Mijn locatie") }
+            }) { Text(tr("Mijn locatie")) }
         }
-        Hint("Je kunt ook coördinaten invullen, bijv. 52.0856, 4.8834.")
+        Hint(tr("Je kunt ook coördinaten invullen, bijv. 52.0856, 4.8834."))
         Column(Modifier.bringIntoViewRequester(resultView), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             status?.let { Hint(it) }
             results.forEach { p ->
                 Text(p.label, Modifier.fillMaxWidth().clickable { choose(p) }.padding(vertical = 8.dp))
             }
+            if (results.isNotEmpty()) Hint(tr("Adressen © OpenStreetMap-bijdragers (ODbL)"))
             chosen?.let { p ->
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Gekozen: ${p.label}")
+                        Text(tr("Gekozen: %s", p.label))
                         Hint("%.5f, %.5f".format(Locale.ROOT, p.lat, p.lon))
                     }
                 }
@@ -178,9 +180,9 @@ fun HeadquartersPicker(repo: Repository, initial: HeadquartersRef?, onChange: (H
     fun publish() { onChange(place?.let { HeadquartersRef(name.trim(), it.label, it.lat, it.lon) }) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            name, { name = it; publish() }, label = { Text("Naam, bijv. Kerkgebouw De Hoeksteen") }, singleLine = true,
+            name, { name = it; publish() }, label = { Text(tr("Naam, bijv. Kerkgebouw De Hoeksteen")) }, singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        PlacePicker(repo, place, "Adres van het hoofdkwartier") { place = it; publish() }
+        PlacePicker(repo, place, tr("Adres van het hoofdkwartier")) { place = it; publish() }
     }
 }

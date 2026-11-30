@@ -42,6 +42,7 @@ import org.disasterrelieveassistant.core.event.MemberRevoked
 import org.disasterrelieveassistant.core.event.Role
 import org.disasterrelieveassistant.core.event.RoleChanged
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.core.i18n.tr
 
 /** Ledenoverzicht (spec community-identity): nieuwe leden, uitnodigingstak, rollen en intrekken. */
 @Composable
@@ -50,9 +51,9 @@ fun MembersScreen(repo: Repository, nav: Nav) {
     val me = repo.me ?: return
     val isAdmin = state.isAdmin(me)
     Scaffold(
-        topBar = { SubScreenBar("Hulpverleners (${state.activeMembers.size})", nav::back) },
+        topBar = { SubScreenBar(tr("Hulpverleners (%s)", state.activeMembers.size), nav::back) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { nav.go(Screen.Admit()) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Iemand toelaten") })
+            ExtendedFloatingActionButton(onClick = { nav.go(Screen.Admit()) }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text(tr("Iemand toelaten")) })
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
@@ -60,7 +61,7 @@ fun MembersScreen(repo: Repository, nav: Nav) {
                 item {
                     Card(Modifier.padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                         Text(
-                            "Je bent de enige coordinator. Maak nog iemand coordinator: zonder coordinator kan niemand taken prioriteren of toegang afnemen.",
+                            tr("Je bent de enige coordinator. Maak nog iemand coordinator: zonder coordinator kan niemand taken prioriteren of toegang afnemen."),
                             Modifier.padding(12.dp),
                         )
                     }
@@ -69,23 +70,23 @@ fun MembersScreen(repo: Repository, nav: Nav) {
             if (isAdmin) {
                 val recent = state.members.values.filter { it.invitedBy != null }.sortedByDescending { it.addedAt }.take(5)
                 if (recent.isNotEmpty()) {
-                    item { SectionTitle("Nieuwe hulpverleners", Modifier.padding(horizontal = 16.dp)) }
+                    item { SectionTitle(tr("Nieuwe hulpverleners"), Modifier.padding(horizontal = 16.dp)) }
                     items(recent, key = { "new-" + it.id }) { m ->
                         ListItem(
                             headlineContent = { Text(m.name) },
-                            supportingContent = { Text("${ago(m.addedAt.wall)} · uitgenodigd door ${state.memberName(m.invitedBy)}") },
+                            supportingContent = { Text(tr("%s · uitgenodigd door %s", ago(m.addedAt.wall), state.memberName(m.invitedBy))) },
                             modifier = Modifier.clickable { nav.go(Screen.MemberDetail(m.id)) },
                         )
                     }
                     item { HorizontalDivider() }
                 }
             }
-            item { SectionTitle("Alle hulpverleners", Modifier.padding(horizontal = 16.dp)) }
+            item { SectionTitle(tr("Alle hulpverleners"), Modifier.padding(horizontal = 16.dp)) }
             items(state.members.values.sortedWith(compareBy<Member> { it.isRevoked }.thenBy { it.name.lowercase() }), key = { it.id }) { m ->
                 ListItem(
                     headlineContent = { Text(m.name + if (m.id == me) " (jij)" else "") },
                     supportingContent = {
-                        Text(if (m.isRevoked) "Ingetrokken" else Labels.role(m.role), color = if (m.isRevoked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (m.isRevoked) tr("Ingetrokken") else Labels.role(m.role), color = if (m.isRevoked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                     modifier = Modifier.clickable { nav.go(Screen.MemberDetail(m.id)) },
                 )
@@ -102,51 +103,51 @@ fun MemberDetailScreen(repo: Repository, nav: Nav, memberId: String) {
     val isAdmin = state.isAdmin(me)
     var confirmRevoke by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
-    if (linking) PersonPickerDialog(state, "Koppel ${m.name} aan", onDismiss = { linking = false }) { p ->
+    if (linking) PersonPickerDialog(state, tr("Koppel %s aan", m.name), onDismiss = { linking = false }) { p ->
         repo.emit(MemberPersonLinked(m.id, p.id)); linking = false
     }
     Column(Modifier.fillMaxSize()) {
         SubScreenBar(m.name, nav::back)
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-            InfoRow("Rol", if (m.isRevoked) "Ingetrokken" else Labels.role(m.role))
-            InfoRow("Toegelaten", timeText(m.addedAt.wall))
-            InfoRow("Uitgenodigd door", if (m.invitedBy == null) "– (oprichter)" else state.memberName(m.invitedBy))
-            m.revokedAt?.let { InfoRow("Ingetrokken", "${timeText(it.wall)} door ${state.memberName(m.revokedBy)}") }
+            InfoRow(tr("Rol"), if (m.isRevoked) tr("Ingetrokken") else Labels.role(m.role))
+            InfoRow(tr("Toegelaten"), timeText(m.addedAt.wall))
+            InfoRow(tr("Uitgenodigd door"), if (m.invitedBy == null) tr("– (oprichter)") else state.memberName(m.invitedBy))
+            m.revokedAt?.let { InfoRow(tr("Ingetrokken"), tr("%s door %s", timeText(it.wall), state.memberName(m.revokedBy))) }
 
-            SectionTitle("Gemeenschapslid")
+            SectionTitle(tr("Gemeenschapslid"))
             val person = state.personOf(m.id)
             if (person != null) {
                 Text(person.name, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { nav.go(Screen.PersonDetail(person.id)) })
-                if (isAdmin || m.id == me) TextButton(onClick = { repo.emit(MemberPersonLinked(m.id, null)) }) { Text("Dit is iemand anders") }
+                if (isAdmin || m.id == me) TextButton(onClick = { repo.emit(MemberPersonLinked(m.id, null)) }) { Text(tr("Dit is iemand anders")) }
             } else {
-                Hint("Niet gekoppeld aan een persoon (bijvoorbeeld een vrijwilliger van buiten de gemeenschap).")
-                if (isAdmin && !m.isRevoked) OutlinedButton(onClick = { linking = true }) { Text("Koppelen aan een persoon") }
+                Hint(tr("Niet gekoppeld aan een persoon (bijvoorbeeld een vrijwilliger van buiten de gemeenschap)."))
+                if (isAdmin && !m.isRevoked) OutlinedButton(onClick = { linking = true }) { Text(tr("Koppelen aan een persoon")) }
             }
 
-            SectionTitle("Uitnodigingstak")
+            SectionTitle(tr("Uitnodigingstak"))
             InvitationTree(state, m.id, nav, 0)
 
             if (isAdmin && m.id != me && !m.isRevoked) {
-                SectionTitle("Beheer")
+                SectionTitle(tr("Beheer"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (m.role == Role.ADMIN) {
-                        OutlinedButton(onClick = { repo.emit(RoleChanged(m.id, Role.RESCUER)) }) { Text("Maak hulpverlener") }
+                        OutlinedButton(onClick = { repo.emit(RoleChanged(m.id, Role.RESCUER)) }) { Text(tr("Maak hulpverlener")) }
                     } else {
-                        Button(onClick = { repo.emit(RoleChanged(m.id, Role.ADMIN)) }) { Text("Maak coordinator") }
+                        Button(onClick = { repo.emit(RoleChanged(m.id, Role.ADMIN)) }) { Text(tr("Maak coordinator")) }
                     }
-                    OutlinedButton(onClick = { confirmRevoke = true }) { Text("Toegang afnemen") }
+                    OutlinedButton(onClick = { confirmRevoke = true }) { Text(tr("Toegang afnemen")) }
                 }
-                Hint("Na intrekken worden nieuwe wijzigingen van dit lid niet meer geaccepteerd. Eerdere wijzigingen blijven zichtbaar. Leden die dit lid uitnodigde blijven lid; je kunt hen hierboven per persoon bekijken.")
+                Hint(tr("Na intrekken worden nieuwe wijzigingen van dit lid niet meer geaccepteerd. Eerdere wijzigingen blijven zichtbaar. Leden die dit lid uitnodigde blijven lid; je kunt hen hierboven per persoon bekijken."))
             }
         }
     }
     if (confirmRevoke) {
         AlertDialog(
             onDismissRequest = { confirmRevoke = false },
-            title = { Text("${m.name} intrekken?") },
-            text = { Text("Dit kan niet ongedaan worden gemaakt.") },
-            confirmButton = { TextButton(onClick = { repo.emit(MemberRevoked(m.id)); confirmRevoke = false }) { Text("Toegang afnemen") } },
-            dismissButton = { TextButton(onClick = { confirmRevoke = false }) { Text("Annuleren") } },
+            title = { Text(tr("%s intrekken?", m.name)) },
+            text = { Text(tr("Dit kan niet ongedaan worden gemaakt.")) },
+            confirmButton = { TextButton(onClick = { repo.emit(MemberRevoked(m.id)); confirmRevoke = false }) { Text(tr("Toegang afnemen")) } },
+            dismissButton = { TextButton(onClick = { confirmRevoke = false }) { Text(tr("Annuleren")) } },
         )
     }
 }
@@ -154,7 +155,7 @@ fun MemberDetailScreen(repo: Repository, nav: Nav, memberId: String) {
 @Composable
 private fun InvitationTree(state: CommunityState, memberId: String, nav: Nav, depth: Int) {
     val children = state.members.values.filter { it.invitedBy == memberId }.sortedBy { it.addedAt }
-    if (children.isEmpty() && depth == 0) Hint("Dit lid heeft niemand uitgenodigd.")
+    if (children.isEmpty() && depth == 0) Hint(tr("Dit lid heeft niemand uitgenodigd."))
     children.forEach { c ->
         Text(
             "  ".repeat(depth) + "└ " + c.name + if (c.isRevoked) " (ingetrokken)" else "",

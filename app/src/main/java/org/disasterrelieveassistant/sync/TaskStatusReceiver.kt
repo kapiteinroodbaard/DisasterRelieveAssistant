@@ -9,6 +9,7 @@ import org.disasterrelieveassistant.core.event.TaskCompleted
 import org.disasterrelieveassistant.core.event.TaskUpdatePosted
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.ui.newId
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * "Nog bezig" of "Klaar" vanuit de melding "Hoe gaat het met je taak?", zonder de app te openen. "Nog bezig" is een
@@ -22,7 +23,7 @@ class TaskStatusReceiver : BroadcastReceiver() {
         val task = repo.state.value.tasks[taskId]
         if (task != null && me in task.helpers && task.completedAt == null) {
             when (intent.action) {
-                ACTION_BUSY -> repo.emit(TaskUpdatePosted(taskId, newId(), "Nog bezig"))
+                ACTION_BUSY -> repo.emit(TaskUpdatePosted(taskId, newId(), tr("Nog bezig")))
                 ACTION_DONE -> repo.emit(TaskCompleted(taskId))
             }
         }

@@ -1,5 +1,8 @@
 package org.disasterrelieveassistant
 
+import org.disasterrelieveassistant.core.i18n.I18n
+import org.disasterrelieveassistant.data.AppSettings
+import org.disasterrelieveassistant.util.restartApp
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -41,12 +44,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         // Wat nog ongedaan gemaakt kon worden, nu vastleggen: de app kan op de achtergrond worden gestopt.
-        repo.commitAllPending()
+        if (::repo.isInitialized) repo.commitAllPending()
         super.onStop()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Telefoontaal gewisseld terwijl de app draaide (taal "zoals telefoon"): opnieuw starten in de nieuwe taal.
+        val english = I18n.english
+        I18n.use(AppSettings.language(this))
+        if (I18n.english != english) { restartApp(this); return }
         repo = Repository.get(this)
         DeploymentService.createChannels(this)
         openScreen(intent)

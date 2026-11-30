@@ -3,6 +3,7 @@ package org.disasterrelieveassistant.data
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.disasterrelieveassistant.core.i18n.AppLanguage
 
 /** Weergave: volgt het toestel, of vast licht/donker. */
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -22,6 +23,11 @@ object Fixed {
     const val OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
     const val METEOALARM_URL = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-"
     const val NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+    /** Herkenbare User-Agent voor alle internetbronnen (gebruiksbeleid OSM/Overpass/Nominatim: uniek per app). */
+    val USER_AGENT = "DisasterRelieveAssistant/${org.disasterrelieveassistant.BuildConfig.VERSION_NAME} (+https://github.com/kapiteinroodbaard/DisasterRelieveAssistant)"
+    const val OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright"
+    const val OPEN_METEO_SITE_URL = "https://open-meteo.com/"
+    const val METEOALARM_SITE_URL = "https://www.meteoalarm.org/"
 }
 
 /** Instellingen per toestel (niet gesynchroniseerd). */
@@ -40,9 +46,19 @@ data class Settings(
     val tutorialsOn: Boolean = true,
     /** Uitleg die de gebruiker al zag of oversloeg ([org.disasterrelieveassistant.ui.Tutorials]). */
     val tutorialsSeen: Set<String> = emptySet(),
+    /** Taal van de app; wisselen herstart de app ([org.disasterrelieveassistant.util.restartApp]). */
+    val language: AppLanguage = AppLanguage.SYSTEM,
 )
 
 class AppSettings(context: Context) {
+    companion object {
+        /** De gekozen taal, ook leesbaar vóór de rest van de app start ([org.disasterrelieveassistant.App]). */
+        fun language(context: Context) = language(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
+
+        private fun language(prefs: android.content.SharedPreferences) =
+            AppLanguage.entries.firstOrNull { it.name == prefs.getString("language", null) } ?: AppLanguage.SYSTEM
+    }
+
     /** Instellingen die sinds 2.9 vaste waarden zijn ([Fixed]) of vervallen (locatie pauzeren: 2.14, nu via Nu); oude opgeslagen waarden worden opgeruimd. */
     private val obsoleteKeys = listOf(
         "locationIntervalSec", "staleMinutes", "maxConnections", "weatherStaleHours", "selfStatusHours",
@@ -65,6 +81,7 @@ class AppSettings(context: Context) {
             hiddenAnnouncements = prefs.getStringSet("hiddenAnnouncements", null)?.toSet() ?: d.hiddenAnnouncements,
             tutorialsOn = prefs.getBoolean("tutorialsOn", d.tutorialsOn),
             tutorialsSeen = prefs.getStringSet("tutorialsSeen", null)?.toSet() ?: d.tutorialsSeen,
+            language = language(prefs),
         )
     }
 
@@ -81,7 +98,9 @@ class AppSettings(context: Context) {
             .putStringSet("hiddenAnnouncements", s.hiddenAnnouncements)
             .putBoolean("tutorialsOn", s.tutorialsOn)
             .putStringSet("tutorialsSeen", s.tutorialsSeen)
-            .apply()
+            .putString("language", s.language.name)
+            // Een taalwissel herstart direct het proces: dan synchroon wegschrijven, anders gaat hij verloren.
+            .let { e -> if (s.language != value.language) e.commit() else e.apply() }
         _flow.value = read()
     }
 }

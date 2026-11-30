@@ -52,6 +52,7 @@ import org.disasterrelieveassistant.transport.BleTransport
 import org.disasterrelieveassistant.transport.LanTransport
 import org.disasterrelieveassistant.transport.WifiAwareTransport
 import org.disasterrelieveassistant.ui.RadioCheck
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Voorgronddienst tijdens een actieve inzet (design D5, D7, risico "achtergrondwerk"):
@@ -106,8 +107,8 @@ class DeploymentService : Service() {
         val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
             (if (hasLocation()) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
         return runCatching {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notification("Delen met anderen staat aan"), types)
-            else startForeground(NOTIF_ID, notification("Delen met anderen staat aan"))
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notification(tr("Delen met anderen staat aan")), types)
+            else startForeground(NOTIF_ID, notification(tr("Delen met anderen staat aan")))
         }.isSuccess
     }
 
@@ -175,10 +176,10 @@ class DeploymentService : Service() {
 
     private fun notificationText(s: EngineState): String {
         val active = s.sessions.size
-        val last = s.lastSuccess?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, org.disasterrelieveassistant.ui.DUTCH).format(it.at) }
+        val last = s.lastSuccess?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, org.disasterrelieveassistant.core.i18n.I18n.locale).format(it.at) }
         return buildString {
-            append("Delen staat aan")
-            if (active > 0) append(" · wisselt uit met $active") else if (last != null) append(" · bijgewerkt $last")
+            append(tr("Delen staat aan"))
+            if (active > 0) append(tr(" · wisselt uit met %s", active)) else if (last != null) append(tr(" · bijgewerkt %s", last))
         }
     }
 
@@ -198,17 +199,17 @@ class DeploymentService : Service() {
                 for (u in task.updates) {
                     if (!seen.add(u.id) || u.by == me) continue
                     if (me in task.helpers || task.updates.any { it.by == me }) {
-                        notifyUser("upd:${u.id}", "Bericht bij: ${task.title}", "${state.memberName(u.by)}: ${u.text.ifBlank { "(foto)" }}", notified)
+                        notifyUser("upd:${u.id}", tr("Bericht bij: %s", task.title), "${state.memberName(u.by)}: ${u.text.ifBlank { "(foto)" }}", notified)
                     }
                 }
                 for (req in task.statusRequests) {
                     if (me in req.recipients && me !in req.received) {
                         repo.emit(StatusRequestReceived(req.id))
-                        notifyUser("req:${req.id}", "Hoe gaat het met je taak?", "${state.memberName(req.by)} vraagt hoe het gaat met: ${task.title}", notified)
+                        notifyUser("req:${req.id}", tr("Hoe gaat het met je taak?"), tr("%s vraagt hoe het gaat met: %s", state.memberName(req.by), task.title), notified)
                     }
                 }
                 if (me in task.pendingAssignments) {
-                    notifyUser("assign:${task.id}", "Taak aan jou toegewezen", task.title, notified)
+                    notifyUser("assign:${task.id}", tr("Taak aan jou toegewezen"), task.title, notified)
                 }
             }
             // Mededelingen: ontvangst bevestigen en melden, ook als ze van vóór het toetreden zijn (spec announcements).
@@ -219,7 +220,7 @@ class DeploymentService : Service() {
                 if (!canNotify()) continue
                 val n = Notification.Builder(this, CHANNEL_ANNOUNCEMENTS)
                     .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle("Mededeling van ${state.memberName(a.by)}")
+                    .setContentTitle(tr("Mededeling van %s", state.memberName(a.by)))
                     .setContentText(a.text)
                     .setStyle(Notification.BigTextStyle().bigText(a.text))
                     .setContentIntent(openApp(MainActivity.SCREEN_ANNOUNCEMENTS))
@@ -252,15 +253,15 @@ class DeploymentService : Service() {
                     this, 2, Intent(this, SelfStatusReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
                 val hours = age / 3_600_000L
-                val text = if (mine.lastContact == null) "Je hebt nog geen status doorgegeven." else "Je laatste melding is $hours uur oud. Geef door hoe het gaat."
+                val text = if (mine.lastContact == null) tr("Je hebt nog geen status doorgegeven.") else tr("Je laatste melding is %s uur oud. Geef door hoe het gaat.", hours)
                 val n = Notification.Builder(this, CHANNEL_SELF)
                     .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle("Hoe gaat het met jou, ${mine.givenName.ifBlank { mine.name }}?")
+                    .setContentTitle(tr("Hoe gaat het met jou, %s?", mine.givenName.ifBlank { mine.name }))
                     .setContentText(text)
                     .setStyle(Notification.BigTextStyle().bigText(text))
                     .setContentIntent(openApp())
                     .setAutoCancel(true)
-                    .addAction(Notification.Action.Builder(null, "Ik ben in orde", ok).build())
+                    .addAction(Notification.Action.Builder(null, tr("Ik ben in orde"), ok).build())
                     .build()
                 nm.notify(SELF_NOTIF_ID, n)
             }
@@ -290,17 +291,17 @@ class DeploymentService : Service() {
                 val key = (t.lastActivity ?: t.createdAt).wall to quietFor / 3_600_000L
                 if (shown[t.id] == key || !canNotify()) continue
                 shown[t.id] = key
-                val text = "${t.title}: al ${quietFor / 3_600_000L} uur geen nieuws. Laat de anderen weten hoe het gaat."
+                val text = tr("%s: al %s uur geen nieuws. Laat de anderen weten hoe het gaat.", t.title, quietFor / 3_600_000L)
                 val n = Notification.Builder(this, CHANNEL_ALERTS)
                     .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle("Hoe gaat het met je taak?")
+                    .setContentTitle(tr("Hoe gaat het met je taak?"))
                     .setContentText(text)
                     .setStyle(Notification.BigTextStyle().bigText(text))
                     .setContentIntent(openTask(t.id))
                     .setAutoCancel(true)
-                    .addAction(Notification.Action.Builder(null, "Nog bezig", TaskStatusReceiver.intent(this, t.id, TaskStatusReceiver.ACTION_BUSY)).build())
-                    .addAction(Notification.Action.Builder(null, "Klaar", TaskStatusReceiver.intent(this, t.id, TaskStatusReceiver.ACTION_DONE)).build())
-                    .addAction(Notification.Action.Builder(null, "Bericht plaatsen", openTask(t.id)).build())
+                    .addAction(Notification.Action.Builder(null, tr("Nog bezig"), TaskStatusReceiver.intent(this, t.id, TaskStatusReceiver.ACTION_BUSY)).build())
+                    .addAction(Notification.Action.Builder(null, tr("Klaar"), TaskStatusReceiver.intent(this, t.id, TaskStatusReceiver.ACTION_DONE)).build())
+                    .addAction(Notification.Action.Builder(null, tr("Bericht plaatsen"), openTask(t.id)).build())
                     .build()
                 nm.notify(TaskStatusReceiver.notifId(t.id), n)
             }
@@ -332,12 +333,12 @@ class DeploymentService : Service() {
                 if (key in seen) { seen[key] = maxOf(seen[key]!!, until); continue }
                 seen[key] = until
                 if (!canNotify()) continue
-                val period = (warning.onset?.takeIf { it > now }?.let { "vanaf ${shortTime(it)}" } ?: "nu geldig") +
-                    (warning.expires?.let { " tot ${shortTime(it)}" } ?: "")
+                val period = (warning.onset?.takeIf { it > now }?.let { tr("vanaf %s", shortTime(it)) } ?: tr("nu geldig")) +
+                    (warning.expires?.let { tr(" tot %s", shortTime(it)) } ?: "")
                 val text = "${warning.event} · ${warning.areaName} · $period"
                 val n = Notification.Builder(this, CHANNEL_WEATHER)
                     .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle("Weerswaarschuwing: ${WeatherParsers.severityLabel(warning.severity)}")
+                    .setContentTitle(tr("Weerswaarschuwing: %s", WeatherParsers.severityLabel(warning.severity)))
                     .setContentText(text)
                     .setStyle(Notification.BigTextStyle().bigText(text))
                     .setContentIntent(openApp(MainActivity.SCREEN_WEATHER))
@@ -433,16 +434,16 @@ class DeploymentService : Service() {
             this, 3, RadioCheck.fixIntent(this, RadioCheck.Issue.BLUETOOTH_OFF).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val text = "Telefoons in de buurt kunnen nu geen gegevens uitwisselen. Gaat Bluetooth vaker vanzelf uit, " +
-            "zet dan de optie uit die Bluetooth automatisch uitschakelt (Bluetooth-instellingen)."
+        val text = tr("Telefoons in de buurt kunnen nu geen gegevens uitwisselen. Gaat Bluetooth vaker vanzelf uit, ") +
+            tr("zet dan de optie uit die Bluetooth automatisch uitschakelt (Bluetooth-instellingen).")
         val n = Notification.Builder(this, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Bluetooth staat uit")
+            .setContentTitle(tr("Bluetooth staat uit"))
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(enable)
             .setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "Bluetooth aanzetten", enable).build())
+            .addAction(Notification.Action.Builder(null, tr("Bluetooth aanzetten"), enable).build())
             .build()
         getSystemService(NotificationManager::class.java).notify(BT_NOTIF_ID, n)
     }
@@ -523,11 +524,11 @@ class DeploymentService : Service() {
 
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Delen met anderen", NotificationManager.IMPORTANCE_LOW))
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_ALERTS, "Taken en vragen", NotificationManager.IMPORTANCE_HIGH))
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_SELF, "Hoe gaat het met jou?", NotificationManager.IMPORTANCE_DEFAULT))
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_WEATHER, "Weerswaarschuwingen", NotificationManager.IMPORTANCE_HIGH))
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_ANNOUNCEMENTS, "Mededelingen", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, tr("Delen met anderen"), NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_ALERTS, tr("Taken en vragen"), NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_SELF, tr("Hoe gaat het met jou?"), NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_WEATHER, tr("Weerswaarschuwingen"), NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_ANNOUNCEMENTS, tr("Mededelingen"), NotificationManager.IMPORTANCE_DEFAULT))
         }
     }
 }

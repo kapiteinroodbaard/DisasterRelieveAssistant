@@ -65,6 +65,7 @@ import org.disasterrelieveassistant.ui.map.MapTab
 import org.disasterrelieveassistant.ui.map.MapPackagesScreen
 import org.disasterrelieveassistant.ui.map.MarkerDetailScreen
 import org.disasterrelieveassistant.ui.map.MarkerNewScreen
+import org.disasterrelieveassistant.core.i18n.tr
 
 @Composable
 fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
@@ -158,7 +159,7 @@ private fun MainScaffold(repo: Repository, nav: Nav, turnOn: () -> Unit) {
         // Na een toewijzing die op antwoord wacht (spec app-usability "Eén blokkerende melding tegelijk").
         if (needsSelf && !repo.settings.value.selfSetupAsked && state.pendingAssignmentsOf(me!!).isEmpty()) nav.go(Screen.SelfSetup)
     }
-    if (renaming) TextDialog("Naam van de gemeenschap", "Naam", state.name.orEmpty(), onDismiss = { renaming = false }) { t ->
+    if (renaming) TextDialog(tr("Naam van de gemeenschap"), tr("Naam"), state.name.orEmpty(), onDismiss = { renaming = false }) { t ->
         if (t.isNotBlank() && t.trim() != state.name) repo.emit(CommunityRenamed(t.trim()))
         renaming = false
     }
@@ -172,7 +173,7 @@ private fun MainScaffold(repo: Repository, nav: Nav, turnOn: () -> Unit) {
                         Text(state.name ?: repo.pendingCommunityName ?: "Rampenhulp", maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                         // Communitynaam wijzigen (spec community-identity "Communitynaam wijzigen").
                         if (isAdmin && state.name != null) IconButton(onClick = { renaming = true }) {
-                            Icon(Icons.Default.Edit, "Naam van de gemeenschap wijzigen", Modifier.size(20.dp))
+                            Icon(Icons.Default.Edit, tr("Naam van de gemeenschap wijzigen"), Modifier.size(20.dp))
                         }
                     }
                 },
@@ -212,7 +213,7 @@ private fun MainScaffold(repo: Repository, nav: Nav, turnOn: () -> Unit) {
             if (state.communityId == null) {
                 Card(Modifier.fillMaxWidth().padding(8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Text(
-                        "Je bent toegelaten. De gegevens komen binnen zodra je telefoon bij die van een ander lid is.",
+                        tr("Je bent toegelaten. De gegevens komen binnen zodra je telefoon bij die van een ander lid is."),
                         Modifier.padding(12.dp),
                     )
                 }
@@ -236,16 +237,16 @@ private data class MoreItem(val label: String, val sub: String, val icon: ImageV
 private fun MoreTab(nav: Nav, isAdmin: Boolean) {
     // Op hoe vaak iets tijdens een ramp nodig is (spec app-usability "Volgorde van het tabblad Meer").
     val items = listOfNotNull(
-        MoreItem("Mededelingen", "Berichten van de coordinator aan iedereen", Icons.Default.Campaign, Screen.Announcements),
-        MoreItem("Weer", "Verwachting, waarschuwingen, zon", Icons.Default.Cloud, Screen.Weather),
-        MoreItem("Gegevens delen", "Met wie en wanneer, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
-        MoreItem("Hulpverleners", "Wie de app gebruikt: toelaten, coordinators", Icons.Default.Groups, Screen.Members),
-        MoreItem("Gemeenschap", if (isAdmin) "Naam, locatie, hoofdkwartier, taken tegelijk, verlaten" else "Gemeenschap verlaten", Icons.Default.Home, Screen.Community),
-        MoreItem("Offline kaarten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
-        MoreItem("Instellingen", "Weergave, uitleg bij schermen", Icons.Default.Settings, Screen.Settings),
-        MoreItem("Hulp en voorbereiding", "Checklist router, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
-        MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
-        MoreItem("Over Rampenhulp", "Versie ${BuildConfig.VERSION_NAME}, licentie, bronnen", Icons.Default.Info, Screen.About),
+        MoreItem(tr("Mededelingen"), tr("Berichten van de coordinator aan iedereen"), Icons.Default.Campaign, Screen.Announcements),
+        MoreItem(tr("Weer"), tr("Verwachting, waarschuwingen, zon"), Icons.Default.Cloud, Screen.Weather),
+        MoreItem(tr("Gegevens delen"), tr("Met wie en wanneer, handmatig verbinden"), Icons.Default.Sync, Screen.Sync),
+        MoreItem(tr("Hulpverleners"), tr("Wie de app gebruikt: toelaten, coordinators"), Icons.Default.Groups, Screen.Members),
+        MoreItem(tr("Gemeenschap"), if (isAdmin) tr("Naam, locatie, hoofdkwartier, taken tegelijk, verlaten") else tr("Gemeenschap verlaten"), Icons.Default.Home, Screen.Community),
+        MoreItem(tr("Offline kaarten"), tr("Gebied downloaden en delen"), Icons.Default.Terrain, Screen.MapPackages),
+        MoreItem(tr("Instellingen"), tr("Weergave, uitleg bij schermen"), Icons.Default.Settings, Screen.Settings),
+        MoreItem(tr("Hulp en voorbereiding"), tr("Checklist router, installeren"), Icons.AutoMirrored.Filled.Help, Screen.Help),
+        MoreItem(tr("App delen"), tr("Installeren op andere telefoons"), Icons.Default.Share, Screen.ShareApp),
+        MoreItem(tr("Over Rampenhulp"), tr("Versie %s, licentie, bronnen", BuildConfig.VERSION_NAME), Icons.Default.Info, Screen.About),
     )
     LazyColumn {
         items(items) { i ->

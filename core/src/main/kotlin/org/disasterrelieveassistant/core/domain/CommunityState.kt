@@ -14,6 +14,7 @@ import org.disasterrelieveassistant.core.event.Role
 import org.disasterrelieveassistant.core.event.Safety
 import org.disasterrelieveassistant.core.event.WeatherFetched
 import org.disasterrelieveassistant.core.event.WhereaboutsKind
+import org.disasterrelieveassistant.core.i18n.tr
 
 /** Afgeleide toestand van de community: de projectie over het eventlog (design D1, D2, D12). */
 data class CommunityState(
@@ -181,7 +182,7 @@ data class Person(
          */
         const val NO_GROUP = 0
 
-        fun groupLabel(group: Int) = if (group == NO_GROUP) "Geen groep" else "Groep $group"
+        fun groupLabel(group: Int) = if (group == NO_GROUP) tr("Geen groep") else tr("Groep %s", group)
     }
 }
 

@@ -58,6 +58,12 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalUriHandler
+import org.disasterrelieveassistant.core.i18n.I18n
+import org.disasterrelieveassistant.core.i18n.tr
 
 fun qrBitmap(text: String, size: Int = 720): Bitmap {
     val matrix = QRCodeWriter().encode(
@@ -74,7 +80,7 @@ fun qrBitmap(text: String, size: Int = 720): Bitmap {
 @Composable
 fun QrCode(text: String, modifier: Modifier = Modifier, size: Dp = 280.dp) {
     val bmp = remember(text) { qrBitmap(text) }
-    Image(bmp.asImageBitmap(), contentDescription = "QR-code", modifier = modifier.size(size), filterQuality = FilterQuality.None)
+    Image(bmp.asImageBitmap(), contentDescription = tr("QR-code"), modifier = modifier.size(size), filterQuality = FilterQuality.None)
 }
 
 /** Start de camera-scanner; [onResult] krijgt de gescande tekst. */
@@ -93,7 +99,7 @@ fun rememberQrScanner(prompt: String, onResult: (String) -> Unit): () -> Unit {
 fun SubScreenBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     TopAppBar(
         title = { Text(title, maxLines = 1) },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Terug") } },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Terug")) } },
         actions = { actions() },
     )
 }
@@ -102,8 +108,8 @@ fun SubScreenBar(title: String, onBack: () -> Unit, actions: @Composable () -> U
 @Composable
 fun LocationActions(nav: Nav, lat: Double, lon: Double, label: String) {
     val context = LocalContext.current
-    IconButton(onClick = { nav.showOnMap(lat, lon) }) { Icon(Icons.Default.Map, "Toon op kaart") }
-    IconButton(onClick = { openGeo(context, lat, lon, label) }) { Icon(Icons.Default.Directions, "Navigeren met andere app") }
+    IconButton(onClick = { nav.showOnMap(lat, lon) }) { Icon(Icons.Default.Map, tr("Toon op kaart")) }
+    IconButton(onClick = { openGeo(context, lat, lon, label) }) { Icon(Icons.Default.Directions, tr("Navigeren met andere app")) }
 }
 
 fun geoUri(lat: Double, lon: Double, label: String): Uri {
@@ -116,7 +122,7 @@ fun openGeo(context: Context, lat: Double, lon: Double, label: String) {
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "Geen navigatie-app gevonden (bijv. OsmAnd of Organic Maps)", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, tr("Geen navigatie-app gevonden (bijv. OsmAnd of Organic Maps)"), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -148,6 +154,16 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 
+/** Tekst als link die de browser opent (bronvermeldingen); werkt alleen met internet. */
+@Composable
+fun LinkText(text: String, url: String, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    Text(
+        text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.heightIn(min = 48.dp).clickable { runCatching { uri.openUri(url) } }.wrapContentHeight(Alignment.CenterVertically),
+    )
+}
+
 @Composable
 fun CenteredColumn(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -162,17 +178,16 @@ fun VSpace(h: Dp = 8.dp) = Spacer(Modifier.padding(top = h))
 fun ago(t: Long, now: Long = System.currentTimeMillis()): String {
     val d = (now - t).coerceAtLeast(0) / 1000
     return when {
-        d < 60 -> "zojuist"
-        d < 3600 -> "${d / 60} min geleden"
-        d < 86400 -> "${d / 3600} u ${(d % 3600) / 60} min geleden"
+        d < 60 -> tr("zojuist")
+        d < 3600 -> tr("%s min geleden", d / 60)
+        d < 86400 -> tr("%s u %s min geleden", d / 3600, (d % 3600) / 60)
         else -> timeText(t)
     }
 }
 
 /** De app is Nederlands: ook op een telefoon met een andere taal Nederlandse datums ("30-11-2026 20:46"). */
-val DUTCH: Locale = Locale.forLanguageTag("nl-NL")
 
-fun timeText(t: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, DUTCH).format(Date(t))
+fun timeText(t: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, I18n.locale).format(Date(t))
 
 fun severityColor(s: Severity): Color = when (s) {
     Severity.CRITICAL -> Color(0xFFD32F2F)
@@ -195,12 +210,12 @@ fun severityIcon(s: Severity): ImageVector = when (s) {
 
 /** Ernst in woorden, voor de legenda. */
 fun severityLabel(s: Severity): String = when (s) {
-    Severity.CRITICAL -> "Zorg nodig: zwaargewond of vermist"
-    Severity.DECEASED -> "Overleden"
-    Severity.WARNING -> "Let op: lichtgewond"
-    Severity.NEEDS -> "Heeft hulp nodig"
-    Severity.UNKNOWN -> "Nog onbekend"
-    Severity.OK -> "In orde"
+    Severity.CRITICAL -> tr("Zorg nodig: zwaargewond of vermist")
+    Severity.DECEASED -> tr("Overleden")
+    Severity.WARNING -> tr("Let op: lichtgewond")
+    Severity.NEEDS -> tr("Heeft hulp nodig")
+    Severity.UNKNOWN -> tr("Nog onbekend")
+    Severity.OK -> tr("In orde")
 }
 
 /**

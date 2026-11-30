@@ -58,6 +58,7 @@ import org.disasterrelieveassistant.core.event.TaskUnassigned
 import org.disasterrelieveassistant.core.event.TaskUpdatePosted
 import org.disasterrelieveassistant.core.event.WeatherFetched
 import org.disasterrelieveassistant.core.event.WhereaboutsKind
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Bouwt de [CommunityState] door alle events in totale volgorde (HLC, auteur, id) af te spelen. Omdat de volgorde
@@ -220,7 +221,7 @@ object Projector {
             if (into.whereabouts.withPersonId == into.id) into.whereabouts = Whereabouts.UNKNOWN
             people.remove(from.id)
             merged[from.id] = into.id
-            note(into, e, "samengevoegd met ${from.name}" + (from.addressKey?.let { k -> addresses[k]?.let { " (${it.label})" } } ?: ""))
+            note(into, e, tr("samengevoegd met %s", from.name) + (from.addressKey?.let { k -> addresses[k]?.let { " (${it.label})" } } ?: ""))
             oldAddress?.let { if (it != into.addressKey) checkStatusTask(it, e) }
             into.addressKey?.let { checkStatusTask(it, e) }
         }
@@ -249,13 +250,13 @@ object Projector {
             val id = statusTaskId(key)
             val t = tasks[id]
             if (t == null) {
-                tasks[id] = MTask(id, TaskKind.STATUS_CHECK, "Status opnemen", STATUS_CHECK_DESCRIPTION, key, null, null, null, e.hlc, e.author).apply {
+                tasks[id] = MTask(id, TaskKind.STATUS_CHECK, tr("Status opnemen"), STATUS_CHECK_DESCRIPTION, key, null, null, null, e.hlc, e.author).apply {
                     priority = STATUS_CHECK_PRIORITY; maxHelpers = STATUS_CHECK_MAX_HELPERS; openSince = e.hlc
                 }
             } else if (t.completedAt != null && (p.contact == null || p.contact!!.at < t.createdAt)) {
                 t.completedAt = null; t.completedBy = null; t.completionNote = ""
                 if (t.helpers.isEmpty()) t.openSince = e.hlc
-                log(e, ActivityCategory.TASK, "heropende \"status opnemen\" (nieuwe bewoner ${p.name})", taskId = id, addressKey = key, taskNote = "heropende de taak: nieuwe bewoner ${p.name}")
+                log(e, ActivityCategory.TASK, tr("heropende \"status opnemen\" (nieuwe bewoner %s)", p.name), taskId = id, addressKey = key, taskNote = tr("heropende de taak: nieuwe bewoner %s", p.name))
             }
         }
 
@@ -265,9 +266,9 @@ object Projector {
             if (t.completedAt != null) return
             val rs = residents(key)
             if (rs.isEmpty() || rs.any { it.contact == null || it.contact!!.at < t.createdAt }) return
-            t.completedAt = e.hlc; t.completedBy = e.author; t.completionNote = "Alle bewoners gesproken"
+            t.completedAt = e.hlc; t.completedBy = e.author; t.completionNote = tr("Alle bewoners gesproken")
             t.pendingAssignments.clear()
-            log(e, ActivityCategory.TASK, "rondde af (alle bewoners gesproken): status opnemen ${addresses[key]?.label ?: ""}".trimEnd(), taskId = t.id, addressKey = key, taskNote = "sprak de laatste bewoner: taak klaar")
+            log(e, ActivityCategory.TASK, tr("rondde af (alle bewoners gesproken): status opnemen %s", addresses[key]?.label ?: "").trimEnd(), taskId = t.id, addressKey = key, taskNote = tr("sprak de laatste bewoner: taak klaar"))
         }
 
         fun apply(e: Event, b: EventBody) {
@@ -284,65 +285,65 @@ object Projector {
             when (b) {
                 is MemberAdded -> if (b.member !in members) {
                     members[b.member] = MMember(b.member, b.name, Role.RESCUER, e.author, e.hlc)
-                    log(e, ActivityCategory.MEMBERS, "liet ${b.name} toe als lid")
+                    log(e, ActivityCategory.MEMBERS, tr("liet %s toe als lid", b.name))
                 }
                 is MemberRevoked -> if (admin(e.author)) members[b.member]?.let {
                     if (it.revokedAt == null) {
                         it.revokedAt = e.hlc; it.revokedBy = e.author
-                        log(e, ActivityCategory.MEMBERS, "trok het lidmaatschap van ${it.name} in")
+                        log(e, ActivityCategory.MEMBERS, tr("trok het lidmaatschap van %s in", it.name))
                     }
                 }
                 is RoleChanged -> if (admin(e.author)) members[b.member]?.let {
                     if (it.revokedAt == null && it.role != b.role) {
                         it.role = b.role
-                        log(e, ActivityCategory.MEMBERS, "maakte ${it.name} ${Labels.role(b.role).lowercase()}")
+                        log(e, ActivityCategory.MEMBERS, tr("maakte %s %s", it.name, Labels.role(b.role).lowercase()))
                     }
                 }
                 is CommunitySettings -> if (admin(e.author)) settings = settings.copy(meteoAlarmCountry = b.meteoAlarmCountry, meteoAlarmRegion = b.meteoAlarmRegion, meteoAlarmRegionName = b.meteoAlarmRegionName)
                 is CommunityLocationSet -> if (admin(e.author)) {
                     settings = settings.copy(location = CommunityLocation(b.lat, b.lon, b.label, b.radiusKm))
-                    log(e, ActivityCategory.MEMBERS, "zette de locatie van de gemeenschap op ${b.label}")
+                    log(e, ActivityCategory.MEMBERS, tr("zette de locatie van de gemeenschap op %s", b.label))
                 }
                 is CommunityRenamed -> if (admin(e.author) && b.name.isNotBlank() && b.name.trim() != name) {
                     name = b.name.trim()
-                    log(e, ActivityCategory.MEMBERS, "wijzigde de naam van de gemeenschap in ${b.name.trim()}")
+                    log(e, ActivityCategory.MEMBERS, tr("wijzigde de naam van de gemeenschap in %s", b.name.trim()))
                 }
                 is TaskLimitSet -> if (admin(e.author)) {
                     val limit = b.limit.coerceIn(1, MAX_TASK_LIMIT)
                     if (limit != settings.taskLimit) {
                         settings = settings.copy(taskLimit = limit)
-                        log(e, ActivityCategory.MEMBERS, "zette de takenlimiet op $limit")
+                        log(e, ActivityCategory.MEMBERS, tr("zette de takenlimiet op %s", limit))
                     }
                 }
                 is HeadquartersSet -> if (admin(e.author) && settings.headquarters != b.headquarters) {
                     settings = settings.copy(headquarters = b.headquarters)
                     val hq = b.headquarters
-                    log(e, ActivityCategory.MEMBERS, if (hq == null) "haalde het hoofdkwartier weg" else "zette het hoofdkwartier op ${hq.name.ifBlank { hq.label }}")
+                    log(e, ActivityCategory.MEMBERS, if (hq == null) tr("haalde het hoofdkwartier weg") else tr("zette het hoofdkwartier op %s", hq.name.ifBlank { hq.label }))
                 }
 
                 is PersonAdded -> if (b.personId !in people) {
                     val p = MPerson(b.personId, b.givenName.trim(), b.familyName.trim(), b.group, b.vulnerabilities, b.address?.key, e.hlc, e.author)
                     b.address?.let { touch(it) }
                     people[p.id] = p
-                    note(p, e, "toegevoegd (${Person.groupLabel(b.group)}" +(b.address?.let { ", ${addresses[it.key]!!.label}" } ?: "") + ")")
+                    note(p, e, tr("toegevoegd (%s", Person.groupLabel(b.group)) +(b.address?.let { ", ${addresses[it.key]!!.label}" } ?: "") + ")")
                     b.address?.let { ensureStatusTask(it.key, p, e) }
                 }
                 is PersonDetailsSet -> people[b.personId]?.let { p ->
                     val old = p.name
                     p.given = b.givenName.trim(); p.family = b.familyName.trim(); p.group = b.group; p.vulnerabilities = b.vulnerabilities
-                    note(p, e, "gegevens gewijzigd" + if (old != p.name) " (was $old)" else "")
+                    note(p, e, tr("gegevens gewijzigd") + if (old != p.name) tr(" (was %s)", old) else "")
                 }
                 is PersonAddressSet -> people[b.personId]?.let { p ->
                     val old = p.addressKey
                     if (old == b.address?.key) return@let
                     b.address?.let { touch(it) }
                     p.addressKey = b.address?.key
-                    note(p, e, b.address?.let { "woonadres ${addresses[it.key]!!.label}" } ?: "geen woonadres meer")
+                    note(p, e, b.address?.let { tr("woonadres %s", addresses[it.key]!!.label) } ?: tr("geen woonadres meer"))
                     b.address?.let { ensureStatusTask(it.key, p, e) }
                     old?.let { checkStatusTask(it, e) }
                 }
                 is PersonRemoved -> if (admin(e.author)) people[b.personId]?.let { p ->
-                    note(p, e, "verwijderd")
+                    note(p, e, tr("verwijderd"))
                     people.remove(p.id)
                     memberPerson.values.removeAll { it == p.id }
                     // Open behoeften vervallen (spec people "Persoon verwijderen").
@@ -356,13 +357,13 @@ object Projector {
                 }
                 is PersonContact -> person(b.personId)?.let { p ->
                     contact(p, e, b.kind)
-                    val what = if (b.kind == ContactKind.SEEN) "contact gehad" else "contact (${Labels.contact(b.kind).lowercase()})"
+                    val what = if (b.kind == ContactKind.SEEN) tr("contact gehad") else tr("contact (%s)", Labels.contact(b.kind).lowercase())
                     note(p, e, what + if (b.note.isNotBlank()) ": ${b.note}" else "")
                 }
                 is PersonHealthSet -> person(b.personId)?.let { p ->
                     p.health = b.health
                     p.healthAt = e.hlc
-                    note(p, e, Labels.health(b.health) + if (b.via) " (via een ander)" else "")
+                    note(p, e, Labels.health(b.health) + if (b.via) tr(" (via een ander)") else "")
                     contact(p, e, implicitKind(p, e, b.via))
                 }
                 is PersonWhereaboutsSet -> person(b.personId)?.let { p ->
@@ -378,71 +379,71 @@ object Projector {
                         p.needs[b.needId] = MNeed(b.needId, b.category, b.text.trim(), e.hlc, e.author)
                         val title = "${Labels.need(b.category)}: ${b.text.trim()}"
                         tasks[tid] = MTask(tid, TaskKind.NEED, title, "", null, p.id, null, null, e.hlc, e.author)
-                        note(p, e, "behoefte ${Labels.need(b.category).lowercase()}: ${b.text.trim()}")
+                        note(p, e, tr("behoefte %s: %s", Labels.need(b.category).lowercase(), b.text.trim()))
                     }
                 }
                 is NeedRemoved -> people.values.firstOrNull { b.needId in it.needs }?.let { p ->
                     val n = p.needs.remove(b.needId)!!
                     removedNeeds += b.needId
                     tasks.remove(needTaskId(b.needId))
-                    note(p, e, "behoefte vervallen: ${Labels.need(n.category).lowercase()}: ${n.text}")
+                    note(p, e, tr("behoefte vervallen: %s: %s", Labels.need(n.category).lowercase(), n.text))
                 }
                 // Hulpaanbod is uit de app verdwenen; oude events blijven leesbaar maar hebben geen effect (spec people).
                 is OfferAdded, is OfferRemoved -> Unit
                 is AddressSafetySet -> addresses[b.key]?.let { a ->
                     if (a.safety != b.safety) {
                         a.safety = b.safety
-                        note(a, e, "pand ${Labels.safety(b.safety).lowercase()}")
+                        note(a, e, tr("pand %s", Labels.safety(b.safety).lowercase()))
                     }
                 }
                 is AddressPhotoAdded -> addresses[b.key]?.let { a ->
                     if (a.photos.none { it.id == b.photoId }) {
                         a.photos += Photo(b.photoId, b.photo, b.caption, wall, e.author)
-                        note(a, e, "foto toegevoegd")
+                        note(a, e, tr("foto toegevoegd"))
                     }
                 }
                 is AddressCorrected -> addresses[b.key]?.let { a ->
                     a.label = b.label; a.lat = b.lat; a.lon = b.lon
-                    note(a, e, "positie of adres gecorrigeerd")
+                    note(a, e, tr("positie of adres gecorrigeerd"))
                 }
                 is MemberPersonLinked -> if (active(b.member) && (e.author == b.member || admin(e.author))) {
                     if (b.personId == null) {
                         memberPerson.remove(b.member)?.let { pid ->
-                            log(e, ActivityCategory.MEMBERS, "ontkoppelde ${members[b.member]!!.name} van ${people[pid]?.name ?: "een persoon"}", personId = pid)
+                            log(e, ActivityCategory.MEMBERS, tr("ontkoppelde %s van %s", members[b.member]!!.name, people[pid]?.name ?: tr("een persoon")), personId = pid)
                         }
                     } else person(b.personId)?.let { p ->
                         val other = memberPerson.entries.firstOrNull { it.value == p.id && it.key != b.member }?.key
                         if (other != null && !admin(e.author)) return@let
                         other?.let { memberPerson.remove(it) }
                         memberPerson[b.member] = p.id
-                        log(e, ActivityCategory.MEMBERS, "koppelde ${members[b.member]!!.name} aan ${p.name}", personId = p.id)
+                        log(e, ActivityCategory.MEMBERS, tr("koppelde %s aan %s", members[b.member]!!.name, p.name), personId = p.id)
                     }
                 }
 
                 is MarkerAdded -> if (b.markerId !in markers) {
                     val m = Marker(b.markerId, b.kind, b.name, b.text, b.lat, b.lon, b.photo, e.author, wall)
                     markers[b.markerId] = m
-                    log(e, ActivityCategory.MAP, "plaatste een markering op de kaart: ${markerLabel(m)}", markerId = m.id)
+                    log(e, ActivityCategory.MAP, tr("plaatste een markering op de kaart: %s", markerLabel(m)), markerId = m.id)
                 }
                 is MarkerTextSet -> markers[b.markerId]?.let {
                     markers[b.markerId] = it.copy(text = b.text)
-                    log(e, ActivityCategory.MAP, "wijzigde de tekst van markering ${markerLabel(it)}", markerId = it.id)
+                    log(e, ActivityCategory.MAP, tr("wijzigde de tekst van markering %s", markerLabel(it)), markerId = it.id)
                 }
                 is MarkerRemoved -> markers[b.markerId]?.let {
                     if (it.author == e.author || admin(e.author)) {
                         markers.remove(b.markerId)
-                        log(e, ActivityCategory.MAP, "verwijderde markering ${markerLabel(it)}")
+                        log(e, ActivityCategory.MAP, tr("verwijderde markering %s", markerLabel(it)))
                     }
                 }
 
                 is TaskCreated -> if (admin(e.author) && b.taskId !in tasks) {
                     tasks[b.taskId] = MTask(b.taskId, TaskKind.COMMUNITY, b.title, b.description, null, null, b.lat, b.lon, e.hlc, e.author)
-                    log(e, ActivityCategory.TASK, "maakte een nieuwe taak aan: ${b.title}", taskId = b.taskId)
+                    log(e, ActivityCategory.TASK, tr("maakte een nieuwe taak aan: %s", b.title), taskId = b.taskId)
                 }
                 is TaskDescriptionSet -> if (admin(e.author)) tasks[b.taskId]?.let {
                     if (it.description != b.description) {
                         it.description = b.description
-                        log(e, ActivityCategory.TASK, "wijzigde de omschrijving van: ${it.title}", taskId = it.id, taskNote = "wijzigde de omschrijving")
+                        log(e, ActivityCategory.TASK, tr("wijzigde de omschrijving van: %s", it.title), taskId = it.id, taskNote = tr("wijzigde de omschrijving"))
                     }
                 }
                 is TaskTriaged -> if (admin(e.author)) tasks[b.taskId]?.let {
@@ -450,21 +451,21 @@ object Projector {
                     if (first && it.helpers.isEmpty()) it.openSince = e.hlc
                     it.priority = b.priority.coerceIn(PRIORITY_HIGH, PRIORITY_LOW)
                     it.maxHelpers = b.maxHelpers.coerceAtLeast(1)
-                    val what = if (first) "gaf prioriteit" else "wijzigde de prioriteit naar"
-                    val detail = "${Labels.priority(it.priority)} (max ${it.maxHelpers})"
+                    val what = if (first) tr("gaf prioriteit") else tr("wijzigde de prioriteit naar")
+                    val detail = tr("%s (max %s)", Labels.priority(it.priority), it.maxHelpers)
                     log(e, ActivityCategory.TASK, "$what $detail: ${it.title}", taskId = it.id, taskNote = "$what $detail")
                 }
                 is TaskJoined -> tasks[b.taskId]?.let {
                     if (it.completedAt == null && e.author !in it.helpers) {
                         it.helpers += e.author
                         it.lastActivity = e.hlc
-                        log(e, ActivityCategory.TASK, "nam taak op zich: ${it.title}", taskId = it.id, taskNote = "nam de taak op zich")
+                        log(e, ActivityCategory.TASK, tr("nam taak op zich: %s", it.title), taskId = it.id, taskNote = tr("nam de taak op zich"))
                     }
                 }
                 is TaskLeft -> tasks[b.taskId]?.let {
                     if (it.helpers.remove(e.author)) {
                         if (it.helpers.isEmpty()) it.openSince = e.hlc
-                        log(e, ActivityCategory.TASK, "meldde zich af voor: ${it.title}", taskId = it.id, taskNote = "gaf de taak terug")
+                        log(e, ActivityCategory.TASK, tr("meldde zich af voor: %s", it.title), taskId = it.id, taskNote = tr("gaf de taak terug"))
                     }
                     it.pendingAssignments.remove(e.author)
                 }
@@ -474,15 +475,15 @@ object Projector {
                         t.helpers += b.member
                         t.lastActivity = e.hlc
                         if (load >= settings.taskLimit) t.pendingAssignments += b.member
-                        val who = if (b.member == e.author) "zichzelf" else members[b.member]!!.name
-                        log(e, ActivityCategory.TASK, "wees taak toe aan $who: ${t.title}", taskId = t.id, taskNote = "wees de taak toe aan $who")
+                        val who = if (b.member == e.author) tr("zichzelf") else members[b.member]!!.name
+                        log(e, ActivityCategory.TASK, tr("wees taak toe aan %s: %s", who, t.title), taskId = t.id, taskNote = tr("wees de taak toe aan %s", who))
                     }
                 }
                 is TaskUnassigned -> if (admin(e.author)) tasks[b.taskId]?.let { t ->
                     if (t.helpers.remove(b.member)) {
                         if (t.helpers.isEmpty()) t.openSince = e.hlc
-                        val who = if (b.member == e.author) "zichzelf" else members[b.member]?.name ?: "iemand"
-                        log(e, ActivityCategory.TASK, "haalde $who van taak: ${t.title}", taskId = t.id, taskNote = "haalde $who van de taak")
+                        val who = if (b.member == e.author) tr("zichzelf") else members[b.member]?.name ?: tr("iemand")
+                        log(e, ActivityCategory.TASK, tr("haalde %s van taak: %s", who, t.title), taskId = t.id, taskNote = tr("haalde %s van de taak", who))
                     }
                     t.pendingAssignments.remove(b.member)
                 }
@@ -492,8 +493,8 @@ object Projector {
                         if (t.updates.none { it.id == b.updateId }) {
                             t.updates += TaskUpdate(b.updateId, b.text, b.photo, e.hlc, e.author)
                             t.touch(e)
-                            val photo = if (b.photo != null) " (met foto)" else ""
-                            log(e, ActivityCategory.TASK, "plaatste een update$photo bij ${t.title}" + if (b.text.isNotBlank()) ": ${b.text}" else "", taskId = t.id)
+                            val photo = if (b.photo != null) tr(" (met foto)") else ""
+                            log(e, ActivityCategory.TASK, tr("plaatste een update%s bij %s", photo, t.title) + if (b.text.isNotBlank()) ": ${b.text}" else "", taskId = t.id)
                         }
                         t.statusRequests.values.forEach { r -> if (e.author in r.recipients && e.hlc > r.at) r.answered += e.author }
                     }
@@ -502,22 +503,22 @@ object Projector {
                     if (t.completedAt == null && (e.author in t.helpers || admin(e.author))) {
                         t.completedAt = e.hlc; t.completedBy = e.author; t.completionNote = b.note
                         t.pendingAssignments.clear()
-                        log(e, ActivityCategory.TASK, "rondde taak af: ${t.title}" + if (b.note.isNotBlank()) " — ${b.note}" else "", taskId = t.id,
-                            taskNote = "meldde de taak klaar" + if (b.note.isNotBlank()) ": ${b.note}" else "")
+                        log(e, ActivityCategory.TASK, tr("rondde taak af: %s", t.title) + if (b.note.isNotBlank()) " — ${b.note}" else "", taskId = t.id,
+                            taskNote = tr("meldde de taak klaar") + if (b.note.isNotBlank()) ": ${b.note}" else "")
                     }
                 }
                 is TaskReopened -> if (admin(e.author)) tasks[b.taskId]?.let { t ->
                     if (t.completedAt != null && t.completedAt!! < e.hlc) {
                         t.completedAt = null; t.completedBy = null; t.completionNote = ""
                         if (t.helpers.isEmpty()) t.openSince = e.hlc else t.lastActivity = e.hlc
-                        log(e, ActivityCategory.TASK, "heropende taak: ${t.title}", taskId = t.id, taskNote = "heropende de taak")
+                        log(e, ActivityCategory.TASK, tr("heropende taak: %s", t.title), taskId = t.id, taskNote = tr("heropende de taak"))
                     }
                 }
                 is StatusRequested -> if (admin(e.author)) tasks[b.taskId]?.let { t ->
                     if (b.requestId !in t.statusRequests) {
                         t.statusRequests[b.requestId] = MStatusRequest(b.requestId, e.hlc, e.author, t.helpers.toList())
                         statusRequestTask[b.requestId] = t.id
-                        log(e, ActivityCategory.TASK, "vroeg een statusupdate bij: ${t.title}", taskId = t.id)
+                        log(e, ActivityCategory.TASK, tr("vroeg een statusupdate bij: %s", t.title), taskId = t.id)
                     }
                 }
                 is StatusRequestReceived -> statusRequestTask[b.requestId]?.let { tasks[it] }
@@ -527,12 +528,12 @@ object Projector {
                     val a = MAnnouncement(b.announcementId, b.text.trim(), e.hlc, e.author, b.validUntil)
                     a.received += e.author
                     announcements[a.id] = a
-                    log(e, ActivityCategory.MEMBERS, "plaatste een mededeling: ${a.text}")
+                    log(e, ActivityCategory.MEMBERS, tr("plaatste een mededeling: %s", a.text))
                 }
                 is AnnouncementWithdrawn -> if (admin(e.author)) announcements[b.announcementId]?.let { a ->
                     if (a.withdrawnAt == null) {
                         a.withdrawnAt = e.hlc; a.withdrawnBy = e.author
-                        log(e, ActivityCategory.MEMBERS, "trok een mededeling in: ${a.text}")
+                        log(e, ActivityCategory.MEMBERS, tr("trok een mededeling in: %s", a.text))
                     }
                 }
                 is AnnouncementReceived -> announcements[b.announcementId]?.received?.add(e.author)
@@ -540,7 +541,7 @@ object Projector {
                 is WeatherFetched -> if (weather == null || b.fetchedAt >= weather!!.fetchedAt) { weather = b; weatherBy = e.author }
                 is MapPackagePublished -> if (packages.none { it.first.packageId == b.packageId }) {
                     packages += b to e.author
-                    log(e, ActivityCategory.MAP, "deelde een offline kaart: ${b.name}")
+                    log(e, ActivityCategory.MAP, tr("deelde een offline kaart: %s", b.name))
                 }
                 is DataCleared -> if (admin(e.author)) clear(e, b.categories.toSet())
                 is CommunityCreated -> Unit
@@ -552,35 +553,35 @@ object Projector {
             if (DataCategory.PEOPLE in what) {
                 people.clear(); addresses.clear(); memberPerson.clear(); merged.clear()
                 tasks.values.removeAll { it.addressKey != null || it.personId != null }
-                labels += "mensen en adressen"
+                labels += tr("mensen en adressen")
             }
             if (DataCategory.TASKS in what) {
                 tasks.clear(); statusRequestTask.clear()
-                labels += "taken"
+                labels += tr("taken")
             }
-            if (DataCategory.MARKERS in what) { markers.clear(); labels += "kaartmarkeringen" }
-            if (DataCategory.MAP in what) { packages.clear(); labels += "offline kaarten" }
-            if (DataCategory.WEATHER in what) { weather = null; weatherBy = null; labels += "weerdata" }
-            if (DataCategory.ACTIVITY in what) { activity.clear(); labels += "logboek" }
+            if (DataCategory.MARKERS in what) { markers.clear(); labels += tr("kaartmarkeringen") }
+            if (DataCategory.MAP in what) { packages.clear(); labels += tr("offline kaarten") }
+            if (DataCategory.WEATHER in what) { weather = null; weatherBy = null; labels += tr("weerdata") }
+            if (DataCategory.ACTIVITY in what) { activity.clear(); labels += tr("logboek") }
             if (labels.isEmpty()) return
             dataClearedAt = e.hlc
-            log(e, ActivityCategory.MEMBERS, "wiste data: ${labels.joinToString(", ")}")
+            log(e, ActivityCategory.MEMBERS, tr("wiste data: %s", labels.joinToString(", ")))
         }
 
         /** Verblijf zoals getoond: een verwijzing naar een verdwenen pin of persoon wordt onbekend (spec map-markers). */
         fun resolvedWhereabouts(w: Whereabouts): Whereabouts = when {
             w.kind == WhereaboutsKind.MARKER && w.markerId !in markers ->
-                w.copy(kind = WhereaboutsKind.UNKNOWN, markerId = null, note = "Opvangplek is opgeheven")
+                w.copy(kind = WhereaboutsKind.UNKNOWN, markerId = null, note = tr("Opvangplek is opgeheven"))
             w.kind == WhereaboutsKind.WITH_PERSON && w.withPersonId !in people ->
-                w.copy(kind = WhereaboutsKind.UNKNOWN, withPersonId = null, note = "Persoon staat niet meer in de app")
+                w.copy(kind = WhereaboutsKind.UNKNOWN, withPersonId = null, note = tr("Persoon staat niet meer in de app"))
             else -> w
         }
 
         fun whereaboutsText(w: Whereabouts): String {
             val base = when (w.kind) {
-                WhereaboutsKind.MARKER -> markers[w.markerId]?.let { it.name.ifBlank { MarkerKinds.byId(it.kind).label } } ?: "opvangplek"
-                WhereaboutsKind.WITH_PERSON -> "bij ${people[w.withPersonId]?.name ?: "iemand"}"
-                WhereaboutsKind.ADDRESS -> w.address?.label ?: "ander adres"
+                WhereaboutsKind.MARKER -> markers[w.markerId]?.let { it.name.ifBlank { MarkerKinds.byId(it.kind).label } } ?: tr("opvangplek")
+                WhereaboutsKind.WITH_PERSON -> tr("bij %s", people[w.withPersonId]?.name ?: tr("iemand"))
+                WhereaboutsKind.ADDRESS -> w.address?.label ?: tr("ander adres")
                 else -> Labels.whereabouts(w.kind).lowercase()
             }
             return base + if (w.note.isNotBlank()) " (${w.note})" else ""
@@ -695,7 +696,7 @@ object Projector {
     /** "Status opnemen: familie Jansen"; zonder familienamen het adres. */
     fun statusTitle(a: Address, ppl: Map<String, Person>): String {
         val families = a.residents.mapNotNull { ppl[it]?.familyName?.takeIf(String::isNotBlank) }.distinctBy { it.lowercase() }
-        return "Status opnemen: " + if (families.isNotEmpty()) "familie ${families.joinToString(" / ")}" else a.label
+        return tr("Status opnemen: ") + if (families.isNotEmpty()) tr("familie %s", families.joinToString(" / ")) else a.label
     }
 
     /** Twee pakketten beslaan "hetzelfde gebied" als de overlap minstens de helft van het kleinste is. */
@@ -709,7 +710,6 @@ object Projector {
     fun needTaskId(needId: String) = "need:$needId"
 
     /** Standaardomschrijving van de taak "Status opnemen" die bij elk nieuw adres ontstaat. */
-    const val STATUS_CHECK_DESCRIPTION =
-        "Ga langs (of bel) en vul per bewoner in: contact, gezondheid, waar is … nu? en hulpvragen. " +
-            "Klaar zodra iedere bewoner gesproken is."
+    val STATUS_CHECK_DESCRIPTION: String get() =
+        tr("Ga langs (of bel) en vul per bewoner in: contact, gezondheid, waar is … nu? en hulpvragen. Klaar zodra iedere bewoner gesproken is.")
 }

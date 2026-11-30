@@ -34,6 +34,7 @@ import org.disasterrelieveassistant.ui.openGeo
 import org.disasterrelieveassistant.ui.severityColor
 import org.disasterrelieveassistant.ui.severityIcon
 import org.disasterrelieveassistant.ui.severityLabel
+import org.disasterrelieveassistant.core.i18n.tr
 
 /** Legenda bij de kaart: huissymbolen, ernstkleuren, hulpverleners, taken en hoofdkwartier. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,25 +42,25 @@ import org.disasterrelieveassistant.ui.severityLabel
 fun MapLegendSheet(onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Legenda", style = MaterialTheme.typography.titleLarge)
-            SectionTitle("Huizen")
+            Text(tr("Legenda"), style = MaterialTheme.typography.titleLarge)
+            SectionTitle(tr("Huizen"))
             val gray = MaterialTheme.colorScheme.onSurface
-            LegendRow({ HouseMark(gray, fill = 1f) }, "Bewoond: er is iemand thuis")
-            LegendRow({ HouseMark(gray, fill = 0.5f) }, "Deels bekend")
-            LegendRow({ HouseMark(gray, fill = 0f) }, "Verlaten: niemand thuis")
-            LegendRow({ HouseMark(gray, fill = 1f, question = true) }, "Onbekend: nog niet bezocht")
-            LegendRow({ CountMark() }, "Getal: zoveel mensen zijn er nu")
-            SectionTitle("Kleur van een huis of persoon")
+            LegendRow({ HouseMark(gray, fill = 1f) }, tr("Bewoond: er is iemand thuis"))
+            LegendRow({ HouseMark(gray, fill = 0.5f) }, tr("Deels bekend"))
+            LegendRow({ HouseMark(gray, fill = 0f) }, tr("Verlaten: niemand thuis"))
+            LegendRow({ HouseMark(gray, fill = 1f, question = true) }, tr("Onbekend: nog niet bezocht"))
+            LegendRow({ CountMark() }, tr("Getal: zoveel mensen zijn er nu"))
+            SectionTitle(tr("Kleur van een huis of persoon"))
             listOf(Severity.CRITICAL, Severity.WARNING, Severity.NEEDS, Severity.UNKNOWN, Severity.OK, Severity.DECEASED).forEach { s ->
                 LegendRow({ Icon(severityIcon(s), null, tint = severityColor(s)) }, severityLabel(s))
             }
-            SectionTitle("Mensen met de app")
-            LegendRow({ Dot(Color(0xFF1565C0)) }, "Jij")
-            LegendRow({ Dot(Color(0xFF2E7D32)) }, "Andere hulpverlener")
-            LegendRow({ Dot(Color(0xFF9E9E9E)) }, "Grijs: positie is oud of delen staat uit")
-            SectionTitle("Overig")
-            LegendRow({ SquareMark(Color(0xFF6A1B9A), "T") }, "Taak op deze plek")
-            LegendRow({ SquareMark(Color(0xFF0D47A1), "HQ") }, "Hoofdkwartier")
+            SectionTitle(tr("Mensen met de app"))
+            LegendRow({ Dot(Color(0xFF1565C0)) }, tr("Jij"))
+            LegendRow({ Dot(Color(0xFF2E7D32)) }, tr("Andere hulpverlener"))
+            LegendRow({ Dot(Color(0xFF9E9E9E)) }, tr("Grijs: positie is oud of delen staat uit"))
+            SectionTitle(tr("Overig"))
+            LegendRow({ SquareMark(Color(0xFF6A1B9A), "T") }, tr("Taak op deze plek"))
+            LegendRow({ SquareMark(Color(0xFF0D47A1), "HQ") }, tr("Hoofdkwartier"))
         }
     }
 }
@@ -71,9 +72,9 @@ fun HeadquartersSheet(hq: HeadquartersRef, onDismiss: () -> Unit) {
     val context: Context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(hq.name.ifBlank { "Hoofdkwartier" }, style = MaterialTheme.typography.titleLarge)
+            Text(hq.name.ifBlank { tr("Hoofdkwartier") }, style = MaterialTheme.typography.titleLarge)
             Text(hq.label, style = MaterialTheme.typography.bodyLarge)
-            Button(onClick = { openGeo(context, hq.lat, hq.lon, hq.name.ifBlank { "Hoofdkwartier" }) }, modifier = Modifier.fillMaxWidth()) { Text("Navigeren") }
+            Button(onClick = { openGeo(context, hq.lat, hq.lon, hq.name.ifBlank { tr("Hoofdkwartier") }) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Navigeren")) }
         }
     }
 }

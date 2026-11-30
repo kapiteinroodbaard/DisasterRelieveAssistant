@@ -71,6 +71,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
+import org.disasterrelieveassistant.core.i18n.I18n
+import org.disasterrelieveassistant.core.i18n.tr
 
 private fun warningColor(severity: String) = when (severity) {
     "Extreme" -> Color(0xFFD32F2F); "Severe" -> Color(0xFFF57C00); "Moderate" -> Color(0xFFFBC02D); else -> Color(0xFF9E9E9E)
@@ -89,7 +91,7 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
     val area = repo.warningArea(state)
 
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Weer", nav::back)
+        SubScreenBar(tr("Weer"), nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Zonstanden: altijd beschikbaar, ook zonder internet.
             point?.let { (lat, lon) ->
@@ -97,25 +99,25 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
                 val t = Sun.times(LocalDate.now(zone), lat, lon, zone)
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        Text("Zon op: ${t.sunrise?.toLocalTime()?.toString()?.take(5) ?: "–"}", fontWeight = FontWeight.Bold)
-                        Text("Zon onder: ${t.sunset?.toLocalTime()?.toString()?.take(5) ?: "–"}", fontWeight = FontWeight.Bold)
+                        Text(tr("Zon op: %s", t.sunrise?.toLocalTime()?.toString()?.take(5) ?: "–"), fontWeight = FontWeight.Bold)
+                        Text(tr("Zon onder: %s", t.sunset?.toLocalTime()?.toString()?.take(5) ?: "–"), fontWeight = FontWeight.Bold)
                     }
                 }
-            } ?: Hint("Nog geen locatie bekend om zonstanden te berekenen.")
+            } ?: Hint(tr("Nog geen locatie bekend om zonstanden te berekenen."))
 
             // Herinnering voor de coordinator zolang er geen land of regio is (spec weather-info "Waarschuwingsregio").
             if (isAdmin && (area is WarningArea.NoCountry || area is WarningArea.NoRegion)) {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Kies de waarschuwingsregio van de gemeenschap", fontWeight = FontWeight.Bold)
-                        Text("Dan toont de app de weerswaarschuwingen voor jullie gebied en krijgt iedereen een melding als er een bijkomt. Dit geldt voor alle leden.")
-                        Button(onClick = { picking = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Regio kiezen") }
+                        Text(tr("Kies de waarschuwingsregio van de gemeenschap"), fontWeight = FontWeight.Bold)
+                        Text(tr("Dan toont de app de weerswaarschuwingen voor jullie gebied en krijgt iedereen een melding als er een bijkomt. Dit geldt voor alle leden."))
+                        Button(onClick = { picking = true }, modifier = Modifier.padding(top = 8.dp)) { Text(tr("Regio kiezen")) }
                     }
                 }
             }
 
             if (w == null) {
-                Hint("Nog geen weerbericht. Zodra een toestel even internet heeft, wordt het weer opgehaald en gedeeld.")
+                Hint(tr("Nog geen weerbericht. Zodra een toestel even internet heeft, wordt het weer opgehaald en gedeeld."))
             } else {
                 val stale = System.currentTimeMillis() - w.fetchedAt > Fixed.WEATHER_STALE_HOURS * 3_600_000L
                 Card(
@@ -124,53 +126,54 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         if (stale) Text("VEROUDERD", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                        Text("Opgehaald ${ago(w.fetchedAt)} (${timeText(w.fetchedAt)}) door ${state.memberName(state.weatherFetchedBy)}")
+                        Text(tr("Opgehaald %s (%s) door %s", ago(w.fetchedAt), timeText(w.fetchedAt), state.memberName(state.weatherFetchedBy)))
                         Hint(w.source)
+                        LinkText(tr("Weerdata door Open-Meteo.com (CC BY 4.0)"), Fixed.OPEN_METEO_SITE_URL)
                     }
                 }
 
-                SectionTitle("Waarschuwingen")
+                SectionTitle(tr("Waarschuwingen"))
                 Warnings(w, area, state.settings.location?.let { it.lat to it.lon })
-                Hint("Bron waarschuwingen: MeteoAlarm (EUMETNET), CC BY 4.0.")
+                LinkText(tr("Bron waarschuwingen: MeteoAlarm (EUMETNET-leden), CC BY 4.0"), Fixed.METEOALARM_SITE_URL)
 
-                SectionTitle("Komende uren")
-                val hourFmt = SimpleDateFormat("EEE HH:mm", Locale("nl"))
-                WeatherRow("Tijd", "Temp.", "Neerslag", "Wind", "Weer", header = true)
+                SectionTitle(tr("Komende uren"))
+                val hourFmt = SimpleDateFormat("EEE HH:mm", I18n.locale)
+                WeatherRow(tr("Tijd"), tr("Temp."), tr("Neerslag"), tr("Wind"), tr("Weer"), header = true)
                 w.hours.take(24).forEach { h ->
                     WeatherRow(
                         hourFmt.format(Date(h.time)),
                         h.temperature?.let { "%.0f °C".format(it) } ?: "–",
-                        h.precipitation?.let { "%.1f mm".format(it) } ?: "–",
+                        h.precipitation?.let { tr("%.1f mm").format(it) } ?: "–",
                         (h.windSpeed?.let { "%.0f".format(it) } ?: "–") + (h.windGusts?.let { " (%.0f)".format(it) } ?: ""),
                         WeatherParsers.weatherCode(h.weatherCode),
                     )
                 }
-                Hint("Neerslag in millimeter per uur. Wind in km/u: gemiddeld, met windstoten tussen haakjes.")
+                Hint(tr("Neerslag in millimeter per uur. Wind in km/u: gemiddeld, met windstoten tussen haakjes."))
 
-                SectionTitle("Komende dagen")
-                val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale("nl"))
-                WeatherRow("Dag", "Min–max", "Neerslag", "Wind max", "Weer", header = true)
+                SectionTitle(tr("Komende dagen"))
+                val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", I18n.locale)
+                WeatherRow(tr("Dag"), tr("Min–max"), tr("Neerslag"), tr("Wind max"), tr("Weer"), header = true)
                 w.days.forEach { d ->
                     WeatherRow(
                         runCatching { LocalDate.parse(d.date).format(dayFmt) }.getOrDefault(d.date),
                         "${d.tempMin?.let { "%.0f".format(it) } ?: "–"}–${d.tempMax?.let { "%.0f °C".format(it) } ?: "–"}",
-                        d.precipitationSum?.let { "%.1f mm".format(it) } ?: "–",
+                        d.precipitationSum?.let { tr("%.1f mm").format(it) } ?: "–",
                         d.windMax?.let { "%.0f".format(it) } ?: "–",
                         WeatherParsers.weatherCode(d.weatherCode),
                     )
                 }
-                Hint("Neerslag: totaal per dag. Wind max: hoogste gemiddelde windsnelheid in km/u.")
+                Hint(tr("Neerslag: totaal per dag. Wind max: hoogste gemiddelde windsnelheid in km/u."))
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
                 Button(onClick = {
-                    status = "Ophalen…"
-                    scope.launch { status = WeatherFetcher.fetch(repo).fold({ "Bijgewerkt" }, { "Mislukt: ${it.message}" }) }
-                }) { Text("Nu ophalen (internet)") }
-                if (isAdmin) OutlinedButton(onClick = { picking = true }) { Text("Regio kiezen") }
+                    status = tr("Ophalen…")
+                    scope.launch { status = WeatherFetcher.fetch(repo).fold({ tr("Bijgewerkt") }, { tr("Mislukt: %s", it.message) }) }
+                }) { Text(tr("Nu ophalen (internet)")) }
+                if (isAdmin) OutlinedButton(onClick = { picking = true }) { Text(tr("Regio kiezen")) }
             }
             status?.let { Hint(it) }
-            Hint("Waarschuwingsregio: " + areaText(area))
+            Hint(tr("Waarschuwingsregio: ") + areaText(area))
         }
     }
 
@@ -189,11 +192,11 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
 }
 
 fun areaText(area: WarningArea) = when (area) {
-    WarningArea.NoCountry -> "nog geen land gekozen"
-    WarningArea.NoCoverage -> "buiten MeteoAlarm (geen waarschuwingen)"
-    is WarningArea.NoRegion -> "${area.country?.name ?: "land"}, nog geen regio gekozen"
-    is WarningArea.Region -> area.name + (area.country?.let { " (${it.name})" } ?: "")
-    is WarningArea.Location -> "op de locatie van de gemeenschap" + (area.country?.let { " (${it.name})" } ?: "")
+    WarningArea.NoCountry -> tr("nog geen land gekozen")
+    WarningArea.NoCoverage -> tr("buiten MeteoAlarm (geen waarschuwingen)")
+    is WarningArea.NoRegion -> tr("%s, nog geen regio gekozen", area.country?.displayName ?: tr("land"))
+    is WarningArea.Region -> area.name + (area.country?.let { " (${it.displayName})" } ?: "")
+    is WarningArea.Location -> tr("op de locatie van de gemeenschap") + (area.country?.let { " (${it.displayName})" } ?: "")
 }
 
 /** Waarschuwingen voor het gebied, die van de rest van het land, of uitleg waarom er geen zijn (spec weather-info). */
@@ -202,22 +205,22 @@ private fun Warnings(w: WeatherFetched, area: WarningArea, location: Pair<Double
     val lat = location?.first ?: w.lat
     val lon = location?.second ?: w.lon
     when {
-        area == WarningArea.NoCountry -> { Text("Nog geen land gekozen voor weerswaarschuwingen."); return }
-        area == WarningArea.NoCoverage -> { Text("Voor dit gebied zijn geen weerswaarschuwingen beschikbaar; MeteoAlarm dekt alleen Europa."); return }
-        !w.warningsFetched -> { Hint("Waarschuwingen konden niet worden opgehaald."); return }
+        area == WarningArea.NoCountry -> { Text(tr("Nog geen land gekozen voor weerswaarschuwingen.")); return }
+        area == WarningArea.NoCoverage -> { Text(tr("Voor dit gebied zijn geen weerswaarschuwingen beschikbaar; MeteoAlarm dekt alleen Europa.")); return }
+        !w.warningsFetched -> { Hint(tr("Waarschuwingen konden niet worden opgehaald.")); return }
     }
     if (area is WarningArea.NoRegion) {
-        Text("Nog geen waarschuwingsregio gekozen. Deze waarschuwingen gelden ergens in het land en zijn mogelijk van toepassing:")
-        if (w.warnings.isEmpty()) Text("Geen waarschuwingen in het land.")
+        Text(tr("Nog geen waarschuwingsregio gekozen. Deze waarschuwingen gelden ergens in het land en zijn mogelijk van toepassing:"))
+        if (w.warnings.isEmpty()) Text(tr("Geen waarschuwingen in het land."))
         w.warnings.sortedByDescending { WeatherParsers.severityRank(it.severity) }.forEach { WarningCard(it) }
         return
     }
     val local = WeatherParsers.local(w.warnings, lat, lon, area)
     val other = w.warnings - local.toSet()
-    if (local.isEmpty()) Text("Geen waarschuwingen voor dit gebied.")
+    if (local.isEmpty()) Text(tr("Geen waarschuwingen voor dit gebied."))
     local.sortedByDescending { WeatherParsers.severityRank(it.severity) }.forEach { WarningCard(it) }
     if (other.isNotEmpty()) {
-        Hint("Elders in het land: " + other.map { "${it.areaName} (${WeatherParsers.severityLabel(it.severity).lowercase()})" }.distinct().joinToString())
+        Hint(tr("Elders in het land: ") + other.map { "${it.areaName} (${WeatherParsers.severityLabel(it.severity).lowercase()})" }.distinct().joinToString())
     }
 }
 
@@ -243,8 +246,8 @@ private fun WarningCard(w: WeatherWarning) {
             Text(w.areaName)
             val upcoming = w.onset?.let { it > System.currentTimeMillis() } == true
             Hint(
-                (if (upcoming) "Vanaf ${timeText(w.onset!!)}" else "Geldig " + (w.onset?.let { timeText(it) } ?: "nu")) +
-                    " tot " + (w.expires?.let { timeText(it) } ?: "onbekend"),
+                (if (upcoming) tr("Vanaf %s", timeText(w.onset!!)) else tr("Geldig ") + (w.onset?.let { timeText(it) } ?: tr("nu"))) +
+                    tr(" tot ") + (w.expires?.let { timeText(it) } ?: tr("onbekend")),
             )
         }
     }
@@ -271,7 +274,7 @@ fun WeatherSummaryCard(repo: Repository, state: CommunityState, now: Long, onOpe
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Het uur dat nu loopt; de lijst begint soms een paar uur in het verleden.
             val h = w?.hours?.lastOrNull { it.time <= now } ?: w?.hours?.firstOrNull()
-            if (w == null || h == null) Text("Nog geen weerbericht. Het wordt opgehaald zodra een telefoon internet heeft.")
+            if (w == null || h == null) Text(tr("Nog geen weerbericht. Het wordt opgehaald zodra een telefoon internet heeft."))
             else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(weatherIcon(h.weatherCode), null, Modifier.size(32.dp))
@@ -280,15 +283,15 @@ fun WeatherSummaryCard(repo: Repository, state: CommunityState, now: Long, onOpe
                         (h.temperature?.let { "%.0f °C · ".format(it) } ?: "") + WeatherParsers.weatherCode(h.weatherCode),
                         style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
                     )
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Weer openen")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Weer openen"))
                 }
                 Text(
-                    "Neerslag " + (h.precipitation?.let { "%.1f mm".format(it) } ?: "–") +
-                        " · wind " + (h.windSpeed?.let { "%.0f".format(it) } ?: "–") + (h.windGusts?.let { " (%.0f)".format(it) } ?: "") + " km/u",
+                    tr("Neerslag ") + (h.precipitation?.let { tr("%.1f mm").format(it) } ?: "–") +
+                        tr(" · wind ") + (h.windSpeed?.let { "%.0f".format(it) } ?: "–") + (h.windGusts?.let { " (%.0f)".format(it) } ?: "") + " km/u",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (now - w.fetchedAt > Fixed.WEATHER_STALE_HOURS * 3_600_000L) {
-                    Text("Verouderd: opgehaald ${ago(w.fetchedAt, now)}", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(tr("Verouderd: opgehaald %s", ago(w.fetchedAt, now)), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             }
             // Zon op/onder wordt berekend en is er dus ook zonder internet.
@@ -296,12 +299,12 @@ fun WeatherSummaryCard(repo: Repository, state: CommunityState, now: Long, onOpe
                 val zone = ZoneId.systemDefault()
                 val t = Sun.times(LocalDate.now(zone), lat, lon, zone)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.WbTwilight, "Zon op", Modifier.size(20.dp))
+                    Icon(Icons.Default.WbTwilight, tr("Zon op"), Modifier.size(20.dp))
                     Icon(Icons.Default.ArrowUpward, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(t.sunrise?.toLocalTime()?.toString()?.take(5) ?: "–", fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(24.dp))
-                    Icon(Icons.Default.WbTwilight, "Zon onder", Modifier.size(20.dp))
+                    Icon(Icons.Default.WbTwilight, tr("Zon onder"), Modifier.size(20.dp))
                     Icon(Icons.Default.ArrowDownward, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(t.sunset?.toLocalTime()?.toString()?.take(5) ?: "–", fontWeight = FontWeight.Bold)
@@ -322,6 +325,6 @@ fun MapWeatherButton(state: CommunityState, now: Long, open: Boolean, onToggle: 
         onClick = onToggle, modifier = Modifier.size(48.dp),
         containerColor = if (open) MaterialTheme.colorScheme.primaryContainer else androidx.compose.material3.FloatingActionButtonDefaults.containerColor,
     ) {
-        Icon(weatherIcon(h?.weatherCode), if (open) "Weer verbergen" else "Weer tonen")
+        Icon(weatherIcon(h?.weatherCode), if (open) tr("Weer verbergen") else tr("Weer tonen"))
     }
 }

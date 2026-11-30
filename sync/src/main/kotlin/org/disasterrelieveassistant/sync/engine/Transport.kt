@@ -1,13 +1,22 @@
 package org.disasterrelieveassistant.sync.engine
 
+import org.disasterrelieveassistant.core.i18n.tr
 import org.disasterrelieveassistant.sync.net.Connection
 
 /** Verbindingswegen in volgorde van voorkeur (spec peer-sync "Transportvoorkeur"). */
-enum class TransportKind(val rank: Int, val label: String) {
-    LAN(0, "Wifi-netwerk"),
-    WIFI_AWARE(1, "Wi-Fi Aware"),
-    BLUETOOTH(2, "Bluetooth"),
-    MEMORY(3, "Geheugen"),
+enum class TransportKind(val rank: Int) {
+    LAN(0),
+    WIFI_AWARE(1),
+    BLUETOOTH(2),
+    MEMORY(3),
+    ;
+
+    val label: String get() = when (this) {
+        LAN -> tr("Wifi-netwerk")
+        WIFI_AWARE -> "Wi-Fi Aware"
+        BLUETOOTH -> "Bluetooth"
+        MEMORY -> tr("Geheugen")
+    }
 }
 
 /**

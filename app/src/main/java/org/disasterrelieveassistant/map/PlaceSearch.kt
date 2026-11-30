@@ -15,6 +15,9 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
+import org.disasterrelieveassistant.data.Fixed
+import org.disasterrelieveassistant.core.i18n.I18n
+import org.disasterrelieveassistant.core.i18n.tr
 
 /** Plaats zoeken met internet (Nominatim, OpenStreetMap) en de huidige locatie bepalen, voor de locatie van de gemeenschap. */
 object PlaceSearch {
@@ -22,14 +25,14 @@ object PlaceSearch {
 
     suspend fun search(baseUrl: String, query: String): Result<List<Place>> = withContext(Dispatchers.IO) {
         runCatching {
-            val url = "$baseUrl?format=jsonv2&limit=8&accept-language=nl&q=" + URLEncoder.encode(query.trim(), "UTF-8")
+            val url = "$baseUrl?format=jsonv2&limit=8&accept-language=${I18n.code}&q=" + URLEncoder.encode(query.trim(), "UTF-8")
             val c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = 15_000
             c.readTimeout = 20_000
             // Nominatim-gebruiksbeleid: herkenbare User-Agent, alleen op verzoek van de gebruiker.
-            c.setRequestProperty("User-Agent", "DisasterRelieveAssistant (F-Droid)")
+            c.setRequestProperty("User-Agent", Fixed.USER_AGENT)
             try {
-                if (c.responseCode != 200) error("HTTP ${c.responseCode}")
+                if (c.responseCode != 200) error(tr("HTTP %s", c.responseCode))
                 val arr = JSONArray(c.inputStream.use { it.readBytes().decodeToString() })
                 (0 until arr.length()).map { i ->
                     val o = arr.getJSONObject(i)

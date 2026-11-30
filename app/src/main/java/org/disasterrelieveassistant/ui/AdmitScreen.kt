@@ -34,6 +34,7 @@ import org.disasterrelieveassistant.core.domain.NameParser
 import org.disasterrelieveassistant.core.domain.Person
 import org.disasterrelieveassistant.data.Invites
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Iemand toelaten (spec community-identity "Toetreden via uitnodiging in persoon"): diens QR scannen, kiezen wie het
@@ -47,9 +48,9 @@ fun AdmitScreen(repo: Repository, nav: Nav, personId: String?) {
     var joinCode by remember { mutableStateOf<String?>(null) }
     var chosen by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val scan = rememberQrScanner("Scan de QR-code van de nieuwe gebruiker") { text ->
+    val scan = rememberQrScanner(tr("Scan de QR-code van de nieuwe gebruiker")) { text ->
         val c = Invites.parseIdentity(text)
-        if (c == null) error = "Dit is geen identiteits-QR van deze app" else { error = null; candidate = c }
+        if (c == null) error = tr("Dit is geen identiteits-QR van deze app") else { error = null; candidate = c }
     }
     fun admit(c: Invites.IdentityCode, p: Person?) {
         chosen = p?.name
@@ -57,7 +58,7 @@ fun AdmitScreen(repo: Repository, nav: Nav, personId: String?) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Iemand toelaten", nav::back)
+        SubScreenBar(tr("Iemand toelaten"), nav::back)
         val c = candidate
         val code = joinCode
         when {
@@ -66,11 +67,11 @@ fun AdmitScreen(repo: Repository, nav: Nav, personId: String?) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Laat ${c?.name} nu deze uitnodiging scannen:", textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                Text(tr("Laat %s nu deze uitnodiging scannen:", c?.name), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                 QrCode(code, size = 320.dp)
-                chosen?.let { Text("Daarna vraagt de app: \"Ben jij $it?\"", textAlign = TextAlign.Center) }
-                Hint("Houd de telefoons bij elkaar tot de gegevens binnen zijn.")
-                Button(onClick = nav::back, modifier = Modifier.fillMaxWidth()) { Text("Klaar") }
+                chosen?.let { Text(tr("Daarna vraagt de app: \"Ben jij %s?\"", it), textAlign = TextAlign.Center) }
+                Hint(tr("Houd de telefoons bij elkaar tot de gegevens binnen zijn."))
+                Button(onClick = nav::back, modifier = Modifier.fillMaxWidth()) { Text(tr("Klaar")) }
             }
             c != null -> WhoIsThis(state, c, personId, onPick = { admit(c, it) })
             else -> Column(
@@ -78,11 +79,11 @@ fun AdmitScreen(repo: Repository, nav: Nav, personId: String?) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                personId?.let { state.people[it] }?.let { Text("Toelaten: ${it.name}", style = MaterialTheme.typography.titleMedium) }
-                Text("Laat de nieuwe gebruiker de app openen en \"Lid worden\" kiezen. Scan dan de QR-code op diens scherm.", textAlign = TextAlign.Center)
-                Button(onClick = scan, modifier = Modifier.fillMaxWidth()) { Text("QR-code scannen") }
+                personId?.let { state.people[it] }?.let { Text(tr("Toelaten: %s", it.name), style = MaterialTheme.typography.titleMedium) }
+                Text(tr("Laat de nieuwe gebruiker de app openen en \"Lid worden\" kiezen. Scan dan de QR-code op diens scherm."), textAlign = TextAlign.Center)
+                Button(onClick = scan, modifier = Modifier.fillMaxWidth()) { Text(tr("QR-code scannen")) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Hint("Doe dit alleen in persoon: wie je toelaat ziet alle gegevens, ook adressen en gezondheid.")
+                Hint(tr("Doe dit alleen in persoon: wie je toelaat ziet alle gegevens, ook adressen en gezondheid."))
             }
         }
     }
@@ -103,31 +104,31 @@ private fun WhoIsThis(state: CommunityState, c: Invites.IdentityCode, personId: 
         .sortedBy { it.name.lowercase() }.take(20)
     val already = state.members[c.memberId]?.takeIf { !it.isRevoked }
     Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Wie is ${c.name}?", style = MaterialTheme.typography.headlineSmall)
-        if (already != null) Notice("${c.name} is al lid; je toont de uitnodiging opnieuw.")
+        Text(tr("Wie is %s?", c.name), style = MaterialTheme.typography.headlineSmall)
+        if (already != null) Notice(tr("%s is al lid; je toont de uitnodiging opnieuw.", c.name))
         Notice(
             when {
-                start != null -> "Je koos ${start.name}. Klopt dat? Tik op de persoon hieronder."
-                hits.isNotEmpty() -> "We zochten \"${query.trim()}\" in de lijst met mensen. Tik op de persoon die ${c.name} is."
-                else -> "Zoek ${c.name} in de lijst met mensen en tik op de juiste persoon."
+                start != null -> tr("Je koos %s. Klopt dat? Tik op de persoon hieronder.", start.name)
+                hits.isNotEmpty() -> tr("We zochten \"%s\" in de lijst met mensen. Tik op de persoon die %s is.", query.trim(), c.name)
+                else -> tr("Zoek %s in de lijst met mensen en tik op de juiste persoon.", c.name)
             },
         )
         start?.let { PersonChoice(state, it, highlighted = true) { onPick(it) } }
-        OutlinedTextField(query, { query = it }, label = { Text("Zoeken in de lijst met mensen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(query, { query = it }, label = { Text(tr("Zoeken in de lijst met mensen")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         hits.forEach { p -> PersonChoice(state, p) { onPick(p) } }
-        if (hits.isEmpty() && start == null) Hint("Niemand gevonden met deze naam. Probeer een deel van de naam.")
+        if (hits.isEmpty() && start == null) Hint(tr("Niemand gevonden met deze naam. Probeer een deel van de naam."))
         VSpace(8.dp)
-        Hint("Staat ${c.name} niet in de lijst, bijvoorbeeld een hulpverlener van buiten de gemeenschap?")
+        Hint(tr("Staat %s niet in de lijst, bijvoorbeeld een hulpverlener van buiten de gemeenschap?", c.name))
         TextButton(onClick = { if (hits.isNotEmpty() || start != null) confirmOutside = true else onPick(null) }) {
-            Text("Iemand van buiten de gemeenschap")
+            Text(tr("Iemand van buiten de gemeenschap"))
         }
     }
     if (confirmOutside) AlertDialog(
         onDismissRequest = { confirmOutside = false },
-        title = { Text("Iemand van buiten?") },
-        text = { Text("Er staan mensen in de lijst die op ${c.name} lijken. Hoort ${c.name} bij geen van hen? Dan wordt ${c.name} toegelaten zonder koppeling aan een persoon.") },
-        confirmButton = { TextButton(onClick = { confirmOutside = false; onPick(null) }) { Text("Ja, van buiten") } },
-        dismissButton = { TextButton(onClick = { confirmOutside = false }) { Text("Terug") } },
+        title = { Text(tr("Iemand van buiten?")) },
+        text = { Text(tr("Er staan mensen in de lijst die op %s lijken. Hoort %s bij geen van hen? Dan wordt %s toegelaten zonder koppeling aan een persoon.", c.name, c.name, c.name)) },
+        confirmButton = { TextButton(onClick = { confirmOutside = false; onPick(null) }) { Text(tr("Ja, van buiten")) } },
+        dismissButton = { TextButton(onClick = { confirmOutside = false }) { Text(tr("Terug")) } },
     )
 }
 
@@ -142,12 +143,12 @@ fun PersonChoice(state: CommunityState, p: Person, highlighted: Boolean = false,
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(p.name, style = MaterialTheme.typography.titleMedium)
-                Text(p.address?.label ?: "Geen woonadres", style = MaterialTheme.typography.bodyMedium)
-                housemates(state, p).takeIf { it.isNotEmpty() }?.let { Text("Woont met " + it.joinToString(", "), style = MaterialTheme.typography.bodyMedium) }
-                if (taken != null) Hint("Al gekoppeld aan ${state.memberName(taken)}")
+                Text(p.address?.label ?: tr("Geen woonadres"), style = MaterialTheme.typography.bodyMedium)
+                housemates(state, p).takeIf { it.isNotEmpty() }?.let { Text(tr("Woont met ") + it.joinToString(", "), style = MaterialTheme.typography.bodyMedium) }
+                if (taken != null) Hint(tr("Al gekoppeld aan %s", state.memberName(taken)))
             }
             // Pijltje: de tegel zelf is de keuze, niet een knop eronder.
-            if (taken == null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Kiezen", tint = MaterialTheme.colorScheme.primary)
+            if (taken == null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Kiezen"), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

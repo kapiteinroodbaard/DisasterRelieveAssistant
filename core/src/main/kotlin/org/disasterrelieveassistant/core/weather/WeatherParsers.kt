@@ -18,6 +18,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import javax.xml.parsers.DocumentBuilderFactory
+import org.disasterrelieveassistant.core.i18n.tr
 
 /** Open-Meteo (KNMI-modellen) en MeteoAlarm, zonder API-key (design D10). */
 object WeatherParsers {
@@ -166,23 +167,23 @@ object WeatherParsers {
 
     /** Kleur en Nederlandse naam bij een CAP-ernst (MeteoAlarm-codes geel/oranje/rood). */
     fun severityLabel(severity: String) = when (severity) {
-        "Minor" -> "Groen/geel (minder ernstig)"
-        "Moderate" -> "Code geel"
-        "Severe" -> "Code oranje"
-        "Extreme" -> "Code rood"
+        "Minor" -> tr("Groen/geel (minder ernstig)")
+        "Moderate" -> tr("Code geel")
+        "Severe" -> tr("Code oranje")
+        "Extreme" -> tr("Code rood")
         else -> severity
     }
 
     /** WMO-weercode in het Nederlands. */
     fun weatherCode(code: Int?): String = when (code) {
         null -> "–"
-        0 -> "Onbewolkt"; 1 -> "Licht bewolkt"; 2 -> "Half bewolkt"; 3 -> "Bewolkt"
-        45, 48 -> "Mist"
-        51, 53, 55 -> "Motregen"; 56, 57 -> "Ijzel (motregen)"
-        61 -> "Lichte regen"; 63 -> "Regen"; 65 -> "Zware regen"; 66, 67 -> "Ijzel"
-        71 -> "Lichte sneeuw"; 73 -> "Sneeuw"; 75 -> "Zware sneeuw"; 77 -> "Korrelsneeuw"
-        80 -> "Lichte buien"; 81 -> "Buien"; 82 -> "Zware buien"; 85, 86 -> "Sneeuwbuien"
-        95 -> "Onweer"; 96, 99 -> "Onweer met hagel"
-        else -> "Code $code"
+        0 -> tr("Onbewolkt"); 1 -> tr("Licht bewolkt"); 2 -> tr("Half bewolkt"); 3 -> tr("Bewolkt")
+        45, 48 -> tr("Mist")
+        51, 53, 55 -> tr("Motregen"); 56, 57 -> tr("Ijzel (motregen)")
+        61 -> tr("Lichte regen"); 63 -> tr("Regen"); 65 -> tr("Zware regen"); 66, 67 -> tr("Ijzel")
+        71 -> tr("Lichte sneeuw"); 73 -> tr("Sneeuw"); 75 -> tr("Zware sneeuw"); 77 -> tr("Korrelsneeuw")
+        80 -> tr("Lichte buien"); 81 -> tr("Buien"); 82 -> tr("Zware buien"); 85, 86 -> tr("Sneeuwbuien")
+        95 -> tr("Onweer"); 96, 99 -> tr("Onweer met hagel")
+        else -> tr("Code %s", code)
     }
 }

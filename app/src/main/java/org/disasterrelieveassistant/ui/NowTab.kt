@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ExpandLess
@@ -45,15 +44,16 @@ import org.disasterrelieveassistant.core.event.ContactKind
 import org.disasterrelieveassistant.core.event.Health
 import org.disasterrelieveassistant.core.event.PersonContact
 import org.disasterrelieveassistant.core.event.PersonHealthSet
-import org.disasterrelieveassistant.core.event.TaskCompleted
 import org.disasterrelieveassistant.core.weather.WeatherParsers
 import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
+import org.disasterrelieveassistant.core.i18n.tr
+import org.disasterrelieveassistant.core.i18n.trn
 
 /**
  * Startscherm "Nu" (spec app-usability "Startscherm Nu"): lokale weerswaarschuwingen, geldende mededelingen, wat de
- * coordinator moet beoordelen, een melding als de gebruiker de enige coordinator is, mijn lopende taken met "Klaar",
+ * coordinator moet beoordelen, een melding als de gebruiker de enige coordinator is, mijn lopende taken (tik om te openen),
  * mijn eigen status en onderaan de schakelaar voor delen met anderen.
  */
 @Composable
@@ -62,7 +62,6 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
     val me = repo.me ?: return
     val feedback = LocalFeedback.current
     val now = rememberNow()
-    var completing by remember { mutableStateOf<String?>(null) }
     var selfOpen by remember { mutableStateOf(false) }
     var posting by remember { mutableStateOf(false) }
     val isAdmin = state.isAdmin(me)
@@ -87,7 +86,7 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
                     Icon(Icons.Default.Cloud, null)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("Weerswaarschuwing ${WeatherParsers.severityLabel(wa.severity).lowercase()}", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Weerswaarschuwing %s", WeatherParsers.severityLabel(wa.severity).lowercase()), style = MaterialTheme.typography.titleMedium)
                         Text(wa.event, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
@@ -99,18 +98,18 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
         state.announcements.filter { it.isActive(now) && it.id !in hidden }.asReversed().forEachIndexed { i, a ->
             CompactAnnouncement(a.text, if (i == 0) Modifier.tutorialTarget("now.announcement") else Modifier, onClick = { nav.go(Screen.Announcements) }) {
                 repo.settings.update { it.copy(hiddenAnnouncements = it.hiddenAnnouncements + a.id) }
-                feedback.show("Mededeling verborgen. Terug te lezen onder Meer › Mededelingen.", undo = {
+                feedback.show(tr("Mededeling verborgen. Terug te lezen onder Meer › Mededelingen."), undo = {
                     repo.settings.update { it.copy(hiddenAnnouncements = it.hiddenAnnouncements - a.id) }
                 })
             }
         }
         if (isAdmin) OutlinedButton(onClick = { posting = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).tutorialTarget("now.post")) {
-            Icon(Icons.Default.Campaign, null); Spacer(Modifier.width(8.dp)); Text("Mededeling aan iedereen")
+            Icon(Icons.Default.Campaign, null); Spacer(Modifier.width(8.dp)); Text(tr("Mededeling aan iedereen"))
         }
 
         if (isAdmin && state.admins.size == 1) {
             Notice(
-                "Je bent de enige coordinator. Maak nog iemand coordinator.", NoticeKind.WARNING,
+                tr("Je bent de enige coordinator. Maak nog iemand coordinator."), NoticeKind.WARNING,
                 Modifier.clickable { nav.go(Screen.Members) },
             )
         }
@@ -118,34 +117,22 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
         if (isAdmin && requests > 0) {
             Card(Modifier.fillMaxWidth().tutorialTarget("now.review").clickable { nav.selectTab(Tab.TASKS) }) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("$requests ${if (requests == 1) "taak" else "taken"} beoordelen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Kies een prioriteit, dan kunnen hulpverleners ze oppakken.", style = MaterialTheme.typography.bodyMedium)
+                    Text(trn(requests, "%d taak beoordelen", "%d taken beoordelen"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Kies een prioriteit, dan kunnen hulpverleners ze oppakken."), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
 
         // Kopje en taken samen, zodat de uitleg ze samen aanwijst.
         Column(Modifier.tutorialTarget("now.tasks"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Mijn taken", style = MaterialTheme.typography.titleLarge)
+            Text(tr("Mijn taken"), style = MaterialTheme.typography.titleLarge)
             if (mine.isEmpty()) {
-                Card(Modifier.fillMaxWidth()) { Text("Je hebt geen taak.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(14.dp)) }
+                Card(Modifier.fillMaxWidth()) { Text(tr("Je hebt geen taak."), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(14.dp)) }
             }
-            mine.forEach { t ->
-                Card(Modifier.fillMaxWidth().clickable { nav.go(Screen.TaskDetail(t.id)) }) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PriorityBadge(t.priority)
-                            Text(t.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        }
-                        Button(onClick = { completing = t.id }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                            Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text("Klaar", style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                }
-            }
+            mine.forEach { t -> TaskRow(state, t, modifier = Modifier) { nav.go(Screen.TaskDetail(t.id)) } }
         }
 
-        Text("Mijn status", style = MaterialTheme.typography.titleLarge)
+        Text(tr("Mijn status"), style = MaterialTheme.typography.titleLarge)
         val person = state.personOf(me)
         if (person == null) SelfCheckCard(repo, null, nav, Modifier.tutorialTarget("now.status"))
         else {
@@ -158,16 +145,16 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             SeverityLine(person.severity, person.openNeeds)
-                            Text("Laatste melding: " + (person.lastContact?.let { ago(it.at.wall, now) } ?: "nog niet"), style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("Laatste melding: ") + (person.lastContact?.let { ago(it.at.wall, now) } ?: tr("nog niet")), style = MaterialTheme.typography.bodyLarge)
                         }
-                        if (!due) Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Inklappen" else "Status doorgeven")
+                        if (!due) Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) tr("Inklappen") else tr("Status doorgeven"))
                     }
                     if (open) {
                         Button(onClick = {
                             selfOpen = false
-                            feedback.pending("✓ Doorgegeven: je bent in orde", listOf(PersonHealthSet(person.id, Health.HEALTHY), PersonContact(person.id, ContactKind.SELF)))
-                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Ik ben in orde", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-                        OutlinedButton(onClick = { selfOpen = false; nav.go(Screen.PersonDetail(person.id)) }, modifier = Modifier.fillMaxWidth()) { Text("Meer doorgeven") }
+                            feedback.pending(tr("✓ Doorgegeven: je bent in orde"), listOf(PersonHealthSet(person.id, Health.HEALTHY), PersonContact(person.id, ContactKind.SELF)))
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(tr("Ik ben in orde"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = { selfOpen = false; nav.go(Screen.PersonDetail(person.id)) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Meer doorgeven")) }
                     }
                 }
             }
@@ -178,15 +165,6 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
 
     if (posting) PostAnnouncementDialog(repo) { posting = false }
 
-    completing?.let { id ->
-        state.tasks[id]?.let { t ->
-            TextDialog("Klaar met \"${t.title}\"", "Opmerking (mag leeg)", allowEmpty = true, onDismiss = { completing = null }) {
-                repo.emit(TaskCompleted(t.id, it.trim()))
-                feedback.show("✓ Taak klaar: ${t.title}")
-                completing = null
-            }
-        }
-    }
 }
 
 /**
@@ -200,7 +178,7 @@ private fun SharingCard(running: Boolean, turnOn: () -> Unit) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (running) Icons.Default.Sync else Icons.Default.SyncDisabled, null)
             Spacer(Modifier.width(12.dp))
-            Text(if (running) "Delen met anderen staat aan" else "Delen met anderen staat uit", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(if (running) tr("Delen met anderen staat aan") else tr("Delen met anderen staat uit"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Switch(running, { on -> if (on) turnOn() else DeploymentService.Control(context).stop() })
         }
     }
@@ -217,13 +195,13 @@ private fun CompactAnnouncement(text: String, modifier: Modifier, onClick: () ->
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Campaign, "Mededeling", tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Default.Campaign, tr("Mededeling"), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
             Text(
                 text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 3,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 12.dp),
             )
-            IconButton(onClick = onHide) { Icon(Icons.Default.Close, "Mededeling verbergen") }
+            IconButton(onClick = onHide) { Icon(Icons.Default.Close, tr("Mededeling verbergen")) }
         }
     }
 }

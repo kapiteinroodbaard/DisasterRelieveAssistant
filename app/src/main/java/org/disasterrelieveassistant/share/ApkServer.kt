@@ -1,5 +1,7 @@
 package org.disasterrelieveassistant.share
 
+import org.disasterrelieveassistant.core.i18n.I18n
+import org.disasterrelieveassistant.core.i18n.tr
 import android.content.Context
 import org.disasterrelieveassistant.BuildConfig
 import org.disasterrelieveassistant.ui.InstallSteps
@@ -66,11 +68,11 @@ class ApkServer(context: Context) {
                 downloads++
             }
         } else {
-            val html = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            val html = """<!doctype html><html lang="${I18n.code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
                 <title>Rampenhulp</title></head><body style="font-family:sans-serif;padding:16px">
-                <h2>Rampenhulp installeren</h2>
-                <p><a href="/$fileName" style="font-size:1.3em">$fileName downloaden</a> (${apk.length() / 1024 / 1024} MB)</p>
-                <p>Je telefoon toont onderweg een paar waarschuwingen. Dat is normaal: de app komt niet uit een app-winkel.</p>
+                <h2>${tr("Rampenhulp installeren")}</h2>
+                <p><a href="/$fileName" style="font-size:1.3em">${tr("%s downloaden", fileName)}</a> (${apk.length() / 1024 / 1024} MB)</p>
+                <p>${tr("Je telefoon toont onderweg een paar waarschuwingen. Dat is normaal: de app komt niet uit een app-winkel.")}</p>
                 <ol>${InstallSteps.joinToString("") { (step, warning) -> "<li><b>${escape(step)}</b>" + (warning?.let { "<br>" + escape(it) } ?: "") + "</li>" }}</ol>
                 </body></html>""".toByteArray()
             out.write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${html.size}\r\nConnection: close\r\n\r\n".toByteArray())

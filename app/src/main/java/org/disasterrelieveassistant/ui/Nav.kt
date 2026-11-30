@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.disasterrelieveassistant.core.event.PhotoRef
+import org.disasterrelieveassistant.core.i18n.tr
 
 sealed interface Screen {
     data object Main : Screen
@@ -43,7 +44,7 @@ sealed interface Screen {
     data object About : Screen
 }
 
-enum class Tab(val label: String) { NOW("Nu"), MAP("Kaart"), TASKS("Taken"), PEOPLE("Mensen"), MORE("Meer") }
+enum class Tab(val label: String) { NOW(tr("Nu")), MAP(tr("Kaart")), TASKS(tr("Taken")), PEOPLE(tr("Mensen")), MORE(tr("Meer")) }
 
 /**
  * Navigatie met een eenvoudige back stack. Leeft zo lang als het proces (niet als de activity), zodat een herstart

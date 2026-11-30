@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Eén uitlegstap: de wolk wijst naar [target] (zie [tutorialTarget]); zonder zichtbaar doel staat hij in het midden.
@@ -70,71 +71,71 @@ object Tutorials {
     fun steps(tab: Tab, admin: Boolean): List<TutorialStep> = when (tab) {
         Tab.NOW -> listOfNotNull(
             TutorialStep(
-                "now.announcement", "Mededelingen",
-                "Berichten van de coordinator aan iedereen staan hier bovenaan. Gezien? Tik op ✕ om hem hier te verbergen; " +
-                    "onder Meer › Mededelingen blijft hij staan.",
+                "now.announcement", tr("Mededelingen"),
+                tr("Berichten van de coordinator aan iedereen staan hier bovenaan. Gezien? Tik op ✕ om hem hier te verbergen; ") +
+                    tr("onder Meer › Mededelingen blijft hij staan."),
             ),
             if (admin) TutorialStep(
-                "now.post", "Mededeling aan iedereen",
-                "Stuur een kort bericht naar alle telefoons, bijvoorbeeld een verzamelplek. Het komt aan zodra telefoons gegevens uitwisselen.",
+                "now.post", tr("Mededeling aan iedereen"),
+                tr("Stuur een kort bericht naar alle telefoons, bijvoorbeeld een verzamelplek. Het komt aan zodra telefoons gegevens uitwisselen."),
             ) else null,
             if (admin) TutorialStep(
-                "now.review", "Taken beoordelen",
-                "Nieuwe taken en hulpvragen wachten op jou. Kies een prioriteit; pas dan zien hulpverleners ze. " +
-                    "Het getal bij Nu onderaan telt hoeveel er wachten.",
+                "now.review", tr("Taken beoordelen"),
+                tr("Nieuwe taken en hulpvragen wachten op jou. Kies een prioriteit; pas dan zien hulpverleners ze. ") +
+                    tr("Het getal bij Nu onderaan telt hoeveel er wachten."),
                 optional = true,
             ) else null,
             TutorialStep(
-                "now.tasks", "Mijn taken",
-                "De taken waar jij mee bezig bent. Tik op Klaar als het gedaan is. Een nieuwe taak kies je op het tabblad Taken.",
+                "now.tasks", tr("Mijn taken"),
+                tr("De taken waar jij mee bezig bent. Tik op een taak om hem te openen; daar zet je hem ook op Klaar. Een nieuwe taak kies je op het tabblad Taken."),
             ),
             TutorialStep(
-                "now.status", "Mijn status",
-                "Geef hier door hoe het met jou gaat. Elke ${org.disasterrelieveassistant.data.Fixed.SELF_STATUS_HOURS} uur vraagt " +
-                    "de app het opnieuw, zodat de coordinator weet dat je in orde bent.",
+                "now.status", tr("Mijn status"),
+                tr("Geef hier door hoe het met jou gaat. Elke %s uur vraagt ", org.disasterrelieveassistant.data.Fixed.SELF_STATUS_HOURS) +
+                    tr("de app het opnieuw, zodat de coordinator weet dat je in orde bent."),
             ),
             TutorialStep(
-                "now.sharing", "Delen met anderen",
-                "Staat dit aan, dan wisselt je telefoon gegevens uit met telefoons in de buurt, ook zonder internet, en zien " +
-                    "anderen waar je bent. Laat het aan staan.",
+                "now.sharing", tr("Delen met anderen"),
+                tr("Staat dit aan, dan wisselt je telefoon gegevens uit met telefoons in de buurt, ook zonder internet, en zien ") +
+                    tr("anderen waar je bent. Laat het aan staan."),
             ),
         )
         Tab.TASKS -> if (admin) listOf(
             TutorialStep(
-                "tasks.tabs", "Beoordelen, open, bezig",
-                "Beoordelen: nieuwe taken en hulpvragen; kies een prioriteit, dan zien hulpverleners ze. " +
-                    "Open: wacht op iemand. Bezig: iemand doet het.",
+                "tasks.tabs", tr("Beoordelen, open, bezig"),
+                tr("Beoordelen: nieuwe taken en hulpvragen; kies een prioriteit, dan zien hulpverleners ze. ") +
+                    tr("Open: wacht op iemand. Bezig: iemand doet het."),
             ),
-            TutorialStep("tasks.new", "Taak maken", "Maak een nieuwe taak, bijvoorbeeld \"zandzakken naar de Kerkstraat\"."),
-            TutorialStep("tasks.menu", "Klaar en logboek", "Hier vind je de taken die klaar zijn en het logboek met alles wat er gebeurde."),
+            TutorialStep("tasks.new", tr("Taak maken"), tr("Maak een nieuwe taak, bijvoorbeeld \"zandzakken naar de Kerkstraat\".")),
+            TutorialStep("tasks.menu", tr("Klaar en logboek"), tr("Hier vind je de taken die klaar zijn en het logboek met alles wat er gebeurde.")),
         ) else listOf(
             TutorialStep(
-                "tasks.mine", "Mijn taken",
-                "De taken waar jij mee bezig bent. Het getal zegt hoeveel taken je tegelijk mag doen.",
+                "tasks.mine", tr("Mijn taken"),
+                tr("De taken waar jij mee bezig bent. Het getal zegt hoeveel taken je tegelijk mag doen."),
             ),
             TutorialStep(
-                "tasks.open", "Kun je oppakken",
-                "Taken die nog iemand nodig hebben, de belangrijkste eerst. Tik op een taak en kies \"Ik doe dit\".",
+                "tasks.open", tr("Kun je oppakken"),
+                tr("Taken die nog iemand nodig hebben, de belangrijkste eerst. Tik op een taak en kies \"Ik doe dit\"."),
             ),
         )
         Tab.PEOPLE -> listOfNotNull(
             TutorialStep(
-                "people.search", "Iemand opzoeken",
-                "Zoek op naam, of tik op het filter om bijvoorbeeld iedereen te vinden die een hulpvraag heeft.",
+                "people.search", tr("Iemand opzoeken"),
+                tr("Zoek op naam, of tik op het filter om bijvoorbeeld iedereen te vinden die een hulpvraag heeft."),
             ),
             if (admin) TutorialStep(
-                "people.quick", "Wie heeft aandacht nodig?",
-                "Met deze knoppen zie je snel wie zorg nodig heeft, van wie nog niets bekend is en met wie al lang geen contact was.",
+                "people.quick", tr("Wie heeft aandacht nodig?"),
+                tr("Met deze knoppen zie je snel wie zorg nodig heeft, van wie nog niets bekend is en met wie al lang geen contact was."),
             ) else null,
             TutorialStep(
-                "people.first", "Status bijwerken",
-                "Tik op iemand om te zien hoe het gaat en dat bij te werken: contact, gezondheid, waar iemand is en hulpvragen. " +
-                    "Het icoon vooraan laat zien hoe het met iemand gaat.",
+                "people.first", tr("Status bijwerken"),
+                tr("Tik op iemand om te zien hoe het gaat en dat bij te werken: contact, gezondheid, waar iemand is en hulpvragen. ") +
+                    tr("Het icoon vooraan laat zien hoe het met iemand gaat."),
             ),
             TutorialStep(
-                "people.add", "Toevoegen of toelaten",
-                "Voer iemand in die nog niet in de lijst staat. Helpt iemand mee met de app? Kies \"Iemand toelaten tot de app\" " +
-                    "en scan in persoon diens QR-code." + if (admin) " Als coordinator kun je ook mensen uit je contacten importeren." else "",
+                "people.add", tr("Toevoegen of toelaten"),
+                tr("Voer iemand in die nog niet in de lijst staat. Helpt iemand mee met de app? Kies \"Iemand toelaten tot de app\" ") +
+                    tr("en scan in persoon diens QR-code.") + if (admin) tr(" Als coordinator kun je ook mensen uit je contacten importeren.") else "",
             ),
         )
         else -> emptyList()
@@ -236,11 +237,11 @@ private fun TutorialOverlay(key: String, steps: List<TutorialStep>, onDone: () -
                 Text(step.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(step.text, style = MaterialTheme.typography.bodyLarge)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (index < steps.lastIndex) TextButton(onClick = onDone) { Text("Overslaan") }
+                    if (index < steps.lastIndex) TextButton(onClick = onDone) { Text(tr("Overslaan")) }
                     Spacer(Modifier.weight(1f))
-                    if (steps.size > 1) Hint("${index + 1} van ${steps.size}", Modifier.padding(end = 12.dp))
+                    if (steps.size > 1) Hint(tr("%s van %s", index + 1, steps.size), Modifier.padding(end = 12.dp))
                     Button(onClick = { if (index < steps.lastIndex) index++ else onDone() }) {
-                        Text(if (index < steps.lastIndex) "Volgende" else "Begrepen")
+                        Text(if (index < steps.lastIndex) tr("Volgende") else tr("Begrepen"))
                     }
                 }
             }

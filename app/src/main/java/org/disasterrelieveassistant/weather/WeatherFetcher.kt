@@ -9,6 +9,7 @@ import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import java.net.HttpURLConnection
 import java.net.URL
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Haalt weer op zodra een toestel internet heeft en deelt het als event (spec weather-info, design D10).
@@ -32,9 +33,9 @@ object WeatherFetcher {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = 30_000
-        c.setRequestProperty("User-Agent", "DisasterRelieveAssistant")
+        c.setRequestProperty("User-Agent", Fixed.USER_AGENT)
         try {
-            if (c.responseCode != 200) error("HTTP ${c.responseCode}")
+            if (c.responseCode != 200) error(tr("HTTP %s", c.responseCode))
             return c.inputStream.use { it.readBytes().decodeToString() }
         } finally {
             c.disconnect()
@@ -43,7 +44,7 @@ object WeatherFetcher {
 
     suspend fun fetch(repo: Repository): Result<WeatherFetched> = withContext(Dispatchers.IO) {
         runCatching {
-            val (lat, lon) = communityPoint(repo) ?: error("Geen locatie bekend voor het weer")
+            val (lat, lon) = communityPoint(repo) ?: error(tr("Geen locatie bekend voor het weer"))
             // Zonder gekozen land (of buiten MeteoAlarm) geen waarschuwingsfeed; het land kiest de coordinator (design D1).
             val chosen = repo.state.value.settings.meteoAlarmCountry?.takeIf { it.isNotBlank() }
             val country = chosen?.takeIf { it != MeteoRegions.NO_COVERAGE }
@@ -59,7 +60,7 @@ object WeatherFetcher {
                 days = forecast.days,
                 warnings = warnings?.getOrNull().orEmpty(),
                 warningsFetched = warnings?.isSuccess == true,
-                source = (if (model == "knmi_seamless") "Open-Meteo (KNMI)" else "Open-Meteo") + (country?.let { " · MeteoAlarm ($it)" } ?: ""),
+                source = (if (model == "knmi_seamless") tr("Open-Meteo (KNMI)") else tr("Open-Meteo")) + (country?.let { tr(" · MeteoAlarm (%s)", it) } ?: ""),
             )
             withContext(Dispatchers.Main) { repo.emit(event) }
             event

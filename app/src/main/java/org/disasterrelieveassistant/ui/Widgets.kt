@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.disasterrelieveassistant.core.i18n.tr
 
 fun Modifier.verticalScrollable(): Modifier = composed { verticalScroll(rememberScrollState()) }
 
@@ -75,7 +76,7 @@ fun <T> StatusDropdown(
     color: (T) -> Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    placeholder: String = "Kiezen",
+    placeholder: String = tr("Kiezen"),
     onPick: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -157,12 +158,12 @@ fun <T> ChoiceGrid(
 @Composable
 fun InfoButton(title: String, text: String) {
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) { Icon(Icons.Outlined.Info, "Uitleg: $title", tint = MaterialTheme.colorScheme.primary) }
+    IconButton(onClick = { open = true }) { Icon(Icons.Outlined.Info, tr("Uitleg: %s", title), tint = MaterialTheme.colorScheme.primary) }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(title) },
         text = { Text(text, style = MaterialTheme.typography.bodyLarge) },
-        confirmButton = { TextButton(onClick = { open = false }) { Text("Sluiten") } },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Sluiten")) } },
     )
 }
 
@@ -174,7 +175,7 @@ fun InfoButton(title: String, text: String) {
 fun SettingRow(
     title: String,
     value: String,
-    changeLabel: String = "Wijzigen",
+    changeLabel: String = tr("Wijzigen"),
     info: String? = null,
     extra: @Composable () -> Unit = {},
     onChange: (() -> Unit)?,
@@ -195,7 +196,7 @@ fun SettingRow(
 fun Collapsible(title: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Inklappen" else "Uitklappen")
+        Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) tr("Inklappen") else tr("Uitklappen"))
     }
     if (open) Column(Modifier.padding(bottom = 8.dp)) { content() }
 }
@@ -217,7 +218,7 @@ fun TextDialog(
         title = { Text(title) },
         text = { OutlinedTextField(text, { text = it }, label = { Text(label) }, singleLine = !multiline, modifier = Modifier.fillMaxWidth()) },
         confirmButton = { TextButton(onClick = { onOk(text.trim()) }, enabled = allowEmpty || text.isNotBlank()) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuleren") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuleren")) } },
     )
 }
 

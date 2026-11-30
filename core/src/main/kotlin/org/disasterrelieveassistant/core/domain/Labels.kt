@@ -6,80 +6,81 @@ import org.disasterrelieveassistant.core.event.NeedCategory
 import org.disasterrelieveassistant.core.event.Role
 import org.disasterrelieveassistant.core.event.Safety
 import org.disasterrelieveassistant.core.event.WhereaboutsKind
+import org.disasterrelieveassistant.core.i18n.tr
 
 /** Nederlandse labels voor de vaste waarden. */
 object Labels {
     fun safety(s: Safety) = when (s) {
-        Safety.UNKNOWN -> "Onbekend"
-        Safety.SAFE -> "Veilig"
-        Safety.UNSAFE -> "Onveilig"
+        Safety.UNKNOWN -> tr("Onbekend")
+        Safety.SAFE -> tr("Veilig")
+        Safety.UNSAFE -> tr("Onveilig")
     }
 
     fun health(h: Health) = when (h) {
-        Health.UNKNOWN -> "Onbekend"
-        Health.HEALTHY -> "Gezond"
-        Health.LIGHTLY_INJURED -> "Lichtgewond"
-        Health.SERIOUSLY_INJURED -> "Zwaargewond"
-        Health.DECEASED -> "Overleden"
-        Health.MISSING -> "Vermist"
+        Health.UNKNOWN -> tr("Onbekend")
+        Health.HEALTHY -> tr("Gezond")
+        Health.LIGHTLY_INJURED -> tr("Lichtgewond")
+        Health.SERIOUSLY_INJURED -> tr("Zwaargewond")
+        Health.DECEASED -> tr("Overleden")
+        Health.MISSING -> tr("Vermist")
     }
 
     fun contact(k: ContactKind) = when (k) {
-        ContactKind.SEEN -> "Contact gehad"
-        ContactKind.CALLED -> "Gebeld"
-        ContactKind.VIA_OTHER -> "Via een ander"
-        ContactKind.SELF -> "Zelf doorgegeven"
+        ContactKind.SEEN -> tr("Contact gehad")
+        ContactKind.CALLED -> tr("Gebeld")
+        ContactKind.VIA_OTHER -> tr("Via een ander")
+        ContactKind.SELF -> tr("Zelf doorgegeven")
     }
 
     fun whereabouts(w: WhereaboutsKind) = when (w) {
-        WhereaboutsKind.UNKNOWN -> "Onbekend"
-        WhereaboutsKind.HOME -> "Thuis"
-        WhereaboutsKind.MARKER -> "Opvangplek"
-        WhereaboutsKind.WITH_PERSON -> "Bij iemand"
-        WhereaboutsKind.ADDRESS -> "Ander adres"
-        WhereaboutsKind.AWAY_UNKNOWN -> "Weg, onbekend waar"
+        WhereaboutsKind.UNKNOWN -> tr("Onbekend")
+        WhereaboutsKind.HOME -> tr("Thuis")
+        WhereaboutsKind.MARKER -> tr("Opvangplek")
+        WhereaboutsKind.WITH_PERSON -> tr("Bij iemand")
+        WhereaboutsKind.ADDRESS -> tr("Ander adres")
+        WhereaboutsKind.AWAY_UNKNOWN -> tr("Weg, onbekend waar")
     }
 
     fun need(c: NeedCategory) = when (c) {
-        NeedCategory.MEDICAL -> "Medisch"
-        NeedCategory.MEDICATION -> "Medicatie"
-        NeedCategory.WATER_FOOD -> "Water en voedsel"
-        NeedCategory.SHELTER -> "Onderdak"
-        NeedCategory.TRANSPORT -> "Vervoer"
-        NeedCategory.OTHER -> "Overig"
+        NeedCategory.MEDICAL -> tr("Medisch")
+        NeedCategory.MEDICATION -> tr("Medicatie")
+        NeedCategory.WATER_FOOD -> tr("Water en voedsel")
+        NeedCategory.SHELTER -> tr("Onderdak")
+        NeedCategory.TRANSPORT -> tr("Vervoer")
+        NeedCategory.OTHER -> tr("Overig")
     }
 
     fun occupancy(o: Occupancy) = when (o) {
-        Occupancy.INHABITED -> "Bewoond"
-        Occupancy.ABANDONED -> "Verlaten"
-        Occupancy.PARTLY_KNOWN -> "Deels bekend"
-        Occupancy.UNKNOWN -> "Onbekend"
+        Occupancy.INHABITED -> tr("Bewoond")
+        Occupancy.ABANDONED -> tr("Verlaten")
+        Occupancy.PARTLY_KNOWN -> tr("Deels bekend")
+        Occupancy.UNKNOWN -> tr("Onbekend")
     }
 
     fun role(r: Role) = when (r) {
-        Role.ADMIN -> "Coordinator"
-        Role.RESCUER -> "Hulpverlener"
+        Role.ADMIN -> tr("Coordinator")
+        Role.RESCUER -> tr("Hulpverlener")
     }
 
     fun taskStatus(s: TaskStatus) = when (s) {
-        TaskStatus.NEW -> "Nog beoordelen"
-        TaskStatus.OPEN -> "Wacht op iemand"
-        TaskStatus.IN_PROGRESS -> "Bezig"
-        TaskStatus.DONE -> "Klaar"
+        TaskStatus.NEW -> tr("Nog beoordelen")
+        TaskStatus.OPEN -> tr("Wacht op iemand")
+        TaskStatus.IN_PROGRESS -> tr("Bezig")
+        TaskStatus.DONE -> tr("Klaar")
     }
 
     fun taskKind(k: TaskKind) = when (k) {
-        TaskKind.STATUS_CHECK -> "Status opnemen"
-        TaskKind.NEED -> "Hulpvraag"
-        TaskKind.COMMUNITY -> "Taak"
+        TaskKind.STATUS_CHECK -> tr("Status opnemen")
+        TaskKind.NEED -> tr("Hulpvraag")
+        TaskKind.COMMUNITY -> tr("Taak")
     }
 
     fun priority(p: Int?) = when (p) {
-        null -> "Geen prioriteit"
+        null -> tr("Geen prioriteit")
         // Drie niveaus, woorden zonder code "P1" (spec task-coordination "Prioriteit en maximum aantal hulpverleners").
-        PRIORITY_HIGH -> "Hoog"
-        PRIORITY_MEDIUM -> "Gemiddeld"
-        else -> "Laag"
+        PRIORITY_HIGH -> tr("Hoog")
+        PRIORITY_MEDIUM -> tr("Gemiddeld")
+        else -> tr("Laag")
     }
 }
 
@@ -88,31 +89,31 @@ data class MarkerKind(val id: String, val label: String, val category: String)
 
 object MarkerKinds {
     val all = listOf(
-        MarkerKind("fire", "Brand", "Gevaar"),
-        MarkerKind("gas", "Gaslek / gaslucht", "Gevaar"),
-        MarkerKind("collapse_risk", "Instortingsgevaar", "Gevaar"),
-        MarkerKind("power_lines", "Hoogspanning / losse kabels", "Gevaar"),
-        MarkerKind("chemical", "Chemisch gevaar", "Gevaar"),
-        MarkerKind("flood", "Staat onder water", "Gevaar"),
-        MarkerKind("road_closed", "Weg afgesloten", "Bereikbaarheid"),
-        MarkerKind("road_difficult", "Weg begaanbaar met moeite", "Bereikbaarheid"),
-        MarkerKind("bridge_collapsed", "Brug ingestort", "Bereikbaarheid"),
-        MarkerKind("bridge_ok", "Brug begaanbaar", "Bereikbaarheid"),
-        MarkerKind("tree_down", "Omgevallen boom", "Bereikbaarheid"),
-        MarkerKind("debris", "Puin op de weg", "Bereikbaarheid"),
-        MarkerKind("charging", "Oplaadplek telefoon", "Voorzieningen"),
-        MarkerKind("water", "Drinkwater", "Voorzieningen"),
-        MarkerKind("food", "Voedseldistributie", "Voorzieningen"),
-        MarkerKind("shelter", "Onderdak / opvang", "Voorzieningen"),
-        MarkerKind("first_aid", "EHBO-post", "Voorzieningen"),
-        MarkerKind("toilet", "Toilet", "Voorzieningen"),
-        MarkerKind("wifi", "Wifi-punt (sync)", "Voorzieningen"),
-        MarkerKind("coordination", "Coordinatiecentrum", "Organisatie"),
-        MarkerKind("checkpoint", "Checkpoint", "Organisatie"),
-        MarkerKind("assembly", "Verzamelpunt", "Organisatie"),
-        MarkerKind("emergency_services", "Hulpdiensten aanwezig", "Organisatie"),
-        MarkerKind("photo", "Foto", "Overig"),
-        MarkerKind("other", "Anders", "Overig"),
+        MarkerKind("fire", tr("Brand"), tr("Gevaar")),
+        MarkerKind("gas", tr("Gaslek / gaslucht"), tr("Gevaar")),
+        MarkerKind("collapse_risk", tr("Instortingsgevaar"), tr("Gevaar")),
+        MarkerKind("power_lines", tr("Hoogspanning / losse kabels"), tr("Gevaar")),
+        MarkerKind("chemical", tr("Chemisch gevaar"), tr("Gevaar")),
+        MarkerKind("flood", tr("Staat onder water"), tr("Gevaar")),
+        MarkerKind("road_closed", tr("Weg afgesloten"), tr("Bereikbaarheid")),
+        MarkerKind("road_difficult", tr("Weg begaanbaar met moeite"), tr("Bereikbaarheid")),
+        MarkerKind("bridge_collapsed", tr("Brug ingestort"), tr("Bereikbaarheid")),
+        MarkerKind("bridge_ok", tr("Brug begaanbaar"), tr("Bereikbaarheid")),
+        MarkerKind("tree_down", tr("Omgevallen boom"), tr("Bereikbaarheid")),
+        MarkerKind("debris", tr("Puin op de weg"), tr("Bereikbaarheid")),
+        MarkerKind("charging", tr("Oplaadplek telefoon"), tr("Voorzieningen")),
+        MarkerKind("water", tr("Drinkwater"), tr("Voorzieningen")),
+        MarkerKind("food", tr("Voedseldistributie"), tr("Voorzieningen")),
+        MarkerKind("shelter", tr("Onderdak / opvang"), tr("Voorzieningen")),
+        MarkerKind("first_aid", tr("EHBO-post"), tr("Voorzieningen")),
+        MarkerKind("toilet", tr("Toilet"), tr("Voorzieningen")),
+        MarkerKind("wifi", tr("Wifi-punt (sync)"), tr("Voorzieningen")),
+        MarkerKind("coordination", tr("Coordinatiecentrum"), tr("Organisatie")),
+        MarkerKind("checkpoint", tr("Checkpoint"), tr("Organisatie")),
+        MarkerKind("assembly", tr("Verzamelpunt"), tr("Organisatie")),
+        MarkerKind("emergency_services", tr("Hulpdiensten aanwezig"), tr("Organisatie")),
+        MarkerKind("photo", tr("Foto"), tr("Overig")),
+        MarkerKind("other", tr("Anders"), tr("Overig")),
     )
 
     fun byId(id: String) = all.firstOrNull { it.id == id } ?: all.last()

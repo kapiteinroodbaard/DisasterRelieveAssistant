@@ -10,6 +10,8 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import org.disasterrelieveassistant.data.Fixed
+import org.disasterrelieveassistant.core.i18n.tr
 
 data class Address(val street: String, val number: String, val postcode: String, val city: String, val lat: Double, val lon: Double) {
     val label: String get() = listOf("$street $number".trim(), city).filter { it.isNotBlank() }.joinToString(", ")
@@ -27,16 +29,26 @@ object AddressIndex {
 
     /** Haalt adressen op en bouwt het indexbestand. Geeft het aantal adressen terug. */
     fun download(overpassUrl: String, bbox: BBox, out: File): Int {
-        val c = URL(overpassUrl).openConnection() as HttpURLConnection
-        c.requestMethod = "POST"
-        c.doOutput = true
-        c.connectTimeout = 20_000
-        c.readTimeout = 240_000
-        c.setRequestProperty("User-Agent", "DisasterRelieveAssistant")
-        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-        c.outputStream.use { it.write(("data=" + URLEncoder.encode(overpassQuery(bbox), "UTF-8")).toByteArray()) }
-        if (c.responseCode != 200) error("Overpass antwoordde met HTTP ${c.responseCode}")
-        return c.inputStream.use { build(it, out) }
+        // Gebruiksbeleid Overpass: bij 429 (te druk) of 504 (geen ruimte) 30 seconden wachten en dan opnieuw.
+        repeat(3) { attempt ->
+            val c = URL(overpassUrl).openConnection() as HttpURLConnection
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.connectTimeout = 20_000
+            c.readTimeout = 240_000
+            c.setRequestProperty("User-Agent", Fixed.USER_AGENT)
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            try {
+                c.outputStream.use { it.write(("data=" + URLEncoder.encode(overpassQuery(bbox), "UTF-8")).toByteArray()) }
+                val code = c.responseCode
+                if (code == 200) return c.inputStream.use { build(it, out) }
+                if ((code != 429 && code != 504) || attempt == 2) error(tr("Overpass antwoordde met HTTP %s", code))
+            } finally {
+                c.disconnect()
+            }
+            Thread.sleep(30_000)
+        }
+        error(tr("Overpass niet bereikbaar"))
     }
 
     fun build(json: InputStream, out: File): Int {

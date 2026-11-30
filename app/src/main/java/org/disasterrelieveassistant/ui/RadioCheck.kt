@@ -52,6 +52,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import org.disasterrelieveassistant.core.i18n.tr
+import org.disasterrelieveassistant.core.i18n.trn
 
 /**
  * Controle bij het openen van de app: staan Bluetooth en wifi aan, zet het toestel Bluetooth of wifi niet
@@ -60,15 +62,15 @@ import androidx.compose.ui.text.font.FontWeight
  */
 object RadioCheck {
     enum class Issue(val title: String, val text: String, val action: String) {
-        SHARING_OFF("Delen met anderen staat uit", "Je deelt geen gegevens en geen locatie met telefoons in de buurt.", "Aanzetten"),
-        BLUETOOTH_OFF("Bluetooth staat uit", "Nodig om met telefoons in de buurt te delen.", "Bluetooth aanzetten"),
-        WIFI_OFF("Wifi staat uit", "Zet wifi aan; een netwerk is niet nodig.", "Wifi aanzetten"),
-        BLUETOOTH_TIMEOUT("Bluetooth gaat vanzelf uit", "Zet de optie uit die Bluetooth na een paar minuten uitzet (vaak bij Beveiliging of Bluetooth).", "Instellingen openen"),
-        WIFI_TIMEOUT("Wifi gaat vanzelf uit", "Zet de optie uit die wifi na een paar minuten uitzet.", "Instellingen openen"),
-        BATTERY_OPTIMIZED("Batterijbesparing staat aan", "Android kan het delen dan op de achtergrond stilleggen.", "App vrijstellen"),
-        LOCATION_OFF("Locatie staat uit", "Anderen zien dan niet waar je bent.", "Locatie aanzetten"),
-        LOCATION_DENIED("App mag je locatie niet gebruiken", "Kies \"Nauwkeurige locatie\" bij Machtigingen.", "Instellingen openen"),
-        BACKGROUND_RESTRICTED("Achtergrondgebruik is beperkt", "Zet bij Batterij het achtergrondgebruik op \"Onbeperkt\".", "Instellingen openen"),
+        SHARING_OFF(tr("Delen met anderen staat uit"), tr("Je deelt geen gegevens en geen locatie met telefoons in de buurt."), tr("Aanzetten")),
+        BLUETOOTH_OFF(tr("Bluetooth staat uit"), tr("Nodig om met telefoons in de buurt te delen."), tr("Bluetooth aanzetten")),
+        WIFI_OFF(tr("Wifi staat uit"), tr("Zet wifi aan; een netwerk is niet nodig."), tr("Wifi aanzetten")),
+        BLUETOOTH_TIMEOUT(tr("Bluetooth gaat vanzelf uit"), tr("Zet de optie uit die Bluetooth na een paar minuten uitzet (vaak bij Beveiliging of Bluetooth)."), tr("Instellingen openen")),
+        WIFI_TIMEOUT(tr("Wifi gaat vanzelf uit"), tr("Zet de optie uit die wifi na een paar minuten uitzet."), tr("Instellingen openen")),
+        BATTERY_OPTIMIZED(tr("Batterijbesparing staat aan"), tr("Android kan het delen dan op de achtergrond stilleggen."), tr("App vrijstellen")),
+        LOCATION_OFF(tr("Locatie staat uit"), tr("Anderen zien dan niet waar je bent."), tr("Locatie aanzetten")),
+        LOCATION_DENIED(tr("App mag je locatie niet gebruiken"), tr("Kies \"Nauwkeurige locatie\" bij Machtigingen."), tr("Instellingen openen")),
+        BACKGROUND_RESTRICTED(tr("Achtergrondgebruik is beperkt"), tr("Zet bij Batterij het achtergrondgebruik op \"Onbeperkt\"."), tr("Instellingen openen")),
     }
 
     /** Volgorde van belang in de checklist. */
@@ -117,7 +119,7 @@ object RadioCheck {
         Issue.BATTERY_OPTIMIZED -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
         Issue.LOCATION_OFF -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
         Issue.LOCATION_DENIED, Issue.BACKGROUND_RESTRICTED -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
-        Issue.SHARING_OFF -> error("aanzetten gaat via de app zelf")
+        Issue.SHARING_OFF -> error(tr("aanzetten gaat via de app zelf"))
     }
 }
 
@@ -157,8 +159,8 @@ fun rememberPhoneIssues(): List<RadioCheck.Issue> {
 fun PhoneCheckBanner(issues: List<RadioCheck.Issue>, onOpen: () -> Unit) {
     if (issues.isEmpty()) return
     StatusBanner(
-        if (issues == listOf(RadioCheck.Issue.SHARING_OFF)) "Delen met anderen staat uit"
-        else "Delen met telefoons in de buurt werkt niet goed – ${issues.size} ${if (issues.size == 1) "ding" else "dingen"} oplossen",
+        if (issues == listOf(RadioCheck.Issue.SHARING_OFF)) tr("Delen met anderen staat uit")
+        else trn(issues.size, "Delen met telefoons in de buurt werkt niet goed – %d ding oplossen", "Delen met telefoons in de buurt werkt niet goed – %d dingen oplossen"),
         MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError, onClick = onOpen,
     )
 }
@@ -182,11 +184,11 @@ fun PhoneCheckScreen(nav: Nav, turnOn: () -> Unit) {
     val context = LocalContext.current
     val issues = rememberPhoneIssues()
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Telefoon controleren", nav::back)
+        SubScreenBar(tr("Telefoon controleren"), nav::back)
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (issues.isEmpty()) {
-                Notice("Alles in orde. Je telefoon kan gegevens delen.")
-                Button(onClick = nav::back, modifier = Modifier.fillMaxWidth()) { Text("Terug") }
+                Notice(tr("Alles in orde. Je telefoon kan gegevens delen."))
+                Button(onClick = nav::back, modifier = Modifier.fillMaxWidth()) { Text(tr("Terug")) }
             }
             issues.forEach { issue ->
                 Card(Modifier.fillMaxWidth()) {

@@ -37,6 +37,7 @@ import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.core.event.AnnouncementPosted
 import org.disasterrelieveassistant.core.event.AnnouncementWithdrawn
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Mededelingen van de coordinator aan de hele gemeenschap (spec announcements): geldende bovenaan, daaronder
@@ -51,17 +52,17 @@ fun AnnouncementsScreen(repo: Repository, nav: Nav) {
     var posting by remember { mutableStateOf(false) }
     val (active, past) = state.announcements.asReversed().partition { it.isActive(now) }
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Mededelingen", nav::back)
+        SubScreenBar(tr("Mededelingen"), nav::back)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.announcements.isEmpty()) Hint("Nog geen mededelingen.", Modifier.padding(vertical = 8.dp))
+            if (state.announcements.isEmpty()) Hint(tr("Nog geen mededelingen."), Modifier.padding(vertical = 8.dp))
             active.forEach { AnnouncementCard(repo, state, it, now, isAdmin) }
             if (past.isNotEmpty()) {
-                SectionTitle("Eerder")
+                SectionTitle(tr("Eerder"))
                 past.forEach { AnnouncementCard(repo, state, it, now, isAdmin) }
             }
             VSpace(16.dp)
         }
-        if (isAdmin) BottomActionBar { PrimaryAction("Mededeling aan iedereen", icon = Icons.Default.Campaign) { posting = true } }
+        if (isAdmin) BottomActionBar { PrimaryAction(tr("Mededeling aan iedereen"), icon = Icons.Default.Campaign) { posting = true } }
     }
     if (posting) PostAnnouncementDialog(repo) { posting = false }
 }
@@ -81,55 +82,55 @@ fun AnnouncementCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Campaign, null, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
-                Text("Mededeling · ${state.memberName(a.by)} · ${ago(a.at.wall, now)}", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Mededeling · %s · %s", state.memberName(a.by), ago(a.at.wall, now)), style = MaterialTheme.typography.labelLarge)
             }
             Text(a.text, style = MaterialTheme.typography.bodyLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
             val validity = when {
-                a.withdrawnAt != null -> "Ingetrokken door ${state.memberName(a.withdrawnBy)}"
-                a.validUntil != null && !active -> "Verlopen om ${timeText(a.validUntil!!)}"
-                a.validUntil != null -> "Geldig tot ${timeText(a.validUntil!!)}"
+                a.withdrawnAt != null -> tr("Ingetrokken door %s", state.memberName(a.withdrawnBy))
+                a.validUntil != null && !active -> tr("Verlopen om %s", timeText(a.validUntil!!))
+                a.validUntil != null -> tr("Geldig tot %s", timeText(a.validUntil!!))
                 else -> null
             }
             validity?.let { Hint(it) }
             if (isAdmin && onClick == null) {
                 Text(
-                    "Ontvangen door ${have.size} van ${members.size} telefoons",
+                    tr("Ontvangen door %s van %s telefoons", have.size, members.size),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.heightIn(min = 48.dp).clickable { dialog = "received" }.padding(vertical = 12.dp),
                 )
-                if (active) TextButton(onClick = { dialog = "withdraw" }) { Text("Intrekken") }
+                if (active) TextButton(onClick = { dialog = "withdraw" }) { Text(tr("Intrekken")) }
             }
         }
     }
     when (dialog) {
         "received" -> AlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text("Wie heeft de mededeling?") },
+            title = { Text(tr("Wie heeft de mededeling?")) },
             text = {
                 Column(Modifier.verticalScrollable(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Ontvangen (${have.size})", fontWeight = FontWeight.Bold)
+                    Text(tr("Ontvangen (%s)", have.size), fontWeight = FontWeight.Bold)
                     have.forEach { Text(it.name) }
                     val missing = members.filter { it.id !in a.received }
                     VSpace(8.dp)
-                    Text("Nog niet (${missing.size})", fontWeight = FontWeight.Bold)
-                    if (missing.isEmpty()) Hint("Iedereen heeft hem.")
+                    Text(tr("Nog niet (%s)", missing.size), fontWeight = FontWeight.Bold)
+                    if (missing.isEmpty()) Hint(tr("Iedereen heeft hem."))
                     missing.forEach { Text(it.name) }
                     VSpace(8.dp)
-                    Hint("Een telefoon krijgt de mededeling zodra hij gegevens uitwisselt met een telefoon die hem al heeft.")
+                    Hint(tr("Een telefoon krijgt de mededeling zodra hij gegevens uitwisselt met een telefoon die hem al heeft."))
                 }
             },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text("Sluiten") } },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(tr("Sluiten")) } },
         )
         "withdraw" -> AlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text("Mededeling intrekken?") },
-            text = { Text("Hij verdwijnt bij iedereen van Nu, zodra hun telefoon gegevens uitwisselt. Hij blijft terug te lezen onder Eerder.") },
+            title = { Text(tr("Mededeling intrekken?")) },
+            text = { Text(tr("Hij verdwijnt bij iedereen van Nu, zodra hun telefoon gegevens uitwisselt. Hij blijft terug te lezen onder Eerder.")) },
             confirmButton = {
                 TextButton(onClick = {
-                    feedback.pending("✓ Mededeling ingetrokken", listOf(AnnouncementWithdrawn(a.id))); dialog = null
-                }) { Text("Intrekken") }
+                    feedback.pending(tr("✓ Mededeling ingetrokken"), listOf(AnnouncementWithdrawn(a.id))); dialog = null
+                }) { Text(tr("Intrekken")) }
             },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text("Annuleren") } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(tr("Annuleren")) } },
         )
     }
 }
@@ -145,15 +146,15 @@ fun PostAnnouncementDialog(repo: Repository, onDismiss: () -> Unit) {
     var hours by remember { mutableStateOf<Int?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Mededeling aan iedereen") },
+        title = { Text(tr("Mededeling aan iedereen")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Notice("Iedereen krijgt een melding, ook wie nu op pad is of later bijkomt. Gebruik het voor afspraken en veiligheid.")
-                OutlinedTextField(text, { text = it }, label = { Text("Mededeling") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                Text("Geldig", fontWeight = FontWeight.Bold)
+                Notice(tr("Iedereen krijgt een melding, ook wie nu op pad is of later bijkomt. Gebruik het voor afspraken en veiligheid."))
+                OutlinedTextField(text, { text = it }, label = { Text(tr("Mededeling")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                Text(tr("Geldig"), fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     VALIDITY_HOURS.forEach { h ->
-                        FilterChip(hours == h, { hours = h }, { Text(if (h == null) "Tot intrekken" else "$h uur") })
+                        FilterChip(hours == h, { hours = h }, { Text(if (h == null) tr("Tot intrekken") else tr("%s uur", h)) })
                     }
                 }
             }
@@ -162,12 +163,12 @@ fun PostAnnouncementDialog(repo: Repository, onDismiss: () -> Unit) {
             TextButton(
                 onClick = {
                     val until = hours?.let { System.currentTimeMillis() + it * 3_600_000L }
-                    feedback.pending("✓ Mededeling geplaatst", listOf(AnnouncementPosted(newId(), text.trim(), until)))
+                    feedback.pending(tr("✓ Mededeling geplaatst"), listOf(AnnouncementPosted(newId(), text.trim(), until)))
                     onDismiss()
                 },
                 enabled = text.isNotBlank(),
-            ) { Text("Plaatsen") }
+            ) { Text(tr("Plaatsen")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuleren") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuleren")) } },
     )
 }

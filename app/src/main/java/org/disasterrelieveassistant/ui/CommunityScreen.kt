@@ -41,6 +41,7 @@ import org.disasterrelieveassistant.core.event.TaskLimitSet
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.ui.map.HeadquartersPicker
 import org.disasterrelieveassistant.weather.WeatherFetcher
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Instellingen voor de hele gemeenschap (spec app-settings "Scherm Gemeenschap"): voor de coordinator naam, locatie,
@@ -56,7 +57,7 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
     var pickingRegion by remember { mutableStateOf(false) }
     var pickingLimit by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Gemeenschap", nav::back)
+        SubScreenBar(tr("Gemeenschap"), nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             // Hulpverleners zien hier alleen "Gemeenschap verlaten".
             if (!isAdmin) {
@@ -64,22 +65,22 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
                 LeaveCard(repo)
                 return@Column
             }
-            SettingRow("Naam", state.name ?: "–") { renaming = true }
-            SettingRow("Locatie", state.settings.location?.label ?: "Nog niet gekozen", info = "Het gebied van de offline kaart en het weerbericht.") {
+            SettingRow(tr("Naam"), state.name ?: "–") { renaming = true }
+            SettingRow(tr("Locatie"), state.settings.location?.label ?: tr("Nog niet gekozen"), info = tr("Het gebied van de offline kaart en het weerbericht.")) {
                 nav.go(Screen.MapPackages)
             }
             HeadquartersSection(repo, state.settings.headquarters, nav)
-            SettingRow("Weerswaarschuwingen", areaText(repo.warningArea(state))) { pickingRegion = true }
+            SettingRow(tr("Weerswaarschuwingen"), areaText(repo.warningArea(state))) { pickingRegion = true }
             SettingRow(
-                "Taken tegelijk per hulpverlener", "${state.settings.taskLimit} taken tegelijk",
-                info = "Zoveel taken pakt een hulpverlener hoogstens tegelijk op. Bij een lagere limiet blijft iedereen aangemeld.",
+                tr("Taken tegelijk per hulpverlener"), tr("%s taken tegelijk", state.settings.taskLimit),
+                info = tr("Zoveel taken pakt een hulpverlener hoogstens tegelijk op. Bij een lagere limiet blijft iedereen aangemeld."),
             ) { pickingLimit = true }
             DangerTitle()
             ClearDataCard(repo)
             LeaveCard(repo)
         }
     }
-    if (renaming) TextDialog("Naam van de gemeenschap", "Naam", state.name.orEmpty(), onDismiss = { renaming = false }) { t ->
+    if (renaming) TextDialog(tr("Naam van de gemeenschap"), tr("Naam"), state.name.orEmpty(), onDismiss = { renaming = false }) { t ->
         if (t.isNotBlank() && t.trim() != state.name) repo.emit(CommunityRenamed(t.trim()))
         renaming = false
     }
@@ -98,7 +99,7 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
         val primary = MaterialTheme.colorScheme.primary
         AlertDialog(
             onDismissRequest = { pickingLimit = false },
-            title = { Text("Taken tegelijk per hulpverlener") },
+            title = { Text(tr("Taken tegelijk per hulpverlener")) },
             text = {
                 ChoiceGrid((1..MAX_TASK_LIMIT).toList(), 5, state.settings.taskLimit, { "$it" }, { primary }) { n ->
                     if (n != state.settings.taskLimit) repo.emit(TaskLimitSet(n))
@@ -106,7 +107,7 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { pickingLimit = false }) { Text("Annuleren") } },
+            dismissButton = { TextButton(onClick = { pickingLimit = false }) { Text(tr("Annuleren")) } },
         )
     }
 }
@@ -116,41 +117,41 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
 private fun HeadquartersSection(repo: Repository, hq: HeadquartersRef?, nav: Nav) {
     var editing by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<HeadquartersRef?>(null) }
-    val value = hq?.let { listOf(it.name.ifBlank { "Hoofdkwartier" }, it.label).filter(String::isNotBlank).joinToString("\n") }
-        ?: "Geen hoofdkwartier ingesteld"
+    val value = hq?.let { listOf(it.name.ifBlank { tr("Hoofdkwartier") }, it.label).filter(String::isNotBlank).joinToString("\n") }
+        ?: tr("Geen hoofdkwartier ingesteld")
     if (!editing) {
-        SettingRow("Hoofdkwartier", value, if (hq == null) "Instellen" else "Wijzigen") { chosen = null; editing = true }
+        SettingRow(tr("Hoofdkwartier"), value, if (hq == null) tr("Instellen") else tr("Wijzigen")) { chosen = null; editing = true }
         return
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Hoofdkwartier", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text(tr("Hoofdkwartier"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         if (hq != null) {
             Text(value, style = MaterialTheme.typography.bodyLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { nav.showOnMap(hq.lat, hq.lon) }) { Text("Toon op kaart") }
-                TextButton(onClick = { repo.emit(HeadquartersSet(null)); editing = false }) { Text("Weghalen", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { nav.showOnMap(hq.lat, hq.lon) }) { Text(tr("Toon op kaart")) }
+                TextButton(onClick = { repo.emit(HeadquartersSet(null)); editing = false }) { Text(tr("Weghalen"), color = MaterialTheme.colorScheme.error) }
             }
         }
         HeadquartersPicker(repo, hq) { chosen = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { chosen?.let { repo.emit(HeadquartersSet(it)) }; editing = false }, enabled = chosen != null) { Text("Opslaan") }
-            TextButton(onClick = { editing = false }) { Text("Annuleren") }
+            Button(onClick = { chosen?.let { repo.emit(HeadquartersSet(it)) }; editing = false }, enabled = chosen != null) { Text(tr("Opslaan")) }
+            TextButton(onClick = { editing = false }) { Text(tr("Annuleren")) }
         }
     }
 }
 
 private val clearable = listOf(
-    DataCategory.PEOPLE to "Mensen en adressen (met koppelingen, hun taken en foto's)",
-    DataCategory.TASKS to "Taken (alle typen, met updates en hulpvragen)",
-    DataCategory.MARKERS to "Kaartpins (markeringen en gepinde foto's)",
-    DataCategory.MAP to "Offline kaarten (met adreslijst)",
-    DataCategory.WEATHER to "Weerdata (weerbericht en waarschuwingen)",
-    DataCategory.ACTIVITY to "Logboek",
+    DataCategory.PEOPLE to tr("Mensen en adressen (met koppelingen, hun taken en foto's)"),
+    DataCategory.TASKS to tr("Taken (alle typen, met updates en hulpvragen)"),
+    DataCategory.MARKERS to tr("Kaartpins (markeringen en gepinde foto's)"),
+    DataCategory.MAP to tr("Offline kaarten (met adreslijst)"),
+    DataCategory.WEATHER to tr("Weerdata (weerbericht en waarschuwingen)"),
+    DataCategory.ACTIVITY to tr("Logboek"),
 )
 
 @Composable
 private fun DangerTitle() {
-    Text("Gevarenzone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+    Text(tr("Gevarenzone"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
 }
 
 /** Alleen voor de coordinator: gekozen data wissen bij de hele gemeenschap. */
@@ -165,8 +166,8 @@ private fun ClearDataCard(repo: Repository) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)),
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text("Data wissen", style = MaterialTheme.typography.titleMedium, color = error)
-            Text("Vink aan wat weg moet. Het wissen geldt voor alle telefoons van de gemeenschap zodra ze gegevens uitwisselen en kan niet ongedaan worden gemaakt. Leden, de locatie van de gemeenschap en instellingen blijven bewaard.", style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Data wissen"), style = MaterialTheme.typography.titleMedium, color = error)
+            Text(tr("Vink aan wat weg moet. Het wissen geldt voor alle telefoons van de gemeenschap zodra ze gegevens uitwisselen en kan niet ongedaan worden gemaakt. Leden, de locatie van de gemeenschap en instellingen blijven bewaard."), style = MaterialTheme.typography.bodyLarge)
             clearable.forEach { (cat, label) ->
                 Row(
                     Modifier.fillMaxWidth().clickable { chosen = if (cat in chosen) chosen - cat else chosen + cat },
@@ -180,7 +181,7 @@ private fun ClearDataCard(repo: Repository) {
                 onClick = { confirm = true }, enabled = chosen.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = error, contentColor = MaterialTheme.colorScheme.onError),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) { Text("Geselecteerde data wissen") }
+            ) { Text(tr("Geselecteerde data wissen")) }
             done?.let { Notice(it, modifier = Modifier.padding(top = 6.dp)) }
         }
     }
@@ -188,17 +189,17 @@ private fun ClearDataCard(repo: Repository) {
         val labels = clearable.filter { it.first in chosen }.map { it.second.substringBefore(" (") }
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Definitief wissen?") },
-            text = { Text("Je wist voor de hele gemeenschap: ${labels.joinToString(", ").lowercase()}. Dit kan niet ongedaan worden gemaakt.") },
+            title = { Text(tr("Definitief wissen?")) },
+            text = { Text(tr("Je wist voor de hele gemeenschap: %s. Dit kan niet ongedaan worden gemaakt.", labels.joinToString(", ").lowercase())) },
             confirmButton = {
                 TextButton(onClick = {
                     val cats = clearable.map { it.first }.filter { it in chosen }
                     repo.emit(DataCleared(cats))
                     confirm = false; chosen = emptySet()
-                    done = "Gewist: ${labels.joinToString(", ").lowercase()}."
-                }) { Text("Wissen", color = error) }
+                    done = tr("Gewist: %s.", labels.joinToString(", ").lowercase())
+                }) { Text(tr("Wissen"), color = error) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuleren") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("Annuleren")) } },
         )
     }
 }
@@ -213,29 +214,29 @@ private fun LeaveCard(repo: Repository) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Gemeenschap verlaten", style = MaterialTheme.typography.titleMedium, color = error)
+            Text(tr("Gemeenschap verlaten"), style = MaterialTheme.typography.titleMedium, color = error)
             Text(
-                "Alles van de gemeenschap verdwijnt van deze telefoon: mensen, taken, foto's, offline kaarten en je sleutels. " +
-                    "Wat anderen al hebben, blijft bij hen staan.",
+                tr("Alles van de gemeenschap verdwijnt van deze telefoon: mensen, taken, foto's, offline kaarten en je sleutels. ") +
+                    tr("Wat anderen al hebben, blijft bij hen staan."),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Button(
                 onClick = { confirm = true },
                 colors = ButtonDefaults.buttonColors(containerColor = error, contentColor = MaterialTheme.colorScheme.onError),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text("Gemeenschap verlaten") }
+            ) { Text(tr("Gemeenschap verlaten")) }
         }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Gemeenschap verlaten?") },
+        title = { Text(tr("Gemeenschap verlaten?")) },
         text = {
             Text(
-                "Alles van de app op deze telefoon wordt gewist. Dit kan niet ongedaan worden gemaakt. De app sluit; open hem " +
-                    "daarna opnieuw om een gemeenschap te maken of toe te treden.",
+                tr("Alles van de app op deze telefoon wordt gewist. Dit kan niet ongedaan worden gemaakt. De app sluit; open hem ") +
+                    tr("daarna opnieuw om een gemeenschap te maken of toe te treden."),
             )
         },
-        confirmButton = { TextButton(onClick = { confirm = false; repo.leaveCommunity() }) { Text("Verlaten", color = error) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuleren") } },
+        confirmButton = { TextButton(onClick = { confirm = false; repo.leaveCommunity() }) { Text(tr("Verlaten"), color = error) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("Annuleren")) } },
     )
 }

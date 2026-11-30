@@ -22,10 +22,11 @@ import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.event.CommunitySettings
 import org.disasterrelieveassistant.core.weather.MeteoCountry
 import org.disasterrelieveassistant.core.weather.MeteoRegions
+import org.disasterrelieveassistant.core.i18n.tr
 
 /** Het MeteoAlarm-land bij een plaatsnaam als "Woerden, Utrecht, Nederland" (Nominatim met accept-language=nl). */
 fun MeteoRegions.guessCountry(label: String?): MeteoCountry? =
-    label?.substringAfterLast(',')?.trim()?.let { last -> countries.firstOrNull { it.name.equals(last, ignoreCase = true) } }
+    label?.substringAfterLast(',')?.trim()?.let { last -> countries.firstOrNull { it.matches(last) } }
 
 /**
  * Land en daarna waarschuwingsregio kiezen, uit de meegeleverde lijst (spec weather-info "Waarschuwingsregio"),
@@ -38,22 +39,22 @@ fun WarningRegionDialog(regions: MeteoRegions, initialCountry: MeteoCountry?, on
     val c = country
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (c == null) "Land voor weerswaarschuwingen" else "Waarschuwingsregio in ${c.name}") },
+        title = { Text(if (c == null) tr("Land voor weerswaarschuwingen") else tr("Waarschuwingsregio in %s", c.displayName)) },
         text = {
             Column {
                 if (c != null && c.regions.isEmpty()) {
-                    Text("MeteoAlarm geeft in ${c.name} bij elke waarschuwing het gebied mee. De app koppelt waarschuwingen daarom op de locatie van de gemeenschap; een regio kiezen is niet nodig.")
+                    Text(tr("MeteoAlarm geeft in %s bij elke waarschuwing het gebied mee. De app koppelt waarschuwingen daarom op de locatie van de gemeenschap; een regio kiezen is niet nodig.", c.displayName))
                 } else {
-                    OutlinedTextField(query, { query = it }, label = { Text("Zoeken") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(query, { query = it }, label = { Text(tr("Zoeken")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     val q = query.trim().lowercase()
                     LazyColumn(Modifier.heightIn(max = 360.dp)) {
                         if (c == null) {
-                            items(regions.countries.filter { q.isEmpty() || it.name.lowercase().contains(q) }, key = { it.iso }) { co ->
-                                PickRow(co.name) { country = co; query = "" }
+                            items(regions.countries.filter { q.isEmpty() || it.displayName.lowercase().contains(q) }.sortedBy { it.displayName }, key = { it.iso }) { co ->
+                                PickRow(co.displayName) { country = co; query = "" }
                             }
                             item {
                                 HorizontalDivider()
-                                PickRow("Land buiten MeteoAlarm (Europa)") { onPick(CommunitySettings(MeteoRegions.NO_COVERAGE, null, null)) }
+                                PickRow(tr("Land buiten MeteoAlarm (Europa)")) { onPick(CommunitySettings(MeteoRegions.NO_COVERAGE, null, null)) }
                             }
                         } else {
                             items(c.regions.filter { q.isEmpty() || it.name.lowercase().contains(q) }, key = { it.code }) { r ->
@@ -65,11 +66,11 @@ fun WarningRegionDialog(regions: MeteoRegions, initialCountry: MeteoCountry?, on
             }
         },
         confirmButton = {
-            if (c != null && c.regions.isEmpty()) TextButton(onClick = { onPick(CommunitySettings(c.feed, null, null)) }) { Text("Kiezen") }
+            if (c != null && c.regions.isEmpty()) TextButton(onClick = { onPick(CommunitySettings(c.feed, null, null)) }) { Text(tr("Kiezen")) }
         },
         dismissButton = {
-            if (c != null) TextButton(onClick = { country = null; query = "" }) { Text("Ander land") }
-            else TextButton(onClick = onDismiss) { Text("Annuleren") }
+            if (c != null) TextButton(onClick = { country = null; query = "" }) { Text(tr("Ander land")) }
+            else TextButton(onClick = onDismiss) { Text(tr("Annuleren")) }
         },
     )
 }
@@ -81,10 +82,10 @@ private fun PickRow(text: String, onClick: () -> Unit) {
 
 /** Korte omschrijving van een gekozen instelling, bijv. "Utrecht (Nederland)". */
 fun MeteoRegions.describe(s: CommunitySettings): String = when (s.meteoAlarmCountry) {
-    null -> "Niet gekozen"
-    MeteoRegions.NO_COVERAGE -> "Buiten MeteoAlarm, geen waarschuwingen"
+    null -> tr("Niet gekozen")
+    MeteoRegions.NO_COVERAGE -> tr("Buiten MeteoAlarm, geen waarschuwingen")
     else -> {
-        val country = country(s.meteoAlarmCountry)?.name ?: s.meteoAlarmCountry!!
-        s.meteoAlarmRegionName?.let { "$it ($country)" } ?: "$country, op de locatie van de gemeenschap"
+        val country = country(s.meteoAlarmCountry)?.displayName ?: s.meteoAlarmCountry!!
+        s.meteoAlarmRegionName?.let { "$it ($country)" } ?: tr("%s, op de locatie van de gemeenschap", country)
     }
 }

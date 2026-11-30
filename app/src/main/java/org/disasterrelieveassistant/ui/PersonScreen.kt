@@ -48,6 +48,7 @@ import org.disasterrelieveassistant.core.event.PersonDetailsSet
 import org.disasterrelieveassistant.core.event.PersonMerged
 import org.disasterrelieveassistant.core.event.PersonRemoved
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Persoonsscherm (spec people): contact, gezondheid, verblijf en behoeften;
@@ -61,11 +62,11 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
     if (p == null) {
         val into = state.mergedPeople[personId]?.let { state.people[it] }
         Column(Modifier.padding(bottom = 16.dp)) {
-            SubScreenBar("Persoon", nav::back)
-            if (into == null) Hint("Deze persoon staat niet (meer) in de app.", Modifier.padding(16.dp))
+            SubScreenBar(tr("Persoon"), nav::back)
+            if (into == null) Hint(tr("Deze persoon staat niet (meer) in de app."), Modifier.padding(16.dp))
             else Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Notice("Deze persoon was dubbel ingevoerd en is samengevoegd met ${into.name}. Status en hulpvragen staan daar.")
-                OutlinedButton(onClick = { nav.replace(Screen.PersonDetail(into.id)) }, modifier = Modifier.fillMaxWidth()) { Text("Naar ${into.name}") }
+                Notice(tr("Deze persoon was dubbel ingevoerd en is samengevoegd met %s. Status en hulpvragen staan daar.", into.name))
+                OutlinedButton(onClick = { nav.replace(Screen.PersonDetail(into.id)) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Naar %s", into.name)) }
             }
         }
         return
@@ -86,55 +87,55 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SeverityLine(p.severity, p.openNeeds)
                     Text(p.name, style = MaterialTheme.typography.headlineSmall)
-                    Text(p.groupLabel + (p.linkedMember?.let { " · hulpverlener ${state.memberName(it)}" } ?: ""))
+                    Text(p.groupLabel + (p.linkedMember?.let { tr(" · hulpverlener %s", state.memberName(it)) } ?: ""))
                     if (p.address != null) Text(
                         p.address!!.label, color = MaterialTheme.colorScheme.primary,
                         // Minstens 48dp hoog aantikbaar (spec app-usability "Aanraakdoelen").
                         modifier = Modifier.heightIn(min = 48.dp).clickable { nav.go(Screen.AddressDetail(p.address!!.key)) }
                             .wrapContentHeight(Alignment.CenterVertically),
-                    ) else Hint("Geen woonadres")
-                    Text("Laatste contact: " + contactText(state, p))
+                    ) else Hint(tr("Geen woonadres"))
+                    Text(tr("Laatste contact: ") + contactText(state, p))
                 }
             }
             // Bij jezelf geen "Contact gehad": je eigen statusmelding telt al als contact. De nummering schuift mee.
             val self = p.linkedMember == me
             var step = 0
             if (!self) {
-                StepTitle(++step, "Contact")
+                StepTitle(++step, tr("Contact"))
                 // Eén knop: hoe het contact was (gezien of gebeld) maakt niet uit. Legt SEEN vast; het eventtype blijft.
                 OutlinedButton(onClick = {
-                    feedback.pending("✓ Contact vastgelegd voor ${p.givenName.ifBlank { p.name }}", listOf(PersonContact(p.id, ContactKind.SEEN)))
-                }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Contact gehad") }
+                    feedback.pending(tr("✓ Contact vastgelegd voor %s", p.givenName.ifBlank { p.name }), listOf(PersonContact(p.id, ContactKind.SEEN)))
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Contact gehad")) }
             }
 
-            StepTitle(++step, "Gezondheid en verblijf")
+            StepTitle(++step, tr("Gezondheid en verblijf"))
             PersonStatusEditor(repo, state, p)
 
-            StepTitle(++step, "Hulpvragen")
+            StepTitle(++step, tr("Hulpvragen"))
             NeedsList(repo, state, p, nav)
-            OutlinedButton(onClick = { dialog = "need" }, modifier = Modifier.fillMaxWidth()) { Text("Hulp vragen") }
+            OutlinedButton(onClick = { dialog = "need" }, modifier = Modifier.fillMaxWidth()) { Text(tr("Hulp vragen")) }
 
             // Toelaten vanaf de persoon zelf; "Wie is dit?" staat dan al goed (spec community-identity).
             if (p.linkedMember == null) {
                 VSpace(8.dp)
                 OutlinedButton(onClick = { nav.go(Screen.Admit(p.id)) }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.PersonAdd, null); Text("  Deze persoon helpt mee: toelaten tot de app")
+                    Icon(Icons.Default.PersonAdd, null); Text(tr("  Deze persoon helpt mee: toelaten tot de app"))
                 }
             }
 
             VSpace(8.dp)
             HorizontalDivider()
-            Collapsible("Gegevens en woonadres", more == "details", { toggle("details") }) {
+            Collapsible(tr("Gegevens en woonadres"), more == "details", { toggle("details") }) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { dialog = "details" }) { Text("Naam en groep wijzigen") }
-                    OutlinedButton(onClick = { dialog = "address" }) { Text(if (p.address == null) "Woonadres kiezen" else "Woonadres wijzigen") }
-                    if (p.address != null) TextButton(onClick = { repo.emit(PersonAddressSet(p.id, null)) }) { Text("Geen woonadres") }
+                    OutlinedButton(onClick = { dialog = "details" }) { Text(tr("Naam en groep wijzigen")) }
+                    OutlinedButton(onClick = { dialog = "address" }) { Text(if (p.address == null) tr("Woonadres kiezen") else tr("Woonadres wijzigen")) }
+                    if (p.address != null) TextButton(onClick = { repo.emit(PersonAddressSet(p.id, null)) }) { Text(tr("Geen woonadres")) }
                     LinkSection(repo, state, p, me, isAdmin)
-                    if (isAdmin) OutlinedButton(onClick = { dialog = "merge" }) { Text("Dubbel? Samenvoegen met…") }
-                    if (isAdmin) TextButton(onClick = { dialog = "remove" }) { Text("Persoon verwijderen", color = MaterialTheme.colorScheme.error) }
+                    if (isAdmin) OutlinedButton(onClick = { dialog = "merge" }) { Text(tr("Dubbel? Samenvoegen met…")) }
+                    if (isAdmin) TextButton(onClick = { dialog = "remove" }) { Text(tr("Persoon verwijderen"), color = MaterialTheme.colorScheme.error) }
                 }
             }
-            Collapsible("Geschiedenis (${p.history.size})", more == "history", { toggle("history") }) {
+            Collapsible(tr("Geschiedenis (%s)", p.history.size), more == "history", { toggle("history") }) {
                 p.history.asReversed().forEach { e ->
                     Column(Modifier.padding(vertical = 4.dp)) {
                         Text(e.text)
@@ -150,7 +151,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
     mergeWith?.let { other ->
         MergeDialog(p, other, onDismiss = { mergeWith = null }) { from, into ->
             mergeWith = null
-            feedback.pending("✓ ${from.name} samengevoegd met ${into.name}", listOf(PersonMerged(from.id, into.id)))
+            feedback.pending(tr("✓ %s samengevoegd met %s", from.name, into.name), listOf(PersonMerged(from.id, into.id)))
             if (from.id == p.id) nav.replace(Screen.PersonDetail(into.id))
         }
     }
@@ -161,26 +162,26 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
             // Kwetsbaarheden zijn uit de app verdwenen maar blijven ongewijzigd in het event (design D2).
             repo.emit(PersonDetailsSet(p.id, given, family, group, p.vulnerabilities)); dialog = null
         }
-        "address" -> AddressPickerDialog(repo, state, "Woonadres", onDismiss = { dialog = null }) { ref, _ ->
+        "address" -> AddressPickerDialog(repo, state, tr("Woonadres"), onDismiss = { dialog = null }) { ref, _ ->
             if (ref != null) repo.emit(PersonAddressSet(p.id, ref)); dialog = null
         }
         "merge" -> PersonPickerDialog(
-            state, "${p.name} samenvoegen met", exclude = p.id, likely = { similarPerson(p, it) },
+            state, tr("%s samenvoegen met", p.name), exclude = p.id, likely = { similarPerson(p, it) },
             onDismiss = { dialog = null },
         ) { other -> mergeWith = other; dialog = null }
         "remove" -> AlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text("${p.name} verwijderen?") },
+            title = { Text(tr("%s verwijderen?", p.name)) },
             text = {
                 val open = p.openNeeds
                 Text(
-                    (if (open.isEmpty()) "Status en geschiedenis van deze persoon verdwijnen."
-                    else "Deze hulpvragen vervallen: " + open.joinToString("; ") { "${Labels.need(it.category).lowercase()}: ${it.text}" } + ".") +
-                        "\n\nDubbel ingevoerd? Gebruik dan \"Samenvoegen met…\": dan blijven status en hulpvragen bewaard.",
+                    (if (open.isEmpty()) tr("Status en geschiedenis van deze persoon verdwijnen.")
+                    else tr("Deze hulpvragen vervallen: ") + open.joinToString("; ") { "${Labels.need(it.category).lowercase()}: ${it.text}" } + ".") +
+                        tr("\n\nDubbel ingevoerd? Gebruik dan \"Samenvoegen met…\": dan blijven status en hulpvragen bewaard."),
                 )
             },
-            confirmButton = { TextButton(onClick = { repo.emit(PersonRemoved(p.id)); dialog = null; nav.back() }) { Text("Verwijderen") } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text("Annuleren") } },
+            confirmButton = { TextButton(onClick = { repo.emit(PersonRemoved(p.id)); dialog = null; nav.back() }) { Text(tr("Verwijderen")) } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(tr("Annuleren")) } },
         )
     }
 }
@@ -196,10 +197,10 @@ private fun MergeDialog(a: Person, b: Person, onDismiss: () -> Unit, onMerge: (f
     val from = if (keepA) b else a
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Samenvoegen") },
+        title = { Text(tr("Samenvoegen")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Wie blijft er over?", fontWeight = FontWeight.Bold)
+                Text(tr("Wie blijft er over?"), fontWeight = FontWeight.Bold)
                 listOf(a, b).forEach { p ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { keepA = p === a },
@@ -208,21 +209,21 @@ private fun MergeDialog(a: Person, b: Person, onDismiss: () -> Unit, onMerge: (f
                         RadioButton(selected = into === p, onClick = { keepA = p === a })
                         Column {
                             Text(p.name)
-                            Hint(p.address?.label ?: "Geen woonadres")
+                            Hint(p.address?.label ?: tr("Geen woonadres"))
                         }
                     }
                 }
                 Text(
-                    "Van ${from.name} gaan naar ${into.name}: de nieuwste status, " +
-                        (if (from.openNeeds.isEmpty()) "" else "${from.openNeeds.size} hulpvraag/-vragen, ") +
-                        "de geschiedenis" + (if (from.linkedMember != null) ", de koppeling met de hulpverlener" else "") +
-                        (if (into.address == null && from.address != null) " en het woonadres" else "") +
-                        ". Naam en adres van ${into.name} blijven. ${from.name} verdwijnt uit de lijst.",
+                    tr("Van %s gaan naar %s: de nieuwste status, ", from.name, into.name) +
+                        (if (from.openNeeds.isEmpty()) "" else tr("%s hulpvraag/-vragen, ", from.openNeeds.size)) +
+                        tr("de geschiedenis") + (if (from.linkedMember != null) tr(", de koppeling met de hulpverlener") else "") +
+                        (if (into.address == null && from.address != null) tr(" en het woonadres") else "") +
+                        tr(". Naam en adres van %s blijven. %s verdwijnt uit de lijst.", into.name, from.name),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onMerge(from, into) }) { Text("Samenvoegen") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuleren") } },
+        confirmButton = { TextButton(onClick = { onMerge(from, into) }) { Text(tr("Samenvoegen")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuleren")) } },
     )
 }
 
@@ -237,7 +238,7 @@ private fun similarPerson(a: Person, b: Person): Boolean {
 fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.CommunityState, p: Person, nav: Nav) {
     var removing by remember { mutableStateOf<Need?>(null) }
     val feedback = LocalFeedback.current
-    if (p.needs.isEmpty()) Hint("Geen hulpvragen.")
+    if (p.needs.isEmpty()) Hint(tr("Geen hulpvragen."))
     p.needs.sortedByDescending { it.open }.forEach { n ->
         val t = state.tasks[n.taskId]
         Card(Modifier.fillMaxWidth().clickable(enabled = t != null) { nav.go(Screen.TaskDetail(n.taskId)) }) {
@@ -245,11 +246,11 @@ fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.
                 Column(Modifier.weight(1f).padding(10.dp)) {
                     Text("${Labels.need(n.category)}: ${n.text}", fontWeight = if (n.open) FontWeight.Bold else FontWeight.Normal)
                     Hint(
-                        (t?.let { Labels.taskStatus(it.status) } ?: "Vervallen") +
+                        (t?.let { Labels.taskStatus(it.status) } ?: tr("Vervallen")) +
                             (t?.helpers?.takeIf { it.isNotEmpty() && t.status != TaskStatus.DONE }?.let { " · " + it.joinToString { m -> state.memberName(m) } } ?: ""),
                     )
                 }
-                IconButton(onClick = { removing = n }) { Icon(Icons.Default.Close, "Hulpvraag verwijderen") }
+                IconButton(onClick = { removing = n }) { Icon(Icons.Default.Close, tr("Hulpvraag verwijderen")) }
             }
         }
     }
@@ -257,18 +258,18 @@ fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.
         val t = state.tasks[n.taskId]
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("Hulpvraag verwijderen?") },
+            title = { Text(tr("Hulpvraag verwijderen?")) },
             text = {
                 Text(
-                    "\"${Labels.need(n.category)}: ${n.text}\" vervalt, bijvoorbeeld omdat de situatie veranderd is." +
-                        if (t != null && t.status != TaskStatus.DONE) " De bijbehorende taak wordt ook verwijderd" +
-                            (if (t.helpers.isNotEmpty()) " (nu opgepakt door ${t.helpers.joinToString { state.memberName(it) }})." else ".") else "",
+                    tr("\"%s: %s\" vervalt, bijvoorbeeld omdat de situatie veranderd is.", Labels.need(n.category), n.text) +
+                        if (t != null && t.status != TaskStatus.DONE) tr(" De bijbehorende taak wordt ook verwijderd") +
+                            (if (t.helpers.isNotEmpty()) tr(" (nu opgepakt door %s).", t.helpers.joinToString { state.memberName(it) }) else ".") else "",
                 )
             },
             confirmButton = {
-                TextButton(onClick = { feedback.pending("✓ Hulpvraag verwijderd", listOf(NeedRemoved(n.id))); removing = null }) { Text("Verwijderen") }
+                TextButton(onClick = { feedback.pending(tr("✓ Hulpvraag verwijderd"), listOf(NeedRemoved(n.id))); removing = null }) { Text(tr("Verwijderen")) }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Annuleren") } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(tr("Annuleren")) } },
         )
     }
 }
@@ -278,12 +279,12 @@ fun NeedsList(repo: Repository, state: org.disasterrelieveassistant.core.domain.
 private fun LinkSection(repo: Repository, state: org.disasterrelieveassistant.core.domain.CommunityState, p: Person, me: String, isAdmin: Boolean) {
     val linked = p.linkedMember
     when {
-        linked == me -> TextButton(onClick = { repo.emit(MemberPersonLinked(me, null)) }) { Text("Dit ben ik niet") }
+        linked == me -> TextButton(onClick = { repo.emit(MemberPersonLinked(me, null)) }) { Text(tr("Dit ben ik niet")) }
         linked != null -> {
-            Hint("Gekoppeld aan hulpverlener ${state.memberName(linked)}.")
-            if (isAdmin) TextButton(onClick = { repo.emit(MemberPersonLinked(linked, null)) }) { Text("Dit is iemand anders") }
+            Hint(tr("Gekoppeld aan hulpverlener %s.", state.memberName(linked)))
+            if (isAdmin) TextButton(onClick = { repo.emit(MemberPersonLinked(linked, null)) }) { Text(tr("Dit is iemand anders")) }
         }
-        else -> OutlinedButton(onClick = { repo.emit(MemberPersonLinked(me, p.id)) }) { Text("Dit ben ik") }
+        else -> OutlinedButton(onClick = { repo.emit(MemberPersonLinked(me, p.id)) }) { Text(tr("Dit ben ik")) }
     }
 }
 
@@ -294,20 +295,20 @@ private fun DetailsDialog(p: Person, onDismiss: () -> Unit, onOk: (String, Strin
     var group by remember { mutableStateOf(if (p.group == Person.NO_GROUP) "" else p.group.toString()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Gegevens") },
+        title = { Text(tr("Gegevens")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(given, { given = it }, label = { Text("Voornaam") }, singleLine = true)
-                OutlinedTextField(family, { family = it }, label = { Text("Familienaam") }, singleLine = true)
-                OutlinedTextField(group, { group = it.filter(Char::isDigit).take(3) }, label = { Text("Groep (leeg = geen groep)") }, singleLine = true)
+                OutlinedTextField(given, { given = it }, label = { Text(tr("Voornaam")) }, singleLine = true)
+                OutlinedTextField(family, { family = it }, label = { Text(tr("Familienaam")) }, singleLine = true)
+                OutlinedTextField(group, { group = it.filter(Char::isDigit).take(3) }, label = { Text(tr("Groep (leeg = geen groep)")) }, singleLine = true)
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { onOk(given.trim(), family.trim(), group.toIntOrNull() ?: Person.NO_GROUP) },
                 enabled = given.isNotBlank() || family.isNotBlank(),
-            ) { Text("Opslaan") }
+            ) { Text(tr("Opslaan")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuleren") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuleren")) } },
     )
 }

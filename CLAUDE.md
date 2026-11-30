@@ -19,7 +19,7 @@ De functionele en technische afspraken staan in OpenSpec: `openspec/changes/add-
 - Licentie: **GPL-3.0-or-later** (`LICENSE`).
 - Geen server/VPS. Internet wordt alleen gebruikt om kaartpakketten (Protomaps + Overpass) en weer (Open-Meteo, MeteoAlarm)
   op te halen, altijd zonder API-key.
-- Taal van UI en OpenSpec-artifacts: Nederlands.
+- Taal van OpenSpec-artifacts en code-commentaar: Nederlands. De UI is Nederlands én Engels (zie "Vertaling").
 
 ## Bouwen
 
@@ -83,6 +83,18 @@ DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uits
   er internet is en meldt statusverzoeken/toewijzingen en weerswaarschuwingen.
 - UI: Compose, simpele back stack in `ui/Nav.kt`; geen ViewModels, schermen lezen `Repository` direct.
 
+## Vertaling
+
+- Elke UI-tekst gaat door `tr("Nederlandse tekst")` (`core/i18n/I18n.kt`); de Nederlandse tekst is de sleutel. Met
+  argumenten is hij een opmaakpatroon: `tr("Al %s uur geen nieuws", uren)` (nooit `$naam` in de tekst), meervoud met
+  `trn(n, "%d taak", "%d taken")`. Engels staat in `core/i18n/En.kt`; `I18nTest` faalt bij een ontbrekende of
+  overbodige vertaling of afwijkende `%`-velden. Een Nederlandse tekst wijzigen = ook de sleutel in `En.kt` aanpassen.
+- Taal: Instellingen › Taal (`Settings.language`: zoals telefoon / Nederlands / English). Zoals telefoon = Nederlands als
+  de telefoon Nederlands is, anders Engels. De taal wordt bij het starten gekozen (`App`); wisselen herstart de app
+  (`util/restartApp`), dus vooraf berekende teksten (projectie, uitleg, `MarkerKinds`) mogen gewoon `tr()` gebruiken.
+- De kaartstijl is gegenereerd met Nederlandse labels; `MapPackages.styleJson` wisselt `name:nl` voor `name:en`.
+- Teksten die in events terechtkomen (titels, berichten) blijven in de taal van wie ze schreef.
+
 ## Woorden in de UI
 
 Eén woord per begrip (goedgekeurde woordenlijst, change `ux-stress-simplification` D12). Eventnamen en enumwaarden
@@ -109,6 +121,10 @@ blijven ongewijzigd (bijv. `Role.ADMIN`), alleen de labels volgen deze lijst.
 | markering plaatsen | iets op de kaart zetten |
 | hulpverlener toelaten, intrekken | iemand toelaten, toegang afnemen |
 | ontkoppelen | dit is iemand anders / dit ben ik niet |
+
+Engels volgt dezelfde lijn: community, coordinator, helper, task, help request, "Sharing with others on/off",
+"Data sharing", offline map(s), address list, To review / Waiting for someone / In progress / Done,
+"I'll do this" / "I can't make it" / "Done", "Check status".
 
 ## Emulator-tips
 

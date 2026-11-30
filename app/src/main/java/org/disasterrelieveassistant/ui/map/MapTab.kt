@@ -135,6 +135,7 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import org.disasterrelieveassistant.core.i18n.tr
 
 private const val SRC_ADDRESSES = "dra-addresses"
 private const val SRC_MARKERS = "dra-markers"
@@ -223,7 +224,7 @@ fun MapTab(repo: Repository, nav: Nav) {
         Column(Modifier.fillMaxWidth().padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
-                    search, { search = it }, singleLine = true, placeholder = { Text("Adres of naam zoeken") },
+                    search, { search = it }, singleLine = true, placeholder = { Text(tr("Adres of naam zoeken")) },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     modifier = Modifier.weight(1f).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
                 )
@@ -233,7 +234,7 @@ fun MapTab(repo: Repository, nav: Nav) {
                     modifier = Modifier.padding(start = 6.dp).size(48.dp),
                     containerColor = if (filter.active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                 ) {
-                    Icon(if (filter.active) Icons.Default.FilterAlt else Icons.Outlined.FilterAlt, "Filters")
+                    Icon(if (filter.active) Icons.Default.FilterAlt else Icons.Outlined.FilterAlt, tr("Filters"))
                 }
             }
             if (results.isNotEmpty() || peopleHits.isNotEmpty()) {
@@ -242,9 +243,9 @@ fun MapTab(repo: Repository, nav: Nav) {
                         items(peopleHits, key = { "p" + it.id }) { p ->
                             val loc = p.linkedMember?.let { m -> locations.firstOrNull { it.member == m } }
                             val where = when {
-                                loc != null -> "hulpverlener, positie ${ago(loc.time)}"
+                                loc != null -> tr("hulpverlener, positie %s", ago(loc.time))
                                 p.address != null -> p.address!!.label
-                                else -> "geen woonadres"
+                                else -> tr("geen woonadres")
                             }
                             Row(
                                 Modifier.fillMaxWidth().clickable(enabled = loc != null || p.address != null) { pickPerson(p) }.padding(12.dp),
@@ -266,7 +267,7 @@ fun MapTab(repo: Repository, nav: Nav) {
                     }
                 }
             } else if (search.length >= 2) {
-                Card { Text(if (state.activeMapPackages.any { it.event.addresses != null }) "Geen adres of persoon gevonden" else "Niemand gevonden. Voor adressen: download een offline kaart", Modifier.padding(12.dp)) }
+                Card { Text(if (state.activeMapPackages.any { it.event.addresses != null }) tr("Geen adres of persoon gevonden") else tr("Niemand gevonden. Voor adressen: download een offline kaart"), Modifier.padding(12.dp)) }
             }
             if (showFilters) Card(Modifier.padding(top = 4.dp)) { PeopleFilterPanel(state) }
             ContactImportHolder.pinFor?.let { row ->
@@ -274,15 +275,15 @@ fun MapTab(repo: Repository, nav: Nav) {
                 Card(Modifier.padding(top = 4.dp)) {
                     Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Houd de kaart lang ingedrukt op de woning van ${row.entry.givenName} ${row.entry.familyName}".trim(),
+                            tr("Houd de kaart lang ingedrukt op de woning van %s %s", row.entry.givenName, row.entry.familyName).trim(),
                             Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                         )
-                        TextButton(onClick = { ContactImportHolder.pinFor = null; nav.back() }) { Text("Annuleren") }
+                        TextButton(onClick = { ContactImportHolder.pinFor = null; nav.back() }) { Text(tr("Annuleren")) }
                     }
                 }
             }
             if (state.activeMapPackages.isEmpty()) {
-                Notice("Nog geen kaart. Download hem via Meer → Offline kaarten, of houd je telefoon bij iemand die hem heeft.", NoticeKind.WARNING, Modifier.padding(top = 4.dp))
+                Notice(tr("Nog geen kaart. Download hem via Meer → Offline kaarten, of houd je telefoon bij iemand die hem heeft."), NoticeKind.WARNING, Modifier.padding(top = 4.dp))
             }
         }
         bubble?.let { id ->
@@ -291,7 +292,7 @@ fun MapTab(repo: Repository, nav: Nav) {
             if (r == null || pt == null) return@let
             MemberBubble(
                 name = state.memberName(id) + if (id == repo.me) " (jij)" else "",
-                text = (if (r.paused) "Locatie delen gepauzeerd · " else "") + "positie ${ago(r.time, clockTick)} bijgewerkt",
+                text = (if (r.paused) tr("Locatie delen gepauzeerd · ") else "") + tr("positie %s bijgewerkt", ago(r.time, clockTick)),
                 modifier = Modifier.layout { measurable, constraints ->
                     val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                     layout(constraints.maxWidth, constraints.maxHeight) {
@@ -307,8 +308,8 @@ fun MapTab(repo: Repository, nav: Nav) {
         }
         Column(Modifier.align(Alignment.BottomEnd).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Legenda: wat de symbolen en kleuren betekenen (spec app-usability "Betekenis niet alleen in kleur").
-            SmallFloatingActionButton(onClick = { legend = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Filled.HelpOutline, "Legenda") }
-            SmallFloatingActionButton(onClick = { ctl.centerOnMe() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.MyLocation, "Mijn locatie") }
+            SmallFloatingActionButton(onClick = { legend = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Filled.HelpOutline, tr("Legenda")) }
+            SmallFloatingActionButton(onClick = { ctl.centerOnMe() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.MyLocation, tr("Mijn locatie")) }
             MapWeatherButton(state, now, weatherOpen) { weatherOpen = !weatherOpen }
         }
     }
@@ -320,11 +321,11 @@ fun MapTab(repo: Repository, nav: Nav) {
         var label by remember(ll) { mutableStateOf(pinFor.entry.homeAddress ?: AddressIndex.nearestLabel(repo, ll.latitude, ll.longitude) ?: "") }
         AlertDialog(
             onDismissRequest = { longPress = null },
-            title = { Text("Adres van ${pinFor.entry.givenName} ${pinFor.entry.familyName}".trim()) },
+            title = { Text(tr("Adres van %s %s", pinFor.entry.givenName, pinFor.entry.familyName).trim()) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    AddressIndex.nearestLabel(repo, ll.latitude, ll.longitude)?.let { Text("In de buurt: $it", style = MaterialTheme.typography.bodySmall) }
-                    OutlinedTextField(label, { label = it }, label = { Text("Adres of naam van de plek") }, singleLine = true)
+                    AddressIndex.nearestLabel(repo, ll.latitude, ll.longitude)?.let { Text(tr("In de buurt: %s", it), style = MaterialTheme.typography.bodySmall) }
+                    OutlinedTextField(label, { label = it }, label = { Text(tr("Adres of naam van de plek")) }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -333,25 +334,25 @@ fun MapTab(repo: Repository, nav: Nav) {
                     ContactImportHolder.pinFor = null
                     longPress = null
                     nav.back()
-                }) { Text("Hier woont het") }
+                }) { Text(tr("Hier woont het")) }
             },
-            dismissButton = { TextButton(onClick = { longPress = null }) { Text("Annuleren") } },
+            dismissButton = { TextButton(onClick = { longPress = null }) { Text(tr("Annuleren")) } },
         )
     } else longPress?.let { ll ->
         val isAdmin = repo.me?.let { state.isAdmin(it) } == true
         AlertDialog(
             onDismissRequest = { longPress = null },
-            title = { Text("Op deze plek") },
+            title = { Text(tr("Op deze plek")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     AddressIndex.nearestLabel(repo, ll.latitude, ll.longitude)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    TextButton(onClick = { longPress = null; nav.go(Screen.PersonNew(ll.latitude, ll.longitude)) }) { Text("Persoon toevoegen") }
-                    TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude)) }) { Text("Iets op de kaart zetten") }
-                    TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude, photo = true)) }) { Text("Foto pinnen") }
-                    if (isAdmin) TextButton(onClick = { longPress = null; nav.go(Screen.TaskNew(ll.latitude, ll.longitude)) }) { Text("Taak op deze plek") }
+                    TextButton(onClick = { longPress = null; nav.go(Screen.PersonNew(ll.latitude, ll.longitude)) }) { Text(tr("Persoon toevoegen")) }
+                    TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude)) }) { Text(tr("Iets op de kaart zetten")) }
+                    TextButton(onClick = { longPress = null; nav.go(Screen.MarkerNew(ll.latitude, ll.longitude, photo = true)) }) { Text(tr("Foto pinnen")) }
+                    if (isAdmin) TextButton(onClick = { longPress = null; nav.go(Screen.TaskNew(ll.latitude, ll.longitude)) }) { Text(tr("Taak op deze plek")) }
                 }
             },
-            confirmButton = { TextButton(onClick = { longPress = null }) { Text("Sluiten") } },
+            confirmButton = { TextButton(onClick = { longPress = null }) { Text(tr("Sluiten")) } },
         )
     }
 }
@@ -532,7 +533,7 @@ private class MapController(private val context: Context, private val repo: Repo
             ensureImage(s, "hq") { hqIcon() }
             Feature.fromGeometry(Point.fromLngLat(h.lon, h.lat)).apply {
                 addStringProperty("kind", "hq"); addStringProperty("id", "hq")
-                addStringProperty("icon", "hq"); addStringProperty("name", h.name.ifBlank { "Hoofdkwartier" })
+                addStringProperty("icon", "hq"); addStringProperty("name", h.name.ifBlank { tr("Hoofdkwartier") })
             }
         }
         ensureImage(s, "task") { taskIcon() }
@@ -551,7 +552,7 @@ private class MapController(private val context: Context, private val repo: Repo
                 addStringProperty("color", if (stale) "#9E9E9E" else if (r.member == repo.me) "#1565C0" else "#2E7D32")
                 addNumberProperty("opacity", if (stale) 0.55 else 1.0)
                 addStringProperty("textColor", if (dark) { if (stale) "#BDBDBD" else "#A5D6A7" } else { if (stale) "#757575" else "#1B5E20" })
-                addStringProperty("label", when { r.paused -> "$name · gepauzeerd"; stale -> "$name · ${ageShort(now - r.time)}"; else -> name })
+                addStringProperty("label", when { r.paused -> tr("%s · gepauzeerd", name); stale -> "$name · ${ageShort(now - r.time)}"; else -> name })
             }
         }
         // Laadt er intussen een nieuwere stijl, dan is deze ongeldig; die nieuwe stijl werkt zichzelf bij na het laden.
@@ -570,7 +571,7 @@ private class MapController(private val context: Context, private val repo: Repo
 
     private fun ageShort(ms: Long): String {
         val min = ms / 60_000
-        return if (min < 60) "$min min" else "${min / 60} u ${min % 60} min"
+        return if (min < 60) tr("%s min", min) else tr("%s u %s min", min / 60, min % 60)
     }
 
     private fun onClick(m: MapLibreMap, ll: LatLng): Boolean {

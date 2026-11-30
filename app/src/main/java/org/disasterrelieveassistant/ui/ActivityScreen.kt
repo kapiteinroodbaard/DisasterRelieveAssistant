@@ -33,12 +33,13 @@ import org.disasterrelieveassistant.core.domain.Activity
 import org.disasterrelieveassistant.core.domain.ActivityCategory
 import org.disasterrelieveassistant.core.domain.CommunityState
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.core.i18n.tr
 
 private fun categoryLabel(c: ActivityCategory) = when (c) {
-    ActivityCategory.TASK -> "Taken"
-    ActivityCategory.MAP -> "Kaart"
-    ActivityCategory.PEOPLE -> "Mensen"
-    ActivityCategory.MEMBERS -> "Gemeenschap"
+    ActivityCategory.TASK -> tr("Taken")
+    ActivityCategory.MAP -> tr("Kaart")
+    ActivityCategory.PEOPLE -> tr("Mensen")
+    ActivityCategory.MEMBERS -> tr("Gemeenschap")
 }
 
 /**
@@ -58,7 +59,7 @@ fun ActivityLog(repo: Repository, nav: Nav, state: CommunityState, me: String) {
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(filter == null, { filter = null }, { Text("Alles") })
+            FilterChip(filter == null, { filter = null }, { Text(tr("Alles")) })
             ActivityCategory.entries.forEach { c -> FilterChip(filter == c, { filter = if (filter == c) null else c }, { Text(categoryLabel(c)) }) }
         }
         LazyColumn(Modifier.fillMaxSize()) {
@@ -66,7 +67,7 @@ fun ActivityLog(repo: Repository, nav: Nav, state: CommunityState, me: String) {
                 ActivityRow(state, a, isNew = a.at.wall > seenAtOpen && a.author != me) { target(state, a)?.let(nav::go) }
                 HorizontalDivider()
             }
-            if (list.isEmpty()) item { Hint("Nog niets gebeurd.", Modifier.padding(16.dp)) }
+            if (list.isEmpty()) item { Hint(tr("Nog niets gebeurd."), Modifier.padding(16.dp)) }
         }
     }
 }
@@ -92,7 +93,7 @@ private fun ActivityRow(state: CommunityState, a: Activity, isNew: Boolean, onCl
                 maxLines = 4,
             )
         },
-        supportingContent = { Text("${ago(a.at.wall)} · ${categoryLabel(a.category)}" + if (isNew) " · nieuw" else "") },
+        supportingContent = { Text("${ago(a.at.wall)} · ${categoryLabel(a.category)}" + if (isNew) tr(" · nieuw") else "") },
         colors = ListItemDefaults.colors(containerColor = highlight),
         modifier = Modifier.clickable(onClick = onClick),
     )

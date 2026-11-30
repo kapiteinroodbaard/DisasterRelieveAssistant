@@ -51,6 +51,7 @@ import org.disasterrelieveassistant.ui.rememberPhotoPicker
 import org.disasterrelieveassistant.ui.rememberSaveablePhoto
 import org.disasterrelieveassistant.ui.timeText
 import org.disasterrelieveassistant.ui.verticalScrollable
+import org.disasterrelieveassistant.core.i18n.tr
 
 /** Markering plaatsen of foto pinnen (spec map-markers). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -65,7 +66,7 @@ fun MarkerNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, photoM
     var askedOnce by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (photoMode && !askedOnce) { askedOnce = true; pick() } }
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar(if (photoMode) "Foto pinnen" else "Iets op de kaart zetten", nav::back)
+        SubScreenBar(if (photoMode) tr("Foto pinnen") else tr("Iets op de kaart zetten"), nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!photoMode) {
                 MarkerKinds.all.groupBy { it.category }.forEach { (cat, kinds) ->
@@ -80,22 +81,22 @@ fun MarkerNewScreen(repo: Repository, nav: Nav, lat: Double, lon: Double, photoM
                     }
                 }
             }
-            OutlinedTextField(name, { name = it }, label = { Text(if (photoMode) "Naam (optioneel, onder de foto)" else "Naam (onder het icoon)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(text, { text = it }, label = { Text("Toelichting") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            OutlinedTextField(name, { name = it }, label = { Text(if (photoMode) tr("Naam (optioneel, onder de foto)") else tr("Naam (onder het icoon)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(text, { text = it }, label = { Text(tr("Toelichting")) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = pick, label = { Text(if (photo == null) "+ Foto" else "Andere foto") })
+                AssistChip(onClick = pick, label = { Text(if (photo == null) tr("+ Foto") else tr("Andere foto")) })
             }
             photo?.let { BlobImage(repo, it.preview, Modifier.fillMaxWidth().height(180.dp)) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Hint("Locatie: %.5f, %.5f".format(lat, lon))
+            Hint(tr("Locatie: %.5f, %.5f").format(lat, lon))
             Button(
                 onClick = {
-                    repo.emit(MarkerAdded(newId(), kind.ifBlank { "other" }, name.trim().ifBlank { "Foto" }, text.trim(), lat, lon, photo))
+                    repo.emit(MarkerAdded(newId(), kind.ifBlank { "other" }, name.trim().ifBlank { tr("Foto") }, text.trim(), lat, lon, photo))
                     nav.back()
                 },
                 enabled = (name.isNotBlank() || photo != null) && (kind.isNotBlank() || photo != null) && (!photoMode || photo != null),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Plaatsen") }
+            ) { Text(tr("Plaatsen")) }
         }
     }
 }
@@ -105,7 +106,7 @@ fun MarkerDetailScreen(repo: Repository, nav: Nav, id: String) {
     val state by repo.state.collectAsState()
     val m = state.markers[id]
     if (m == null) {
-        Column { SubScreenBar("Markering", nav::back); Hint("Deze markering is verwijderd.", Modifier.padding(16.dp)) }
+        Column { SubScreenBar(tr("Markering"), nav::back); Hint(tr("Deze markering is verwijderd."), Modifier.padding(16.dp)) }
         return
     }
     val me = repo.me
@@ -116,25 +117,25 @@ fun MarkerDetailScreen(repo: Repository, nav: Nav, id: String) {
             LocationActions(nav, m.lat, m.lon, m.name)
         }
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            InfoRow("Type", MarkerKinds.byId(m.kind).label)
-            InfoRow("Geplaatst", "${timeText(m.at)} door ${state.memberName(m.author)}")
+            InfoRow(tr("Type"), MarkerKinds.byId(m.kind).label)
+            InfoRow(tr("Geplaatst"), tr("%s door %s", timeText(m.at), state.memberName(m.author)))
             if (m.kind in SHELTER_KINDS) {
                 val here = state.peopleAt(m.id)
-                InfoRow("Verblijven hier", "${here.size} ${if (here.size == 1) "persoon" else "personen"}")
+                InfoRow(tr("Verblijven hier"), "${here.size} ${if (here.size == 1) "persoon" else "personen"}")
                 if (here.isNotEmpty()) OutlinedButton(onClick = {
                     nav.showPeople(PeopleFilter(whereabouts = WhereaboutsKind.MARKER, markerId = m.id))
-                }) { Text("Toon wie hier verblijft") }
+                }) { Text(tr("Toon wie hier verblijft")) }
             }
             m.photo?.let { p ->
                 BlobImage(repo, p.full, Modifier.fillMaxWidth().height(260.dp).clickable { nav.go(Screen.PhotoView(p, m.name)) }, ContentScale.Crop)
-                Hint("Tik op de foto om te vergroten.")
+                Hint(tr("Tik op de foto om te vergroten."))
             }
-            SectionTitle("Toelichting")
+            SectionTitle(tr("Toelichting"))
             OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { repo.emit(MarkerTextSet(m.id, text.trim())) }, enabled = text.trim() != m.text) { Text("Opslaan") }
+                Button(onClick = { repo.emit(MarkerTextSet(m.id, text.trim())) }, enabled = text.trim() != m.text) { Text(tr("Opslaan")) }
                 if (me != null && (me == m.author || state.isAdmin(me))) {
-                    OutlinedButton(onClick = { feedback.pending("✓ Markering \"${m.name}\" verwijderd", listOf(MarkerRemoved(m.id))); nav.back() }) { Text("Verwijderen") }
+                    OutlinedButton(onClick = { feedback.pending(tr("✓ Markering \"%s\" verwijderd", m.name), listOf(MarkerRemoved(m.id))); nav.back() }) { Text(tr("Verwijderen")) }
                 }
             }
         }

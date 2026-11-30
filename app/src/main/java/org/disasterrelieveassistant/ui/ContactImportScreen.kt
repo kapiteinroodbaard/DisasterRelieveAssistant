@@ -55,6 +55,7 @@ import org.disasterrelieveassistant.data.Contacts
 import org.disasterrelieveassistant.data.ImportRow
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.map.AddressIndex
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Controlelijst van de contactimport; blijft bewaard zolang de app draait, zodat prikken op de kaart en terugkeren
@@ -155,47 +156,47 @@ fun ContactImportScreen(repo: Repository, nav: Nav) {
     val ready = chosen.filter { it.ready }
 
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Mensen importeren", nav::back) {
-            if (entries != null) TextButton(onClick = { ContactImportHolder.reset() }) { Text("Vernieuwen") }
+        SubScreenBar(tr("Mensen importeren"), nav::back) {
+            if (entries != null) TextButton(onClick = { ContactImportHolder.reset() }) { Text(tr("Vernieuwen")) }
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
-                !isAdmin -> Text("Alleen een coordinator kan mensen importeren.")
+                !isAdmin -> Text(tr("Alleen een coordinator kan mensen importeren."))
                 !hasIndex -> {
-                    Text("Importeren kan pas als er een offline kaart met adreslijst op deze telefoon staat.")
-                    Hint("De adressen van je contacten worden opgezocht in de offline adreslijst. Download een gebied via Offline kaarten, of houd je telefoon bij iemand die de kaart heeft.")
-                    Button(onClick = { nav.go(Screen.MapPackages) }) { Text("Naar Offline kaarten") }
+                    Text(tr("Importeren kan pas als er een offline kaart met adreslijst op deze telefoon staat."))
+                    Hint(tr("De adressen van je contacten worden opgezocht in de offline adreslijst. Download een gebied via Offline kaarten, of houd je telefoon bij iemand die de kaart heeft."))
+                    Button(onClick = { nav.go(Screen.MapPackages) }) { Text(tr("Naar Offline kaarten")) }
                 }
                 !permission -> {
-                    Text("De app leest per contact alleen voornaam, achternaam en het thuisadres. Telefoonnummers en andere gegevens worden niet gelezen.")
-                    Hint("Zet leden als losse personen in je contacten, met het thuisadres als \"Straat Huisnummer, Plaats\". Geïmporteerde mensen worden met alle leden gedeeld, net als met de hand ingevoerde.")
-                    Button(onClick = { request.launch(Manifest.permission.READ_CONTACTS) }) { Text("Toegang tot contacten geven") }
+                    Text(tr("De app leest per contact alleen voornaam, achternaam en het thuisadres. Telefoonnummers en andere gegevens worden niet gelezen."))
+                    Hint(tr("Zet leden als losse personen in je contacten, met het thuisadres als \"Straat Huisnummer, Plaats\". Geïmporteerde mensen worden met alle leden gedeeld, net als met de hand ingevoerde."))
+                    Button(onClick = { request.launch(Manifest.permission.READ_CONTACTS) }) { Text(tr("Toegang tot contacten geven")) }
                     if (asked) OutlinedButton(onClick = {
                         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
-                    }) { Text("App-instellingen openen") }
+                    }) { Text(tr("App-instellingen openen")) }
                 }
                 entries == null -> {
-                    Text("Contacten worden gelezen…")
+                    Text(tr("Contacten worden gelezen…"))
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
                 else -> {
-                    Text("${entries.size} contacten · ${entries.count { it.homeAddress != null }} met adres · ${selected.size} geselecteerd")
+                    Text(tr("%s contacten · %s met adres · %s geselecteerd", entries.size, entries.count { it.homeAddress != null }, selected.size))
                     OutlinedTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
-                        label = { Text("Zoeken op naam") }, modifier = Modifier.fillMaxWidth(),
-                        trailingIcon = { if (searching) TextButton(onClick = { query = "" }) { Text("Wis") } },
+                        label = { Text(tr("Zoeken op naam")) }, modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = { if (searching) TextButton(onClick = { query = "" }) { Text(tr("Wis")) } },
                     )
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(filter == ImportFilter.WITH_ADDRESS, { filter = ImportFilter.WITH_ADDRESS }, { Text("Met adres") })
-                        FilterChip(filter == ImportFilter.ALL, { filter = ImportFilter.ALL }, { Text("Alle") })
-                        FilterChip(filter == ImportFilter.SELECTED, { filter = ImportFilter.SELECTED }, { Text("Geselecteerd (${selected.size})") })
+                        FilterChip(filter == ImportFilter.WITH_ADDRESS, { filter = ImportFilter.WITH_ADDRESS }, { Text(tr("Met adres")) })
+                        FilterChip(filter == ImportFilter.ALL, { filter = ImportFilter.ALL }, { Text(tr("Alle")) })
+                        FilterChip(filter == ImportFilter.SELECTED, { filter = ImportFilter.SELECTED }, { Text(tr("Geselecteerd (%s)", selected.size)) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { ContactImportHolder.selected = selected + shown.filter { it.contactId !in duplicates }.map { it.contactId } },
                             enabled = shown.any { it.contactId !in selected && it.contactId !in duplicates },
-                        ) { Text("Selecteer alles") }
-                        OutlinedButton(onClick = { ContactImportHolder.selected = emptySet() }, enabled = selected.isNotEmpty()) { Text("Wis selectie") }
+                        ) { Text(tr("Selecteer alles")) }
+                        OutlinedButton(onClick = { ContactImportHolder.selected = emptySet() }, enabled = selected.isNotEmpty()) { Text(tr("Wis selectie")) }
                     }
                     Button(
                         onClick = {
@@ -203,12 +204,12 @@ fun ContactImportScreen(repo: Repository, nav: Nav) {
                         },
                         enabled = ready.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Importeer gereed (${ready.size})") }
+                    ) { Text(tr("Importeer gereed (%s)", ready.size)) }
                 }
             }
         }
         if (ready0 && entries != null) {
-            if (shown.isEmpty()) Hint(if (entries.isEmpty()) "Geen contacten met een naam gevonden." else "Geen contacten die hierbij passen.", Modifier.padding(16.dp))
+            if (shown.isEmpty()) Hint(if (entries.isEmpty()) tr("Geen contacten met een naam gevonden.") else tr("Geen contacten die hierbij passen."), Modifier.padding(16.dp))
             LazyColumn(Modifier.fillMaxSize()) {
                 items(shown, key = { it.contactId }) { e ->
                     val r = rows[e.contactId]
@@ -231,7 +232,7 @@ fun ContactImportScreen(repo: Repository, nav: Nav) {
     }
 
     picking?.let { r ->
-        AddressPickerDialog(repo, state, "Adres van ${ContactImport.displayName(r.entry.givenName, r.entry.familyName)}", onDismiss = { picking = null }) { ref, _ ->
+        AddressPickerDialog(repo, state, tr("Adres van %s", ContactImport.displayName(r.entry.givenName, r.entry.familyName)), onDismiss = { picking = null }) { ref, _ ->
             if (ref != null) ContactImportHolder.resolve(repo, r, ref)
             picking = null
         }
@@ -254,25 +255,25 @@ private fun ImportRowItem(
         Checkbox(checked && !duplicate, onCheck, enabled = !duplicate)
         Column(Modifier.weight(1f).padding(top = 12.dp, bottom = 8.dp)) {
             Text(
-                ContactImport.displayName(e.givenName, e.familyName) + if (duplicate) " (Al geïmporteerd)" else "",
+                ContactImport.displayName(e.givenName, e.familyName) + if (duplicate) tr(" (Al geïmporteerd)") else "",
                 fontWeight = FontWeight.SemiBold, color = if (duplicate) dim else Color.Unspecified,
             )
             e.homeAddress?.let { Hint(it) }
             // Meldingen alleen bij een geselecteerd contact, om de regels compact te houden.
             if (checked && !duplicate) {
                 val (text, error) = when {
-                    r == null -> "Adres wordt opgezocht…" to false
-                    r.resolved -> "Gekozen: ${r.address?.label}" to false
-                    r.status == Status.FOUND -> "Gevonden: ${r.address?.label}" to false
-                    r.status == Status.CHECK -> "Controleren: in de index staat ${r.address?.label}" to true
-                    r.status == Status.NO_ADDRESS -> "Geen thuisadres: kies een adres of deselecteer" to true
-                    else -> "Niet gevonden in de adreslijst: kies een adres, prik op de kaart of deselecteer" to true
+                    r == null -> tr("Adres wordt opgezocht…") to false
+                    r.resolved -> tr("Gekozen: %s", r.address?.label) to false
+                    r.status == Status.FOUND -> tr("Gevonden: %s", r.address?.label) to false
+                    r.status == Status.CHECK -> tr("Controleren: in de index staat %s", r.address?.label) to true
+                    r.status == Status.NO_ADDRESS -> tr("Geen thuisadres: kies een adres of deselecteer") to true
+                    else -> tr("Niet gevonden in de adreslijst: kies een adres, prik op de kaart of deselecteer") to true
                 }
                 Text(text, style = MaterialTheme.typography.bodySmall, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 if (r != null && !r.ready) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (r.status == Status.CHECK) TextButton(onClick = onConfirm) { Text("Klopt") }
-                    TextButton(onClick = onPick) { Text("Adres kiezen") }
-                    TextButton(onClick = onPin) { Text("Op kaart prikken") }
+                    if (r.status == Status.CHECK) TextButton(onClick = onConfirm) { Text(tr("Klopt")) }
+                    TextButton(onClick = onPick) { Text(tr("Adres kiezen")) }
+                    TextButton(onClick = onPin) { Text(tr("Op kaart prikken")) }
                 }
             }
         }

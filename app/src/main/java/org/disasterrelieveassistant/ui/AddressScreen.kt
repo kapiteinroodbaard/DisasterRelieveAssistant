@@ -46,6 +46,8 @@ import org.disasterrelieveassistant.core.event.ContactKind
 import org.disasterrelieveassistant.core.event.PersonContact
 import org.disasterrelieveassistant.core.event.Safety
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.core.i18n.tr
+import org.disasterrelieveassistant.core.i18n.trn
 
 /**
  * Adresbezoek (spec households "Adresbezoek voor gebruik onder stress"): kop met adres, families, bewoondheid en
@@ -58,7 +60,7 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
     val feedback = LocalFeedback.current
     val a = state.addresses[key]
     if (a == null) {
-        Column { SubScreenBar("Adres", nav::back); Hint("Op dit adres woont niemand (meer).", Modifier.padding(16.dp)) }
+        Column { SubScreenBar(tr("Adres"), nav::back); Hint(tr("Op dit adres woont niemand (meer)."), Modifier.padding(16.dp)) }
         return
     }
     val residents = a.residents.mapNotNull { state.people[it] }
@@ -80,47 +82,47 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = severityColor(a.severity).copy(alpha = 0.15f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SeverityLine(a.severity)
-                    Text(if (families.isEmpty()) a.label else "Familie " + families.joinToString(" / "), style = MaterialTheme.typography.headlineSmall)
+                    Text(if (families.isEmpty()) a.label else tr("Familie ") + families.joinToString(" / "), style = MaterialTheme.typography.headlineSmall)
                     if (families.isNotEmpty()) Text(a.label, style = MaterialTheme.typography.bodyLarge)
-                    Text("${Labels.occupancy(a.occupancy)} · ${a.present.size} aanwezig · ${residents.size} bewoner${if (residents.size == 1) "" else "s"}")
-                    Text(lastContact?.let { "Laatste contact ${ago(it.at.wall)} (${state.memberName(it.by)})" } ?: "Nog met niemand contact")
+                    Text("${Labels.occupancy(a.occupancy)} · " + tr("%d aanwezig", a.present.size) + " · " + trn(residents.size, "%d bewoner", "%d bewoners"))
+                    Text(lastContact?.let { tr("Laatste contact %s (%s)", ago(it.at.wall), state.memberName(it.by)) } ?: tr("Nog met niemand contact"))
                 }
             }
             if (statusTask != null && statusTask.status != TaskStatus.DONE) {
                 OutlinedButton(onClick = { nav.go(Screen.TaskDetail(statusTask.id)) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Taak status opnemen: ${Labels.taskStatus(statusTask.status).lowercase()}" +
+                    Text(tr("Taak status opnemen: %s", Labels.taskStatus(statusTask.status).lowercase()) +
                         if (statusTask.helpers.isNotEmpty()) " · ${statusTask.helpers.joinToString { state.memberName(it) }}" else "")
                 }
             }
 
-            StepTitle(1, "Is het pand veilig?")
+            StepTitle(1, tr("Is het pand veilig?"))
             StatusDropdown(listOf(Safety.SAFE, Safety.UNSAFE, Safety.UNKNOWN), a.safety, Labels::safety, ::safetyColor, Modifier.fillMaxWidth()) { s ->
-                if (a.safety != s) feedback.revertible("✓ Pand: ${Labels.safety(s).lowercase()}", AddressSafetySet(key, s), AddressSafetySet(key, a.safety))
+                if (a.safety != s) feedback.revertible(tr("✓ Pand: %s", Labels.safety(s).lowercase()), AddressSafetySet(key, s), AddressSafetySet(key, a.safety))
             }
 
-            StepTitle(2, "Hoe gaat het met de bewoners?")
+            StepTitle(2, tr("Hoe gaat het met de bewoners?"))
             residents.forEach { p ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(Modifier.fillMaxWidth().clickable { nav.go(Screen.PersonDetail(p.id)) }) {
                             Text(p.name, style = MaterialTheme.typography.titleLarge)
-                            Hint("Contact: " + contactText(state, p))
+                            Hint(tr("Contact: ") + contactText(state, p))
                         }
                         // Expliciete keuze in plaats van een omgekeerde checkbox (spec households).
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(p.id !in absent, { absent = absent - p.id }, { Text("Aangetroffen") }, leadingIcon = { if (p.id !in absent) Icon(Icons.Default.Check, null) })
-                            FilterChip(p.id in absent, { absent = absent + p.id }, { Text("Niet thuis") }, leadingIcon = { if (p.id in absent) Icon(Icons.Default.Close, null) })
+                            FilterChip(p.id !in absent, { absent = absent - p.id }, { Text(tr("Aangetroffen")) }, leadingIcon = { if (p.id !in absent) Icon(Icons.Default.Check, null) })
+                            FilterChip(p.id in absent, { absent = absent + p.id }, { Text(tr("Niet thuis")) }, leadingIcon = { if (p.id in absent) Icon(Icons.Default.Close, null) })
                         }
                         PersonStatusEditor(repo, state, p)
                     }
                 }
             }
-            if (guests.isNotEmpty()) Hint("Ook aanwezig: " + guests.joinToString { it.name })
+            if (guests.isNotEmpty()) Hint(tr("Ook aanwezig: ") + guests.joinToString { it.name })
             OutlinedButton(onClick = { nav.go(Screen.PersonNew(addressKey = key)) }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.PersonAdd, null); Text("  Bewoner toevoegen")
+                Icon(Icons.Default.PersonAdd, null); Text(tr("  Bewoner toevoegen"))
             }
 
-            StepTitle(3, "Is er iets nodig?")
+            StepTitle(3, tr("Is er iets nodig?"))
             residents.forEach { p ->
                 if (p.needs.isNotEmpty()) {
                     Text(p.name, style = MaterialTheme.typography.labelLarge)
@@ -128,21 +130,21 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                residents.forEach { p -> OutlinedButton(onClick = { needFor = p }) { Text("Hulp vragen: ${p.givenName.ifBlank { p.name }}") } }
+                residents.forEach { p -> OutlinedButton(onClick = { needFor = p }) { Text(tr("Hulp vragen: %s", p.givenName.ifBlank { p.name })) } }
             }
 
             VSpace(8.dp)
             HorizontalDivider()
-            Collapsible("Foto's van het pand (${a.photos.size})", more == "photos", { toggle("photos") }) {
+            Collapsible(tr("Foto's van het pand (%s)", a.photos.size), more == "photos", { toggle("photos") }) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     a.photos.forEach { ph ->
                         BlobImage(repo, ph.ref.preview, Modifier.size(96.dp).clickable { nav.go(Screen.PhotoView(ph.ref, a.label)) })
                     }
-                    AssistChip(onClick = pickPhoto, label = { Text("+ Foto") })
+                    AssistChip(onClick = pickPhoto, label = { Text(tr("+ Foto")) })
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-            Collapsible("Geschiedenis (${a.history.size})", more == "history", { toggle("history") }) {
+            Collapsible(tr("Geschiedenis (%s)", a.history.size), more == "history", { toggle("history") }) {
                 a.history.asReversed().forEach { e ->
                     Column(Modifier.padding(vertical = 4.dp)) {
                         Text(e.text)
@@ -156,9 +158,9 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
         // Vast onderaan (spec households "Adresbezoek voor gebruik onder stress").
         val seen = residents.filter { it.id !in absent }
         BottomActionBar {
-            PrimaryAction(if (seen.isEmpty()) "Afronden: niemand thuis" else "Bezoek afronden", icon = Icons.Default.Check) {
+            PrimaryAction(if (seen.isEmpty()) tr("Afronden: niemand thuis") else tr("Bezoek afronden"), icon = Icons.Default.Check) {
                 if (seen.isNotEmpty()) feedback.pending(
-                    "✓ Contact vastgelegd met ${seen.size} van ${residents.size} bewoner${if (residents.size == 1) "" else "s"}",
+                    if (residents.size == 1) tr("✓ Contact vastgelegd met %d van %d bewoner", seen.size, residents.size) else tr("✓ Contact vastgelegd met %d van %d bewoners", seen.size, residents.size),
                     seen.map { PersonContact(it.id, ContactKind.SEEN) },
                 )
                 nav.back()

@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.disasterrelieveassistant.core.event.EventBody
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Korte melding na een actie, met "Ongedaan maken" (spec app-usability "Terugkoppeling na een actie" en
@@ -27,7 +28,7 @@ class Feedback(private val repo: Repository, val host: SnackbarHostState, privat
         job?.cancel()
         job = scope.launch {
             val result = withTimeoutOrNull(if (undo != null) 6_000L else 3_000L) {
-                host.showSnackbar(text, actionLabel = undo?.let { "Ongedaan maken" }, duration = SnackbarDuration.Indefinite)
+                host.showSnackbar(text, actionLabel = undo?.let { tr("Ongedaan maken") }, duration = SnackbarDuration.Indefinite)
             }
             val done = finish
             finish = null
@@ -48,4 +49,4 @@ class Feedback(private val repo: Repository, val host: SnackbarHostState, privat
     }
 }
 
-val LocalFeedback = staticCompositionLocalOf<Feedback> { error("geen Feedback") }
+val LocalFeedback = staticCompositionLocalOf<Feedback> { error(tr("geen Feedback")) }

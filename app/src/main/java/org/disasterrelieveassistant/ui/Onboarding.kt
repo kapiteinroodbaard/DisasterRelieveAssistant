@@ -35,6 +35,7 @@ import org.disasterrelieveassistant.ui.map.HeadquartersPicker
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Eerste start (spec community-identity): naam invoeren → sleutelpaar; daarna een community aanmaken of lid worden
@@ -51,12 +52,12 @@ private fun NameStep(repo: Repository) {
     var name by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Rampenhulp", style = MaterialTheme.typography.headlineMedium)
-        Text("Samen een overzicht bijhouden tijdens een ramp, ook zonder internet.")
-        Text("Hoe heet je?", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(name, { name = it }, label = { Text("Je naam") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Hint("Andere leden zien je naam.")
+        Text(tr("Samen een overzicht bijhouden tijdens een ramp, ook zonder internet."))
+        Text(tr("Hoe heet je?"), style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(name, { name = it }, label = { Text(tr("Je naam")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Hint(tr("Andere leden zien je naam."))
         Button(onClick = { repo.createIdentity(name) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text("Verder")
+            Text(tr("Verder"))
         }
     }
 }
@@ -68,12 +69,12 @@ private fun CommunityStep(repo: Repository) {
         1 -> CreateCommunity(repo) { mode = 0 }
         2 -> JoinCommunity(repo) { mode = 0 }
         else -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Hallo ${repo.profileName}", style = MaterialTheme.typography.headlineSmall)
-            Text("Hoort je telefoon al bij een gemeenschap?")
-            Button(onClick = { mode = 2 }, modifier = Modifier.fillMaxWidth()) { Text("Lid worden van een gemeenschap") }
-            Hint("Iemand die al lid is laat je toe door jouw QR-code te scannen.")
-            OutlinedButton(onClick = { mode = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Nieuwe gemeenschap aanmaken") }
-            Hint("Je wordt dan coordinator.")
+            Text(tr("Hallo %s", repo.profileName), style = MaterialTheme.typography.headlineSmall)
+            Text(tr("Hoort je telefoon al bij een gemeenschap?"))
+            Button(onClick = { mode = 2 }, modifier = Modifier.fillMaxWidth()) { Text(tr("Lid worden van een gemeenschap")) }
+            Hint(tr("Iemand die al lid is laat je toe door jouw QR-code te scannen."))
+            OutlinedButton(onClick = { mode = 1 }, modifier = Modifier.fillMaxWidth()) { Text(tr("Nieuwe gemeenschap aanmaken")) }
+            Hint(tr("Je wordt dan coordinator."))
         }
     }
 }
@@ -96,9 +97,9 @@ private fun CreateCommunity(repo: Repository, onBack: () -> Unit) {
 
     fun next() {
         missing = when (step) {
-            1 -> "Vul eerst een naam in.".takeIf { name.isBlank() }
-            2 -> "Kies eerst waar de gemeenschap is.".takeIf { location == null }
-            3 -> "Kies eerst de plek van het hoofdkwartier, of tik op Later.".takeIf { hasHq == true && hq == null }
+            1 -> tr("Vul eerst een naam in.").takeIf { name.isBlank() }
+            2 -> tr("Kies eerst waar de gemeenschap is.").takeIf { location == null }
+            3 -> tr("Kies eerst de plek van het hoofdkwartier, of tik op Later.").takeIf { hasHq == true && hq == null }
             else -> null
         }
         if (missing == null) step++
@@ -106,49 +107,49 @@ private fun CreateCommunity(repo: Repository, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Stap $step van 5", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(tr("Stap %s van 5", step), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             when (step) {
                 1 -> {
-                    Text("Hoe heet jullie gemeenschap?", style = MaterialTheme.typography.headlineSmall)
-                    OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Gemeenschap Stadje") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text(tr("Hoe heet jullie gemeenschap?"), style = MaterialTheme.typography.headlineSmall)
+                    OutlinedTextField(name, { name = it }, label = { Text(tr("Naam, bijv. Gemeenschap Stadje")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 2 -> {
-                    Text("Waar is de gemeenschap?", style = MaterialTheme.typography.headlineSmall)
+                    Text(tr("Waar is de gemeenschap?"), style = MaterialTheme.typography.headlineSmall)
                     CommunityLocationPicker(repo, location) { location = it }
                 }
                 3 -> {
-                    Text("Is er een hoofdkwartier?", style = MaterialTheme.typography.headlineSmall)
-                    Hint("Een vaste plek waar de coordinatie zit, bijv. het kerkgebouw.")
+                    Text(tr("Is er een hoofdkwartier?"), style = MaterialTheme.typography.headlineSmall)
+                    Hint(tr("Een vaste plek waar de coordinatie zit, bijv. het kerkgebouw."))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(hasHq == true, { hasHq = true }, { Text("Ja") })
-                        FilterChip(hasHq == false, { hasHq = false; hq = null }, { Text("Nee, nog niet") })
+                        FilterChip(hasHq == true, { hasHq = true }, { Text(tr("Ja")) })
+                        FilterChip(hasHq == false, { hasHq = false; hq = null }, { Text(tr("Nee, nog niet")) })
                     }
                     if (hasHq == true) HeadquartersPicker(repo, hq) { hq = it }
                 }
                 4 -> {
-                    Text("Weerswaarschuwingen", style = MaterialTheme.typography.headlineSmall)
-                    Hint("Kies land en regio (bijv. provincie) waarvoor de app waarschuwt.")
+                    Text(tr("Weerswaarschuwingen"), style = MaterialTheme.typography.headlineSmall)
+                    Hint(tr("Kies land en regio (bijv. provincie) waarvoor de app waarschuwt."))
                     warnings?.let { Text(repo.meteoRegions.describe(it), style = MaterialTheme.typography.bodyLarge) }
-                    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) { Text(if (warnings == null) "Land en regio kiezen" else "Wijzigen") }
+                    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) { Text(if (warnings == null) tr("Land en regio kiezen") else tr("Wijzigen")) }
                 }
                 else -> {
-                    Text("Klopt dit?", style = MaterialTheme.typography.headlineSmall)
-                    Summary("Naam", name) { step = 1 }
-                    Summary("Locatie", location?.label ?: "–") { step = 2 }
-                    Summary("Hoofdkwartier", hq?.let { it.name.ifBlank { it.label } } ?: "Later") { step = 3 }
-                    Summary("Weerswaarschuwingen", warnings?.let { repo.meteoRegions.describe(it) } ?: "Later") { step = 4 }
-                    Hint("Met internet haalt de app daarna de kaart en het weer op. Daarna vraagt hij wie jij en je gezin zijn.")
+                    Text(tr("Klopt dit?"), style = MaterialTheme.typography.headlineSmall)
+                    Summary(tr("Naam"), name) { step = 1 }
+                    Summary(tr("Locatie"), location?.label ?: "–") { step = 2 }
+                    Summary(tr("Hoofdkwartier"), hq?.let { it.name.ifBlank { it.label } } ?: tr("Later")) { step = 3 }
+                    Summary(tr("Weerswaarschuwingen"), warnings?.let { repo.meteoRegions.describe(it) } ?: tr("Later")) { step = 4 }
+                    Hint(tr("Met internet haalt de app daarna de kaart en het weer op. Daarna vraagt hij wie jij en je gezin zijn."))
                 }
             }
             missing?.let { Notice(it, NoticeKind.WARNING) }
         }
         BottomActionBar {
-            if (step < 5) PrimaryAction("Volgende") { next() }
-            else PrimaryAction("Aanmaken") { location?.let { repo.createCommunity(name, it, hq.takeIf { hasHq == true }, warnings) } }
+            if (step < 5) PrimaryAction(tr("Volgende")) { next() }
+            else PrimaryAction(tr("Aanmaken")) { location?.let { repo.createCommunity(name, it, hq.takeIf { hasHq == true }, warnings) } }
             when (step) {
-                3 -> if (hasHq != true) TextButton(onClick = { hasHq = false; hq = null; step++ }, modifier = Modifier.fillMaxWidth()) { Text("Later") }
-                4 -> if (warnings == null) TextButton(onClick = { step++ }, modifier = Modifier.fillMaxWidth()) { Text("Later") }
-                1 -> TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Terug") }
+                3 -> if (hasHq != true) TextButton(onClick = { hasHq = false; hq = null; step++ }, modifier = Modifier.fillMaxWidth()) { Text(tr("Later")) }
+                4 -> if (warnings == null) TextButton(onClick = { step++ }, modifier = Modifier.fillMaxWidth()) { Text(tr("Later")) }
+                1 -> TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(tr("Terug")) }
                 else -> Unit
             }
         }
@@ -170,7 +171,7 @@ private fun Summary(label: String, value: String, onChange: () -> Unit) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.bodyLarge)
         }
-        TextButton(onClick = onChange) { Text("Wijzigen") }
+        TextButton(onClick = onChange) { Text(tr("Wijzigen")) }
     }
 }
 
@@ -178,22 +179,22 @@ private fun Summary(label: String, value: String, onChange: () -> Unit) {
 private fun JoinCommunity(repo: Repository, onBack: () -> Unit) {
     val me = repo.identity.collectAsState().value ?: return
     var error by remember { mutableStateOf<String?>(null) }
-    val scan = rememberQrScanner("Scan de uitnodiging op het toestel van het lid") { text ->
+    val scan = rememberQrScanner(tr("Scan de uitnodiging op het toestel van het lid")) { text ->
         val code = Invites.parseJoin(text)
-        error = if (code == null) "Dit is geen uitnodigings-QR" else repo.join(code).exceptionOrNull()?.message
+        error = if (code == null) tr("Dit is geen uitnodigings-QR") else repo.join(code).exceptionOrNull()?.message
     }
     Column(
         Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Lid worden", style = MaterialTheme.typography.headlineSmall)
-        Text("1. Laat iemand die al lid is deze code scannen (Mensen → Persoon → Iemand toelaten tot de app).", textAlign = TextAlign.Center)
+        Text(tr("Lid worden"), style = MaterialTheme.typography.headlineSmall)
+        Text(tr("1. Laat iemand die al lid is deze code scannen (Mensen → Persoon → Iemand toelaten tot de app)."), textAlign = TextAlign.Center)
         QrCode(Invites.identityCode(me.id, repo.profileName))
         Text(repo.profileName, style = MaterialTheme.typography.titleMedium)
-        Text("2. Op die telefoon verschijnt een uitnodiging. Scan die:", textAlign = TextAlign.Center)
-        Button(onClick = scan, modifier = Modifier.fillMaxWidth()) { Text("Uitnodiging scannen") }
+        Text(tr("2. Op die telefoon verschijnt een uitnodiging. Scan die:"), textAlign = TextAlign.Center)
+        Button(onClick = scan, modifier = Modifier.fillMaxWidth()) { Text(tr("Uitnodiging scannen")) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        TextButton(onClick = onBack) { Text("Terug") }
+        TextButton(onClick = onBack) { Text(tr("Terug")) }
     }
 }

@@ -35,6 +35,7 @@ import org.disasterrelieveassistant.ui.SubScreenBar
 import org.disasterrelieveassistant.ui.timeText
 import org.disasterrelieveassistant.ui.verticalScrollable
 import java.util.Locale
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Kaartpakketten (spec offline-map): een gebied downloaden (met internet) en de status van de pakketten die via
@@ -65,61 +66,61 @@ fun MapPackagesScreen(repo: Repository, nav: Nav) {
     var editLocation by rememberSaveable { mutableStateOf(false) }
     var newLocation by remember { mutableStateOf<CommunityLocation?>(null) }
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Offline kaarten", nav::back)
+        SubScreenBar(tr("Offline kaarten"), nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle("Op dit toestel")
-            if (state.mapPackages.isEmpty()) Hint("Nog geen offline kaarten in de gemeenschap.")
+            SectionTitle(tr("Op dit toestel"))
+            if (state.mapPackages.isEmpty()) Hint(tr("Nog geen offline kaarten in de gemeenschap."))
             state.mapPackages.sortedByDescending { it.event.createdAt }.forEach { p ->
-                val parts = listOfNotNull("overzicht" to p.event.overview, p.event.addresses?.let { "adressen" to it }, p.event.detail?.let { "details" to it })
+                val parts = listOfNotNull(tr("overzicht") to p.event.overview, p.event.addresses?.let { tr("adressen") to it }, p.event.detail?.let { tr("details") to it })
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(p.event.name + if (p.superseded) " (vervangen door nieuwer pakket)" else "", style = MaterialTheme.typography.titleSmall)
-                        Hint("${timeText(p.event.createdAt)} · ${p.event.source} · door ${state.memberName(p.publishedBy)}")
+                        Text(p.event.name + if (p.superseded) tr(" (vervangen door nieuwer pakket)") else "", style = MaterialTheme.typography.titleSmall)
+                        Hint(tr("%s · %s · door %s", timeText(p.event.createdAt), p.event.source, state.memberName(p.publishedBy)))
                         parts.forEach { (label, ref) ->
                             val left = missing[ref.hash] ?: 0
                             val pct = 100 * (ref.chunks.size - left) / maxOf(1, ref.chunks.size)
-                            InfoRow(label.replaceFirstChar { it.uppercase() }, if (left == 0) "compleet (${ref.size / 1024} KB)" else "$pct% (${ref.size / 1024} KB)")
+                            InfoRow(label.replaceFirstChar { it.uppercase() }, if (left == 0) tr("compleet (%s KB)", ref.size / 1024) else tr("%s%% (%s KB)", pct, ref.size / 1024))
                         }
                     }
                 }
             }
 
-            SectionTitle("Locatie van de gemeenschap")
-            Text(home?.let { "${it.label} (straal ${"%.0f".format(Locale.ROOT, it.radiusKm)} km)" } ?: "Nog niet ingesteld.")
+            SectionTitle(tr("Locatie van de gemeenschap"))
+            Text(home?.let { tr("%s (straal %s km)", it.label, "%.0f".format(Locale.ROOT, it.radiusKm)) } ?: tr("Nog niet ingesteld."))
             if (isAdmin) {
-                if (!editLocation) OutlinedButton(onClick = { editLocation = true }) { Text("Locatie wijzigen") }
+                if (!editLocation) OutlinedButton(onClick = { editLocation = true }) { Text(tr("Locatie wijzigen")) }
                 else {
                     CommunityLocationPicker(repo, home) { newLocation = it }
                     Button(
                         onClick = { newLocation?.let { repo.setCommunityLocation(it) }; editLocation = false },
                         enabled = newLocation != null && !dl.running,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Opslaan en kaart + weer ophalen") }
+                    ) { Text(tr("Opslaan en kaart + weer ophalen")) }
                 }
             }
 
-            SectionTitle("Gebied downloaden (internet nodig)", info = "Doe dit vóór een ramp. Het pakket wordt daarna via wifi of Bluetooth met alle leden gedeeld.")
-            OutlinedTextField(name, { name = it }, label = { Text("Naam, bijv. Woerden") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(center, { center = it }, label = { Text("Middelpunt: breedte, lengte (leeg = mijn locatie)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(radiusKm, { radiusKm = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Straal in km") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SectionTitle(tr("Gebied downloaden (internet nodig)"), info = tr("Doe dit vóór een ramp. Het pakket wordt daarna via wifi of Bluetooth met alle leden gedeeld."))
+            OutlinedTextField(name, { name = it }, label = { Text(tr("Naam, bijv. Woerden")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(center, { center = it }, label = { Text(tr("Middelpunt: breedte, lengte (leeg = mijn locatie)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(radiusKm, { radiusKm = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text(tr("Straal in km")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             val bbox = parseCoordinates(center) ?: repo.locations.all().firstOrNull { it.member == repo.me }?.let { it.lat to it.lon }
             val r = radiusKm.toDoubleOrNull()?.coerceIn(0.5, 30.0) ?: 3.0
-            if (bbox == null) Hint("Geen locatie bekend: vul een middelpunt in (bijv. 52.0856, 4.8834).")
+            if (bbox == null) Hint(tr("Geen locatie bekend: vul een middelpunt in (bijv. 52.0856, 4.8834)."))
             Button(
-                onClick = { bbox?.let { (lat, lon) -> MapPackages.startDownload(repo, name.ifBlank { "Gebied" }, MapPackages.square(lat, lon, r)) } },
+                onClick = { bbox?.let { (lat, lon) -> MapPackages.startDownload(repo, name.ifBlank { tr("Gebied") }, MapPackages.square(lat, lon, r)) } },
                 enabled = bbox != null && !dl.running,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Downloaden") }
+            ) { Text(tr("Downloaden")) }
             if (dl.running) {
                 Text(dl.step)
                 val frac = if (dl.tilesTotal > 0) (dl.tilesDone.toFloat() / dl.tilesTotal).coerceIn(0f, 1f) else 0f
                 if (dl.tilesTotal > 0) LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
                 else LinearProgressIndicator(Modifier.fillMaxWidth())
-                Hint("${dl.bytes / 1024} KB opgehaald")
+                Hint(tr("%s KB opgehaald", dl.bytes / 1024))
             }
-            dl.error?.let { Text("Mislukt: $it", color = MaterialTheme.colorScheme.error) }
+            dl.error?.let { Text(tr("Mislukt: %s", it), color = MaterialTheme.colorScheme.error) }
             dl.finished?.let { Text(it) }
-            Hint("Kaartdata © OpenStreetMap-bijdragers (ODbL), via Protomaps. Adressen via de Overpass API.")
+            Hint(tr("Kaartdata © OpenStreetMap-bijdragers (ODbL), via Protomaps. Adressen via de Overpass API."))
         }
     }
 }

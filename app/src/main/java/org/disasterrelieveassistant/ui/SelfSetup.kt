@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.disasterrelieveassistant.core.domain.NameParser
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * "Wie ben jij?" (spec people "Zelfregistratie"). Koos het toelatende lid een persoon, dan alleen de vraag
@@ -49,16 +50,16 @@ fun SelfSetupScreen(repo: Repository, nav: Nav) {
     fun link(personId: String) {
         repo.linkSelf(personId)
         repo.suggestedPerson = null
-        feedback.show("✓ Je bent gekoppeld aan ${state.people[personId]?.name ?: "jezelf"}")
+        feedback.show(tr("✓ Je bent gekoppeld aan %s", state.people[personId]?.name ?: tr("jezelf")))
         nav.toTab(Tab.NOW)
     }
 
     state.personOf(me)?.let { mine ->
         Column(Modifier.fillMaxSize()) {
-            SubScreenBar("Wie ben jij?", nav::back)
+            SubScreenBar(tr("Wie ben jij?"), nav::back)
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Je bent gekoppeld aan ${mine.name}.")
-                Button(onClick = { nav.replace(Screen.PersonDetail(mine.id)) }, modifier = Modifier.fillMaxWidth()) { Text("Gegevens en status bekijken") }
+                Text(tr("Je bent gekoppeld aan %s.", mine.name))
+                Button(onClick = { nav.replace(Screen.PersonDetail(mine.id)) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Gegevens en status bekijken")) }
             }
         }
         return
@@ -68,24 +69,24 @@ fun SelfSetupScreen(repo: Repository, nav: Nav) {
     val suggested = hint?.let { state.people[it.id] }?.takeIf { it.linkedMember == null }
     if (suggested != null) {
         Column(Modifier.fillMaxSize()) {
-            SubScreenBar("Wie ben jij?", nav::back)
+            SubScreenBar(tr("Wie ben jij?"), nav::back)
             Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Ben jij ${suggested.name}?", style = MaterialTheme.typography.headlineSmall)
-                Notice("Wie je toeliet, vond deze persoon in de lijst met mensen. Ben jij dit?")
+                Text(tr("Ben jij %s?", suggested.name), style = MaterialTheme.typography.headlineSmall)
+                Notice(tr("Wie je toeliet, vond deze persoon in de lijst met mensen. Ben jij dit?"))
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(suggested.name, style = MaterialTheme.typography.titleLarge)
-                        Text(suggested.address?.label ?: "Geen woonadres", style = MaterialTheme.typography.bodyLarge)
+                        Text(suggested.address?.label ?: tr("Geen woonadres"), style = MaterialTheme.typography.bodyLarge)
                         housemates(state, suggested).takeIf { it.isNotEmpty() }?.let {
-                            Text("Woont met " + it.joinToString(", "), style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("Woont met ") + it.joinToString(", "), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
                 Button(onClick = { link(suggested.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                    Text("Ja, dat ben ik", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Ja, dat ben ik"), style = MaterialTheme.typography.titleMedium)
                 }
                 OutlinedButton(onClick = { repo.suggestedPerson = null; hint = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                    Text("Nee", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Nee"), style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -101,41 +102,41 @@ fun SelfSetupScreen(repo: Repository, nav: Nav) {
         .distinctBy { it.address!!.key }.take(5)
 
     Column(Modifier.fillMaxSize()) {
-        SubScreenBar("Wie ben jij?", nav::back)
+        SubScreenBar(tr("Wie ben jij?"), nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (matches.isNotEmpty()) "Ben jij dit?" else "Zoek je naam", style = MaterialTheme.typography.headlineSmall)
+            Text(if (matches.isNotEmpty()) tr("Ben jij dit?") else tr("Zoek je naam"), style = MaterialTheme.typography.headlineSmall)
             Notice(
                 when {
-                    matches.size == 1 -> "We zochten \"${name.trim()}\" in de lijst met mensen en vonden deze persoon. Ben jij dit? Tik dan op je naam."
-                    matches.isNotEmpty() -> "We zochten \"${name.trim()}\" in de lijst met mensen en vonden deze personen. Ben jij een van hen? Tik dan op je naam."
-                    else -> "Zoek je naam in de lijst met mensen. Zo hoef je jezelf niet opnieuw in te voeren."
+                    matches.size == 1 -> tr("We zochten \"%s\" in de lijst met mensen en vonden deze persoon. Ben jij dit? Tik dan op je naam.", name.trim())
+                    matches.isNotEmpty() -> tr("We zochten \"%s\" in de lijst met mensen en vonden deze personen. Ben jij een van hen? Tik dan op je naam.", name.trim())
+                    else -> tr("Zoek je naam in de lijst met mensen. Zo hoef je jezelf niet opnieuw in te voeren.")
                 },
             )
-            OutlinedTextField(name, { name = it }, label = { Text("Zoeken in de lijst met mensen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it }, label = { Text(tr("Zoeken in de lijst met mensen")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             matches.forEach { p -> PersonChoice(state, p) { link(p.id) } }
             if (matches.isEmpty() && name.isNotBlank()) {
-                Hint(if (state.people.isEmpty()) "Er staat nog niemand in de app." else "Niemand gevonden met deze naam.")
+                Hint(if (state.people.isEmpty()) tr("Er staat nog niemand in de app.") else tr("Niemand gevonden met deze naam."))
             }
             relatives.forEach { p ->
                 OutlinedButton(onClick = { nav.replace(Screen.PersonNew(addressKey = p.address!!.key, self = true)) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Ik hoor bij familie ${p.familyName}, ${p.address!!.label}")
+                    Text(tr("Ik hoor bij familie %s, %s", p.familyName, p.address!!.label))
                 }
             }
             OutlinedButton(
                 onClick = { if (matches.isNotEmpty() || relatives.isNotEmpty()) confirmNew = true else nav.replace(Screen.PersonNew(self = true)) },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Ik sta er niet in: mezelf invoeren") }
-            TextButton(onClick = nav::back) { Text("Later") }
+            ) { Text(tr("Ik sta er niet in: mezelf invoeren")) }
+            TextButton(onClick = nav::back) { Text(tr("Later")) }
         }
     }
     if (confirmNew) {
         val similar = (matches.firstOrNull() ?: relatives.first()).name
         AlertDialog(
             onDismissRequest = { confirmNew = false },
-            title = { Text("Toch een nieuwe persoon?") },
-            text = { Text("Er staat al een $similar in de app. Ben jij dat niet? Dan maak je een nieuwe persoon.") },
-            confirmButton = { TextButton(onClick = { confirmNew = false; nav.replace(Screen.PersonNew(self = true)) }) { Text("Ja, nieuwe persoon") } },
-            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text("Terug") } },
+            title = { Text(tr("Toch een nieuwe persoon?")) },
+            text = { Text(tr("Er staat al een %s in de app. Ben jij dat niet? Dan maak je een nieuwe persoon.", similar)) },
+            confirmButton = { TextButton(onClick = { confirmNew = false; nav.replace(Screen.PersonNew(self = true)) }) { Text(tr("Ja, nieuwe persoon")) } },
+            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text(tr("Terug")) } },
         )
     }
 }

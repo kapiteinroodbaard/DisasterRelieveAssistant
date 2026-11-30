@@ -1,6 +1,8 @@
 package org.disasterrelieveassistant.core.weather
 
+import java.util.Locale
 import kotlinx.serialization.json.Json
+import org.disasterrelieveassistant.core.i18n.I18n
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -8,8 +10,17 @@ import kotlinx.serialization.json.jsonPrimitive
 
 data class MeteoRegion(val code: String, val name: String)
 
-/** Een MeteoAlarm-land: [feed] is de naam in de feed-URL; zonder [regions] koppelen de waarschuwingen op polygoon. */
-data class MeteoCountry(val iso: String, val feed: String, val name: String, val regions: List<MeteoRegion>)
+/**
+ * Een MeteoAlarm-land: [feed] is de naam in de feed-URL; zonder [regions] koppelen de waarschuwingen op polygoon.
+ * [name] is de Nederlandse naam uit de assets; [displayName] volgt de taal van de app.
+ */
+data class MeteoCountry(val iso: String, val feed: String, val name: String, val regions: List<MeteoRegion>) {
+    val englishName: String get() = Locale("", iso).getDisplayCountry(Locale.ENGLISH)
+    val displayName: String get() = if (I18n.english) englishName else name
+
+    /** Hoort [label] (bijv. het laatste deel van een Nominatim-adres) bij dit land, in het Nederlands of Engels? */
+    fun matches(label: String) = name.equals(label, ignoreCase = true) || englishName.equals(label, ignoreCase = true)
+}
 
 /**
  * Landen en waarschuwingsregio's van MeteoAlarm, offline meegeleverd (asset `weather/regions.json`, gegenereerd met

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Eerste synchronisatie na toetreden (spec people "Zelfregistratie"): een laadbalk tot de events van de community
@@ -51,18 +52,18 @@ private fun EventsPhase(repo: Repository, onSkip: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Gegevens ophalen", style = MaterialTheme.typography.headlineSmall)
+        Text(tr("Gegevens ophalen"), style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Je bent toegelaten tot ${repo.pendingCommunityName ?: "de gemeenschap"}. Houd je telefoon bij die van wie je toeliet.",
+            tr("Je bent toegelaten tot %s. Houd je telefoon bij die van wie je toeliet.", repo.pendingCommunityName ?: tr("de gemeenschap")),
             textAlign = TextAlign.Center,
         )
         val status = when {
-            engineState == null -> "Delen met anderen aanzetten…"
-            progress == null -> if (engineState.visiblePeers.isEmpty()) "Zoekt telefoons in de buurt…"
-            else "Verbinden met een andere telefoon…"
-            progress.eventsComplete -> "Gegevens verwerken…"
-            progress.eventsExpected == 0 -> "Verbonden, gegevens vergelijken…"
-            else -> "${progress.eventsReceived.coerceAtMost(progress.eventsExpected)} van ${progress.eventsExpected} gegevens ontvangen"
+            engineState == null -> tr("Delen met anderen aanzetten…")
+            progress == null -> if (engineState.visiblePeers.isEmpty()) tr("Zoekt telefoons in de buurt…")
+            else tr("Verbinden met een andere telefoon…")
+            progress.eventsComplete -> tr("Gegevens verwerken…")
+            progress.eventsExpected == 0 -> tr("Verbonden, gegevens vergelijken…")
+            else -> tr("%s van %s gegevens ontvangen", progress.eventsReceived.coerceAtMost(progress.eventsExpected), progress.eventsExpected)
         }
         if (progress != null && progress.eventsExpected > 0 && !progress.eventsComplete) {
             LinearProgressIndicator(
@@ -73,9 +74,9 @@ private fun EventsPhase(repo: Repository, onSkip: () -> Unit) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         Text(status, style = MaterialTheme.typography.titleMedium)
-        if (progress == null && lastError != null) Hint("Vorige poging mislukt: $lastError. De app probeert het opnieuw.")
-        Hint("Daarna komt de offline kaart binnen. Foto's komen later.")
-        TextButton(onClick = onSkip) { Text("Nu overslaan") }
+        if (progress == null && lastError != null) Hint(tr("Vorige poging mislukt: %s. De app probeert het opnieuw.", lastError))
+        Hint(tr("Daarna komt de offline kaart binnen. Foto's komen later."))
+        TextButton(onClick = onSkip) { Text(tr("Nu overslaan")) }
     }
 }
 
@@ -100,15 +101,15 @@ private fun MapPhase(repo: Repository, onSkip: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Offline kaart ophalen", style = MaterialTheme.typography.headlineSmall)
-        Text("Houd je telefoon nog even bij die van de ander.", textAlign = TextAlign.Center)
+        Text(tr("Offline kaart ophalen"), style = MaterialTheme.typography.headlineSmall)
+        Text(tr("Houd je telefoon nog even bij die van de ander."), textAlign = TextAlign.Center)
         if (total > 0) {
             LinearProgressIndicator(progress = { (total - missing).toFloat() / total }, modifier = Modifier.fillMaxWidth())
-            Text("${100 * (total - missing) / total}% binnen", style = MaterialTheme.typography.titleMedium)
+            Text(tr("%s%% binnen", 100 * (total - missing) / total), style = MaterialTheme.typography.titleMedium)
         } else {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        Notice("Zonder offline kaart kun je onderweg geen adressen kiezen. De details om in te zoomen komen daarna vanzelf.")
-        TextButton(onClick = { repo.finishMapWait(); onSkip() }) { Text("Zonder kaart verder") }
+        Notice(tr("Zonder offline kaart kun je onderweg geen adressen kiezen. De details om in te zoomen komen daarna vanzelf."))
+        TextButton(onClick = { repo.finishMapWait(); onSkip() }) { Text(tr("Zonder kaart verder")) }
     }
 }

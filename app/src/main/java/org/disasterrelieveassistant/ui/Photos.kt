@@ -54,6 +54,7 @@ import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.blob.BlobStore
 import java.io.ByteArrayOutputStream
 import java.io.File
+import org.disasterrelieveassistant.core.i18n.tr
 
 /**
  * Foto's verkleinen en comprimeren (design D8): langste zijde max. 1600 px, JPEG ~75, metadata weg.
@@ -71,7 +72,7 @@ object PhotoProcessor {
         while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_EDGE) sample *= 2
         val decoded = context.contentResolver.openInputStream(uri)!!.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        } ?: error("Kan foto niet lezen")
+        } ?: error(tr("Kan foto niet lezen"))
         val rotation = runCatching {
             context.contentResolver.openInputStream(uri)!!.use { s ->
                 when (ExifInterface(s).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
@@ -135,7 +136,7 @@ fun BlobImage(repo: Repository, ref: BlobRef, modifier: Modifier = Modifier, con
         Image(b, null, modifier, contentScale = contentScale)
     } else {
         Box(modifier.background(Color(0x22000000)), contentAlignment = Alignment.Center) {
-            Text("Foto wordt nog\ngesynchroniseerd", textAlign = TextAlign.Center, color = Color.Gray)
+            Text(tr("Foto wordt nog\ngesynchroniseerd"), textAlign = TextAlign.Center, color = Color.Gray)
         }
     }
 }
@@ -155,7 +156,7 @@ fun rememberPhotoPicker(repo: Repository, onPhoto: (PhotoRef) -> Unit, onError: 
         repo.scope.launch {
             val result = runCatching { PhotoProcessor.process(context.applicationContext, uri, repo.blobs) }
             withContext(Dispatchers.Main) {
-                result.onSuccess { photoCallback(it) }.onFailure { errorCallback(it.message ?: "Foto mislukt") }
+                result.onSuccess { photoCallback(it) }.onFailure { errorCallback(it.message ?: tr("Foto mislukt")) }
             }
         }
     }
@@ -165,25 +166,25 @@ fun rememberPhotoPicker(repo: Repository, onPhoto: (PhotoRef) -> Unit, onError: 
         val file = File(context.cacheDir, "camera-${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         pendingUri = uri
-        runCatching { camera.launch(uri) }.onFailure { errorCallback("Camera openen mislukt: ${it.message}") }
+        runCatching { camera.launch(uri) }.onFailure { errorCallback(tr("Camera openen mislukt: %s", it.message)) }
     }
     // Het manifest vraagt CAMERA (voor QR-scannen); dan eist Android die toestemming ook voor de camera-app.
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) launchCamera() else errorCallback("Zonder cameratoestemming kan geen foto gemaakt worden. Kies er een uit de galerij.")
+        if (ok) launchCamera() else errorCallback(tr("Zonder cameratoestemming kan geen foto gemaakt worden. Kies er een uit de galerij."))
     }
     if (ask) {
         AlertDialog(
             onDismissRequest = { ask = false },
-            title = { Text("Foto toevoegen") },
-            text = { Text("Maak een nieuwe foto of kies er een uit de galerij.") },
+            title = { Text(tr("Foto toevoegen")) },
+            text = { Text(tr("Maak een nieuwe foto of kies er een uit de galerij.")) },
             confirmButton = {
                 TextButton(onClick = {
                     ask = false
                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCamera()
                     else cameraPermission.launch(Manifest.permission.CAMERA)
-                }) { Text("Camera") }
+                }) { Text(tr("Camera")) }
             },
-            dismissButton = { TextButton(onClick = { ask = false; runCatching { gallery.launch("image/*") } }) { Text("Galerij") } },
+            dismissButton = { TextButton(onClick = { ask = false; runCatching { gallery.launch("image/*") } }) { Text(tr("Galerij")) } },
         )
     }
     return { ask = true }

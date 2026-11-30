@@ -1,0 +1,3 @@
+• The app is now available in English. English by default, Dutch if your phone is set to Dutch; choose under Settings › Language
+• Now: tasks without the big Done button; tap a task (with >) to open it
+• Data source credits with links (OpenStreetMap, Open-Meteo, MeteoAlarm) and politer use of the Overpass server
