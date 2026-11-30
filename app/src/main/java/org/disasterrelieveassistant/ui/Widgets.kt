@@ -263,14 +263,20 @@ fun Notice(text: String, kind: NoticeKind = NoticeKind.INFO, modifier: Modifier 
     }
 }
 
-/** Ernst als icoon met woorden in de ernstkleur, bovenaan persoon- en adreskaart. */
+/**
+ * Ernst als icoon met woorden in de ernstkleur, bovenaan persoon- en adreskaart. Met [needs] noemt "Heeft hulp nodig"
+ * wat er nodig is, zodat niemand een hulpvraag voor een verwonding aanziet.
+ */
 @Composable
-fun SeverityLine(s: org.disasterrelieveassistant.core.domain.Severity) {
+fun SeverityLine(s: org.disasterrelieveassistant.core.domain.Severity, needs: List<org.disasterrelieveassistant.core.domain.Need> = emptyList()) {
     val c = onBackground(severityColor(s))
+    val label = if (s == org.disasterrelieveassistant.core.domain.Severity.NEEDS && needs.isNotEmpty()) {
+        severityLabel(s) + ": " + needs.map { org.disasterrelieveassistant.core.domain.Labels.need(it.category).lowercase() }.distinct().joinToString(", ")
+    } else severityLabel(s)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(severityIcon(s), null, Modifier.size(20.dp), tint = c)
         Spacer(Modifier.width(6.dp))
-        Text(severityLabel(s), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }
 

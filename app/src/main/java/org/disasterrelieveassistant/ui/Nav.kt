@@ -37,7 +37,7 @@ sealed interface Screen {
     data object Settings : Screen
     /** Checklist voor Bluetooth, wifi, locatie en batterij (spec peer-sync). */
     data object PhoneCheck : Screen
-    /** Gemeenschapsinstellingen voor de coordinator (spec app-settings "Scherm Gemeenschap"). */
+    /** Gemeenschapsinstellingen (coordinator) en gemeenschap verlaten (iedereen) (spec app-settings "Scherm Gemeenschap"). */
     data object Community : Screen
     data object Help : Screen
     data object About : Screen
@@ -97,11 +97,16 @@ class Nav {
         }
     }
 
+    /** Alle detailschermen sluiten en naar tabblad [t], bijv. na "Wie ben jij?" naar Nu. */
+    fun toTab(t: Tab) {
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        selectTab(t)
+    }
+
     /** Naar het tabblad Mensen met een filter, bijv. "wie zit in de sporthal" (spec map-markers). */
     fun showPeople(filter: org.disasterrelieveassistant.core.domain.PeopleFilter) {
         PeopleFilterHolder.filter = filter
-        while (stack.size > 1) stack.removeAt(stack.lastIndex)
-        selectTab(Tab.PEOPLE)
+        toTab(Tab.PEOPLE)
     }
 
     fun showOnMap(lat: Double, lon: Double) {

@@ -6,13 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,10 +88,15 @@ fun AdmitScreen(repo: Repository, nav: Nav, personId: String?) {
     }
 }
 
-/** "Wie is dit?": de persoon kiezen bij wie de nieuwe gebruiker hoort, of iemand van buiten. */
+/**
+ * "Wie is dit?": de persoon kiezen bij wie de nieuwe gebruiker hoort, of iemand van buiten. De app zocht de naam van
+ * de QR al in de lijst met mensen; de uitleg zegt dat en dat je op de juiste persoon tikt. "Van buiten" is bewust
+ * een kleine knop met bevestiging, want meestal staat de nieuwe gebruiker er wel in.
+ */
 @Composable
 private fun WhoIsThis(state: CommunityState, c: Invites.IdentityCode, personId: String?, onPick: (Person?) -> Unit) {
     var query by remember { mutableStateOf(c.name) }
+    var confirmOutside by remember { mutableStateOf(false) }
     val start = personId?.let { state.people[it] }
     val hits = state.people.values
         .filter { it != start && (query.isBlank() || NameParser.matches(query, it.name)) }
@@ -94,13 +104,31 @@ private fun WhoIsThis(state: CommunityState, c: Invites.IdentityCode, personId: 
     val already = state.members[c.memberId]?.takeIf { !it.isRevoked }
     Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Wie is ${c.name}?", style = MaterialTheme.typography.headlineSmall)
-        if (already != null) Hint("${c.name} is al lid; je toont de uitnodiging opnieuw.")
+        if (already != null) Notice("${c.name} is al lid; je toont de uitnodiging opnieuw.")
+        Notice(
+            when {
+                start != null -> "Je koos ${start.name}. Klopt dat? Tik op de persoon hieronder."
+                hits.isNotEmpty() -> "We zochten \"${query.trim()}\" in de lijst met mensen. Tik op de persoon die ${c.name} is."
+                else -> "Zoek ${c.name} in de lijst met mensen en tik op de juiste persoon."
+            },
+        )
         start?.let { PersonChoice(state, it, highlighted = true) { onPick(it) } }
-        OutlinedTextField(query, { query = it }, label = { Text("Naam zoeken") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(query, { query = it }, label = { Text("Zoeken in de lijst met mensen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         hits.forEach { p -> PersonChoice(state, p) { onPick(p) } }
-        if (hits.isEmpty() && start == null) Hint("Niemand gevonden met deze naam.")
-        OutlinedButton(onClick = { onPick(null) }, modifier = Modifier.fillMaxWidth()) { Text("Iemand van buiten de gemeenschap") }
+        if (hits.isEmpty() && start == null) Hint("Niemand gevonden met deze naam. Probeer een deel van de naam.")
+        VSpace(8.dp)
+        Hint("Staat ${c.name} niet in de lijst, bijvoorbeeld een hulpverlener van buiten de gemeenschap?")
+        TextButton(onClick = { if (hits.isNotEmpty() || start != null) confirmOutside = true else onPick(null) }) {
+            Text("Iemand van buiten de gemeenschap")
+        }
     }
+    if (confirmOutside) AlertDialog(
+        onDismissRequest = { confirmOutside = false },
+        title = { Text("Iemand van buiten?") },
+        text = { Text("Er staan mensen in de lijst die op ${c.name} lijken. Hoort ${c.name} bij geen van hen? Dan wordt ${c.name} toegelaten zonder koppeling aan een persoon.") },
+        confirmButton = { TextButton(onClick = { confirmOutside = false; onPick(null) }) { Text("Ja, van buiten") } },
+        dismissButton = { TextButton(onClick = { confirmOutside = false }) { Text("Terug") } },
+    )
 }
 
 /** Grote, aantikbare rij met naam, adres en huisgenoten; al gekoppelde personen zijn niet te kiezen. */
@@ -111,11 +139,15 @@ fun PersonChoice(state: CommunityState, p: Person, highlighted: Boolean = false,
         Modifier.fillMaxWidth().alpha(if (taken != null) 0.5f else 1f).clickable(enabled = taken == null, onClick = onClick),
         colors = if (highlighted) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(p.name, style = MaterialTheme.typography.titleMedium)
-            Text(p.address?.label ?: "Geen woonadres", style = MaterialTheme.typography.bodyMedium)
-            housemates(state, p).takeIf { it.isNotEmpty() }?.let { Text("Woont met " + it.joinToString(", "), style = MaterialTheme.typography.bodyMedium) }
-            if (taken != null) Hint("Al gekoppeld aan ${state.memberName(taken)}")
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(p.name, style = MaterialTheme.typography.titleMedium)
+                Text(p.address?.label ?: "Geen woonadres", style = MaterialTheme.typography.bodyMedium)
+                housemates(state, p).takeIf { it.isNotEmpty() }?.let { Text("Woont met " + it.joinToString(", "), style = MaterialTheme.typography.bodyMedium) }
+                if (taken != null) Hint("Al gekoppeld aan ${state.memberName(taken)}")
+            }
+            // Pijltje: de tegel zelf is de keuze, niet een knop eronder.
+            if (taken == null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Kiezen", tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

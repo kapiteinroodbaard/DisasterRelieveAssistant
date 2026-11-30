@@ -84,7 +84,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
         Column(Modifier.padding(horizontal = 16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = severityColor(p.severity).copy(alpha = 0.15f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    SeverityLine(p.severity)
+                    SeverityLine(p.severity, p.openNeeds)
                     Text(p.name, style = MaterialTheme.typography.headlineSmall)
                     Text(p.groupLabel + (p.linkedMember?.let { " · hulpverlener ${state.memberName(it)}" } ?: ""))
                     if (p.address != null) Text(
@@ -96,16 +96,21 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
                     Text("Laatste contact: " + contactText(state, p))
                 }
             }
-            StepTitle(1, "Contact")
-            // Eén knop: hoe het contact was (gezien of gebeld) maakt niet uit. Legt SEEN vast; het eventtype blijft.
-            OutlinedButton(onClick = {
-                feedback.pending("✓ Contact vastgelegd voor ${p.givenName.ifBlank { p.name }}", listOf(PersonContact(p.id, ContactKind.SEEN)))
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Contact gehad") }
+            // Bij jezelf geen "Contact gehad": je eigen statusmelding telt al als contact. De nummering schuift mee.
+            val self = p.linkedMember == me
+            var step = 0
+            if (!self) {
+                StepTitle(++step, "Contact")
+                // Eén knop: hoe het contact was (gezien of gebeld) maakt niet uit. Legt SEEN vast; het eventtype blijft.
+                OutlinedButton(onClick = {
+                    feedback.pending("✓ Contact vastgelegd voor ${p.givenName.ifBlank { p.name }}", listOf(PersonContact(p.id, ContactKind.SEEN)))
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Contact gehad") }
+            }
 
-            StepTitle(2, "Gezondheid en verblijf")
+            StepTitle(++step, "Gezondheid en verblijf")
             PersonStatusEditor(repo, state, p)
 
-            StepTitle(3, "Hulpvragen")
+            StepTitle(++step, "Hulpvragen")
             NeedsList(repo, state, p, nav)
             OutlinedButton(onClick = { dialog = "need" }, modifier = Modifier.fillMaxWidth()) { Text("Hulp vragen") }
 

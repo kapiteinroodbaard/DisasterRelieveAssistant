@@ -101,7 +101,11 @@ data class HistoryEntry(val at: Hlc, val author: String, val text: String)
 
 data class Photo(val id: String, val ref: PhotoRef, val caption: String, val at: Long, val by: String)
 
-enum class Severity(val rank: Int) { OK(0), UNKNOWN(1), WARNING(2), DECEASED(3), CRITICAL(4) }
+/**
+ * Ernst van een persoon of adres, oplopend (vergelijken gaat op volgorde). [NEEDS] is gezond of onbekend met een open
+ * hulpvraag, apart van [WARNING] (lichtgewond), zodat een hulpvraag niet als gewond gelezen wordt. Afgeleid, geen event.
+ */
+enum class Severity(val rank: Int) { OK(0), UNKNOWN(1), NEEDS(2), WARNING(3), DECEASED(4), CRITICAL(5) }
 
 /** Waar een persoon nu is. [markerId], [withPersonId] of [address] horen bij de bijbehorende [kind]. */
 data class Whereabouts(
@@ -158,7 +162,8 @@ data class Person(
         get() = when {
             health == Health.SERIOUSLY_INJURED || health == Health.MISSING -> Severity.CRITICAL
             health == Health.DECEASED -> Severity.DECEASED
-            health == Health.LIGHTLY_INJURED || openNeeds.isNotEmpty() -> Severity.WARNING
+            health == Health.LIGHTLY_INJURED -> Severity.WARNING
+            openNeeds.isNotEmpty() -> Severity.NEEDS
             health == Health.UNKNOWN -> Severity.UNKNOWN
             else -> Severity.OK
         }

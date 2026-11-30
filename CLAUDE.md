@@ -59,6 +59,8 @@ DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uits
   `LocalFeedback` (`Feedback.pending` = uitgesteld vastleggen met "Ongedaan maken", `Feedback.revertible` = vorige waarde
   terugzetten); hoofdactie in `BottomActionBar`; nodige uitleg als `Notice`, niet als `Hint`; status/prioriteit nooit
   alleen in kleur (`severityIcon`, `PriorityBadge`); hoogstens één blokkerende dialoog (`AppRoot`).
+  Uitleg bij het eerste bezoek aan Nu/Taken/Mensen: `ui/Tutorial.kt` (stappen in `Tutorials`, doelen met
+  `Modifier.tutorialTarget(id)`, coordinators een eigen uitgebreide set); gezien per telefoon in `Settings.tutorialsSeen`.
 - **Taken**: status is afgeleid (verzoek = nog geen prioriteit, open, in uitvoering, afgerond). "Status opnemen" krijgt in
   de projector standaard P2 en 1 hulpverlener, behoeften en gemeenschapstaken beginnen als verzoek. De takenlimiet
   (max. taken tegelijk per hulpverlener) is een gemeenschapsinstelling (`task_limit_set`, `Settings.taskLimit`, default 2).

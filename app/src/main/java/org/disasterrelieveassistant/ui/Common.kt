@@ -53,6 +53,7 @@ import java.util.Date
 import java.util.Locale
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.RemoveCircle
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.Help
@@ -177,6 +178,7 @@ fun severityColor(s: Severity): Color = when (s) {
     Severity.CRITICAL -> Color(0xFFD32F2F)
     Severity.DECEASED -> Color(0xFF212121)
     Severity.WARNING -> Color(0xFFE65100)
+    Severity.NEEDS -> Color(0xFFA15C00)
     Severity.UNKNOWN -> Color(0xFF7E57C2)
     Severity.OK -> Color(0xFF388E3C)
 }
@@ -186,6 +188,7 @@ fun severityIcon(s: Severity): ImageVector = when (s) {
     Severity.CRITICAL -> Icons.Default.Error
     Severity.DECEASED -> Icons.Default.RemoveCircle
     Severity.WARNING -> Icons.Default.Warning
+    Severity.NEEDS -> Icons.Default.VolunteerActivism
     Severity.UNKNOWN -> Icons.AutoMirrored.Filled.Help
     Severity.OK -> Icons.Default.CheckCircle
 }
@@ -194,7 +197,8 @@ fun severityIcon(s: Severity): ImageVector = when (s) {
 fun severityLabel(s: Severity): String = when (s) {
     Severity.CRITICAL -> "Zorg nodig: zwaargewond of vermist"
     Severity.DECEASED -> "Overleden"
-    Severity.WARNING -> "Let op: lichtgewond of iets nodig"
+    Severity.WARNING -> "Let op: lichtgewond"
+    Severity.NEEDS -> "Heeft hulp nodig"
     Severity.UNKNOWN -> "Nog onbekend"
     Severity.OK -> "In orde"
 }

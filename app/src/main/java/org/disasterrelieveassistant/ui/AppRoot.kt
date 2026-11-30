@@ -78,7 +78,8 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
     val scope = rememberCoroutineScope()
     val feedback = remember { Feedback(repo, SnackbarHostState(), scope) }
     val issues = rememberPhoneIssues()
-    CompositionLocalProvider(LocalFeedback provides feedback) {
+    val tutorialTargets = remember { TutorialTargets() }
+    CompositionLocalProvider(LocalFeedback provides feedback, LocalTutorialTargets provides tutorialTargets) { Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // Niet-blokkerende statusbalken boven elk scherm (spec peer-sync, design D8).
             // Delen met anderen uit staat als probleem in de telefoonbalk (zoals Bluetooth uit).
@@ -90,11 +91,14 @@ fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
             }
         }
         // Hoogstens één blokkerende melding: eerst de eigen status, dan een toewijzing (spec app-usability).
+        // Uitleg bij het eerste bezoek pas als er geen blokkerende melding openstaat.
         if (!SelfStatusGate(repo, nav)) {
             val state by repo.state.collectAsState()
-            repo.me?.let { me -> state.pendingAssignmentsOf(me).firstOrNull()?.let { AssignmentDialog(repo, state, it, me) } }
+            val assignment = repo.me?.let { me -> state.pendingAssignmentsOf(me).firstOrNull()?.let { it to me } }
+            if (assignment != null) AssignmentDialog(repo, state, assignment.first, assignment.second)
+            else TutorialHost(repo, nav)
         }
-    }
+    } }
     // State van schermen die van de stack zijn gehaald vergeten; anders opent een nieuw formulier (zelfde sleutel)
     // met de invoer van de vorige keer.
     val known = remember { HashSet<String>() }
@@ -236,9 +240,9 @@ private fun MoreTab(nav: Nav, isAdmin: Boolean) {
         MoreItem("Weer", "Verwachting, waarschuwingen, zon", Icons.Default.Cloud, Screen.Weather),
         MoreItem("Gegevens delen", "Met wie en wanneer, handmatig verbinden", Icons.Default.Sync, Screen.Sync),
         MoreItem("Hulpverleners", "Wie de app gebruikt: toelaten, coordinators", Icons.Default.Groups, Screen.Members),
-        if (isAdmin) MoreItem("Gemeenschap", "Naam, locatie, hoofdkwartier, taken tegelijk", Icons.Default.Home, Screen.Community) else null,
+        MoreItem("Gemeenschap", if (isAdmin) "Naam, locatie, hoofdkwartier, taken tegelijk, verlaten" else "Gemeenschap verlaten", Icons.Default.Home, Screen.Community),
         MoreItem("Offline kaarten", "Gebied downloaden en delen", Icons.Default.Terrain, Screen.MapPackages),
-        MoreItem("Instellingen", "Weergave, gemeenschap verlaten", Icons.Default.Settings, Screen.Settings),
+        MoreItem("Instellingen", "Weergave, uitleg bij schermen", Icons.Default.Settings, Screen.Settings),
         MoreItem("Hulp en voorbereiding", "Checklist router, installeren", Icons.AutoMirrored.Filled.Help, Screen.Help),
         MoreItem("App delen", "Installeren op andere telefoons", Icons.Default.Share, Screen.ShareApp),
         MoreItem("Over Rampenhulp", "Versie ${BuildConfig.VERSION_NAME}, licentie, bronnen", Icons.Default.Info, Screen.About),

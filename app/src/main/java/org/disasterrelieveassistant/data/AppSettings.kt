@@ -34,6 +34,12 @@ data class Settings(
     val selfSetupAsked: Boolean = false,
     /** Bewust offline: delen met anderen (en daarmee locatie) staat uit en gaat niet vanzelf weer aan. */
     val sharingOff: Boolean = false,
+    /** Mededelingen die de gebruiker op Nu met ✕ verborg; op het scherm Mededelingen blijven ze staan. */
+    val hiddenAnnouncements: Set<String> = emptySet(),
+    /** Uitleg bij het eerste bezoek aan een scherm tonen (Instellingen). */
+    val tutorialsOn: Boolean = true,
+    /** Uitleg die de gebruiker al zag of oversloeg ([org.disasterrelieveassistant.ui.Tutorials]). */
+    val tutorialsSeen: Set<String> = emptySet(),
 )
 
 class AppSettings(context: Context) {
@@ -56,6 +62,9 @@ class AppSettings(context: Context) {
             activitySeen = prefs.getLong("activitySeen", d.activitySeen),
             selfSetupAsked = prefs.getBoolean("selfSetupAsked", d.selfSetupAsked),
             sharingOff = prefs.getBoolean("sharingOff", d.sharingOff),
+            hiddenAnnouncements = prefs.getStringSet("hiddenAnnouncements", null)?.toSet() ?: d.hiddenAnnouncements,
+            tutorialsOn = prefs.getBoolean("tutorialsOn", d.tutorialsOn),
+            tutorialsSeen = prefs.getStringSet("tutorialsSeen", null)?.toSet() ?: d.tutorialsSeen,
         )
     }
 
@@ -69,6 +78,9 @@ class AppSettings(context: Context) {
             .putLong("activitySeen", s.activitySeen)
             .putBoolean("selfSetupAsked", s.selfSetupAsked)
             .putBoolean("sharingOff", s.sharingOff)
+            .putStringSet("hiddenAnnouncements", s.hiddenAnnouncements)
+            .putBoolean("tutorialsOn", s.tutorialsOn)
+            .putStringSet("tutorialsSeen", s.tutorialsSeen)
             .apply()
         _flow.value = read()
     }

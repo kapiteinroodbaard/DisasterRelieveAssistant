@@ -50,7 +50,7 @@ fun MapLegendSheet(onDismiss: () -> Unit) {
             LegendRow({ HouseMark(gray, fill = 1f, question = true) }, "Onbekend: nog niet bezocht")
             LegendRow({ CountMark() }, "Getal: zoveel mensen zijn er nu")
             SectionTitle("Kleur van een huis of persoon")
-            listOf(Severity.CRITICAL, Severity.WARNING, Severity.UNKNOWN, Severity.OK, Severity.DECEASED).forEach { s ->
+            listOf(Severity.CRITICAL, Severity.WARNING, Severity.NEEDS, Severity.UNKNOWN, Severity.OK, Severity.DECEASED).forEach { s ->
                 LegendRow({ Icon(severityIcon(s), null, tint = severityColor(s)) }, severityLabel(s))
             }
             SectionTitle("Mensen met de app")

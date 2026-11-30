@@ -119,7 +119,7 @@ class ScreenshotTest {
                 HeadquartersRef("Kerk", "Kerkplein 1", lat, lon),
             )
         }
-        repo.settings.update { it.copy(selfSetupAsked = true) }
+        repo.settings.update { it.copy(selfSetupAsked = true, tutorialsOn = false) }
 
         val esther = Identity.generate(); val kees = Identity.generate(); val lisa = Identity.generate(); val thomas = Identity.generate()
         listOf(esther to "Esther", kees to "Kees", lisa to "Lisa", thomas to "Thomas").forEach { (id, n) -> repo.emit(MemberAdded(id.id, n)) }

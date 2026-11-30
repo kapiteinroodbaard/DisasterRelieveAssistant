@@ -142,12 +142,12 @@ fun TasksTab(repo: Repository, nav: Nav) {
     var menu by remember { mutableStateOf(false) }
     fun mineOnly(list: List<Task>) = if (onlyMine) list.filter { me in it.helpers } else list
     Scaffold(floatingActionButton = {
-        if (tab != LOG) ExtendedFloatingActionButton(onClick = { nav.go(Screen.TaskNew()) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Taak") })
+        if (tab != LOG) ExtendedFloatingActionButton(onClick = { nav.go(Screen.TaskNew()) }, modifier = Modifier.tutorialTarget("tasks.new"), icon = { Icon(Icons.Default.Add, null) }, text = { Text("Taak") })
     }) { pad ->
         Column(Modifier.padding(pad)) {
             // Drie vaste tabbladen, de rest in het menu (spec task-coordination "Open en bezig voor de coordinator").
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CappedFontScale { TabRow(tab.coerceAtMost(2), Modifier.weight(1f)) {
+                CappedFontScale { TabRow(tab.coerceAtMost(2), Modifier.weight(1f).tutorialTarget("tasks.tabs")) {
                     // Aantal als badge, zodat de tabnaam ook op een smalle telefoon en met grote letters past.
                     @Composable
                     fun Label(text: String, n: Int) = BadgedBox(badge = { if (n > 0) Badge { Text("$n") } }) { Text(text, maxLines = 1) }
@@ -155,7 +155,7 @@ fun TasksTab(repo: Repository, nav: Nav) {
                     Tab(tab == 1, { tab = 1 }, text = { Label("Open", open.size) })
                     Tab(tab == 2, { tab = 2 }, text = { Label("Bezig", busy.size) })
                 } }
-                Box {
+                Box(Modifier.tutorialTarget("tasks.menu")) {
                     IconButton(onClick = { menu = true }) {
                         BadgedBox(badge = { if (unseen > 0) Badge { Text("$unseen") } }) { Icon(Icons.Default.MoreVert, "Afgerond en logboek") }
                     }
@@ -229,13 +229,13 @@ private fun RescuerTasks(state: CommunityState, mine: List<Task>, nav: Nav) {
         .sortedWith(taskOrder)
     val (busy, open) = others.partition { it.isFull }
     LazyColumn(Modifier.fillMaxSize()) {
-        item { SectionTitle("Mijn taken (${mine.size}/$limit)", Modifier.padding(horizontal = 16.dp)) }
+        item { SectionTitle("Mijn taken (${mine.size}/$limit)", Modifier.padding(horizontal = 16.dp).tutorialTarget("tasks.mine")) }
         items(mine, key = { "m" + it.id }) { TaskRow(state, it) { nav.go(Screen.TaskDetail(it.id)) } }
         if (mine.isEmpty()) item { Hint("Je hebt nu geen taak. Kies hieronder een taak.", Modifier.padding(16.dp)) }
         if (mine.size >= limit) {
             item { Notice("Je hebt al ${mine.size} taken. Rond eerst een taak af, dan kun je een nieuwe oppakken.", NoticeKind.WARNING, Modifier.padding(12.dp)) }
         } else {
-            item { SectionTitle("Kun je oppakken (${open.size})", Modifier.padding(horizontal = 16.dp)) }
+            item { SectionTitle("Kun je oppakken (${open.size})", Modifier.padding(horizontal = 16.dp).tutorialTarget("tasks.open")) }
             items(open, key = { it.id }) { TaskRow(state, it, showHelpers = true) { nav.go(Screen.TaskDetail(it.id)) } }
             if (open.isEmpty()) item { Hint("Er zijn nu geen taken waarvoor je je kunt aanmelden.", Modifier.padding(16.dp)) }
         }

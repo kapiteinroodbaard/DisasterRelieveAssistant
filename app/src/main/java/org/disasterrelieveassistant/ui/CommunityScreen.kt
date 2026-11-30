@@ -43,8 +43,9 @@ import org.disasterrelieveassistant.ui.map.HeadquartersPicker
 import org.disasterrelieveassistant.weather.WeatherFetcher
 
 /**
- * Instellingen voor de hele gemeenschap, alleen voor de coordinator (spec app-settings "Scherm Gemeenschap"):
- * naam, locatie, hoofdkwartier, weerregio, takenlimiet en gevarenzone, elk als kopje, waarde en één knop "Wijzigen".
+ * Instellingen voor de hele gemeenschap (spec app-settings "Scherm Gemeenschap"): voor de coordinator naam, locatie,
+ * hoofdkwartier, weerregio, takenlimiet en gevarenzone, elk als kopje, waarde en één knop "Wijzigen". Iedereen ziet
+ * onderaan "Gemeenschap verlaten".
  */
 @Composable
 fun CommunityScreen(repo: Repository, nav: Nav) {
@@ -57,8 +58,10 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
     Column(Modifier.fillMaxSize()) {
         SubScreenBar("Gemeenschap", nav::back)
         Column(Modifier.padding(16.dp).verticalScrollable(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            // Hulpverleners zien hier alleen "Gemeenschap verlaten".
             if (!isAdmin) {
-                Notice("Alleen een coordinator kan de instellingen van de gemeenschap wijzigen.")
+                DangerTitle()
+                LeaveCard(repo)
                 return@Column
             }
             SettingRow("Naam", state.name ?: "–") { renaming = true }
@@ -71,7 +74,9 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
                 "Taken tegelijk per hulpverlener", "${state.settings.taskLimit} taken tegelijk",
                 info = "Zoveel taken pakt een hulpverlener hoogstens tegelijk op. Bij een lagere limiet blijft iedereen aangemeld.",
             ) { pickingLimit = true }
-            DangerZone(repo)
+            DangerTitle()
+            ClearDataCard(repo)
+            LeaveCard(repo)
         }
     }
     if (renaming) TextDialog("Naam van de gemeenschap", "Naam", state.name.orEmpty(), onDismiss = { renaming = false }) { t ->
@@ -143,14 +148,18 @@ private val clearable = listOf(
     DataCategory.ACTIVITY to "Logboek",
 )
 
+@Composable
+private fun DangerTitle() {
+    Text("Gevarenzone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+}
+
 /** Alleen voor de coordinator: gekozen data wissen bij de hele gemeenschap. */
 @Composable
-private fun DangerZone(repo: Repository) {
+private fun ClearDataCard(repo: Repository) {
     var chosen by remember { mutableStateOf(emptySet<String>()) }
     var confirm by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf<String?>(null) }
     val error = MaterialTheme.colorScheme.error
-    Text("Gevarenzone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = error)
     Card(
         Modifier.fillMaxWidth().border(1.dp, error, MaterialTheme.shapes.medium),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)),
@@ -194,3 +203,39 @@ private fun DangerZone(repo: Repository) {
     }
 }
 
+/** Voor elk lid, ook hulpverleners: de gemeenschap verlaten en alles van dit toestel wissen (spec community-identity). */
+@Composable
+private fun LeaveCard(repo: Repository) {
+    var confirm by remember { mutableStateOf(false) }
+    val error = MaterialTheme.colorScheme.error
+    Card(
+        Modifier.fillMaxWidth().border(1.dp, error, MaterialTheme.shapes.medium),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Gemeenschap verlaten", style = MaterialTheme.typography.titleMedium, color = error)
+            Text(
+                "Alles van de gemeenschap verdwijnt van deze telefoon: mensen, taken, foto's, offline kaarten en je sleutels. " +
+                    "Wat anderen al hebben, blijft bij hen staan.",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Button(
+                onClick = { confirm = true },
+                colors = ButtonDefaults.buttonColors(containerColor = error, contentColor = MaterialTheme.colorScheme.onError),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Gemeenschap verlaten") }
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Gemeenschap verlaten?") },
+        text = {
+            Text(
+                "Alles van de app op deze telefoon wordt gewist. Dit kan niet ongedaan worden gemaakt. De app sluit; open hem " +
+                    "daarna opnieuw om een gemeenschap te maken of toe te treden.",
+            )
+        },
+        confirmButton = { TextButton(onClick = { confirm = false; repo.leaveCommunity() }) { Text("Verlaten", color = error) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuleren") } },
+    )
+}

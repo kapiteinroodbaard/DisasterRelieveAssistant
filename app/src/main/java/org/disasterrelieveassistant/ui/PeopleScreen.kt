@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -168,12 +169,12 @@ fun PeopleTab(repo: Repository, nav: Nav) {
         )
     }
     Scaffold(floatingActionButton = {
-        ExtendedFloatingActionButton(onClick = { addChoice = true }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Persoon") })
+        ExtendedFloatingActionButton(onClick = { addChoice = true }, modifier = Modifier.tutorialTarget("people.add"), icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("Persoon") })
     }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad)) {
             item { SelfCheckCard(repo, mine, nav) }
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).tutorialTarget("people.search"), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(query, { query = it }, label = { Text("Naam zoeken") }, singleLine = true, modifier = Modifier.weight(1f))
                     IconButton(onClick = { showFilters = !showFilters }) { Icon(Icons.Default.FilterAlt, "Filters", tint = if (f.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }
                 }
@@ -186,7 +187,7 @@ fun PeopleTab(repo: Repository, nav: Nav) {
                     Triple("Geen contact > 12 uur", PeopleFilter(contact = ContactFilter.STALE, contactHours = 12), f.contact == ContactFilter.STALE && f.contactHours == 12),
                     Triple("Hulpverleners", PeopleFilter(helper = true), f.helper),
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.tutorialTarget("people.quick").horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     quick.forEach { (label, qf, on) ->
                         val n = all.count { qf.matches(it, now) }
                         FilterChip(on, { PeopleFilterHolder.filter = if (on) PeopleFilter() else qf }, { Text("$label ($n)") })
@@ -200,7 +201,9 @@ fun PeopleTab(repo: Repository, nav: Nav) {
                     style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(16.dp, 8.dp),
                 )
             }
-            items(list, key = { it.id }) { p -> PersonRow(state, p) { nav.go(Screen.PersonDetail(p.id)) } }
+            itemsIndexed(list, key = { _, p -> p.id }) { i, p ->
+                PersonRow(state, p, if (i == 0) Modifier.tutorialTarget("people.first") else Modifier) { nav.go(Screen.PersonDetail(p.id)) }
+            }
             if (all.isEmpty()) item {
                 Hint("Nog niemand ingevoerd. Voer de leden van de gemeenschap in met \"Persoon\", het liefst vóór een ramp.", Modifier.padding(16.dp))
             }
@@ -260,9 +263,9 @@ fun SelfStatusGate(repo: Repository, nav: Nav): Boolean {
 }
 
 @Composable
-fun PersonRow(state: CommunityState, p: Person, onClick: () -> Unit) {
+fun PersonRow(state: CommunityState, p: Person, modifier: Modifier = Modifier, onClick: () -> Unit) {
     // Elke persoon als tegel met afgeronde hoeken, net als de taken; het icoon staat altijd verticaal in het midden.
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    Card(onClick = onClick, modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(severityIcon(p.severity), null, Modifier.size(28.dp), tint = onBackground(severityColor(p.severity)))
             Spacer(Modifier.width(16.dp))
@@ -391,8 +394,8 @@ fun PersonNewScreen(repo: Repository, nav: Nav, lat: Double?, lon: Double?, addr
                 val (key, first) = save()
                 feedback.show("✓ $count ${if (count == 1) "persoon" else "personen"} opgeslagen")
                 when {
-                    // Na zelfregistratie meteen de eigen status doorgeven.
-                    self && first != null -> nav.replace(Screen.PersonDetail(first))
+                    // Na zelfregistratie naar Nu; daar vraagt de app meteen hoe het met je gaat.
+                    self && first != null -> nav.toTab(Tab.NOW)
                     key != null -> nav.replace(Screen.AddressDetail(key))
                     first != null -> nav.replace(Screen.PersonDetail(first))
                     else -> nav.back()

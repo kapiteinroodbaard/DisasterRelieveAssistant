@@ -30,7 +30,7 @@ data class PeopleFilter(
     val active get() = this != PeopleFilter()
 
     fun matches(p: Person, now: Long): Boolean {
-        if (care && p.severity < Severity.WARNING) return false
+        if (care && p.severity < Severity.NEEDS) return false
         if (unknown && p.health != Health.UNKNOWN && p.whereabouts.kind != WhereaboutsKind.UNKNOWN) return false
         when (contact) {
             ContactFilter.NEVER -> if (p.lastContact != null) return false
