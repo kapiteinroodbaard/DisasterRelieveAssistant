@@ -1,0 +1,32 @@
+Categories:
+  - Emergency Action
+  - Task
+License: GPL-3.0-or-later
+SourceCode: https://github.com/kapiteinroodbaard/DisasterRelieveAssistant
+IssueTracker: https://github.com/kapiteinroodbaard/DisasterRelieveAssistant/issues
+Changelog: https://github.com/kapiteinroodbaard/DisasterRelieveAssistant/releases
+
+AutoName: Rampenhulp
+
+RepoType: git
+Repo: https://github.com/kapiteinroodbaard/DisasterRelieveAssistant.git
+Binaries: https://github.com/kapiteinroodbaard/DisasterRelieveAssistant/releases/download/v%v/DisasterRelieveAssistant-v%v.apk
+
+Builds:
+  - versionName: 2.20.1
+    versionCode: 22001
+    commit: f32978ae98f33609aea461a3046f17a0e171c96e
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y -t trixie openjdk-21-jdk-headless
+      - update-alternatives --auto java
+    gradle:
+      - yes
+
+AllowedAPKSigningKeys: 5685fba3ae8b127fc44d602405e77a6182c95f6fe6482c758e27406cd22a907d
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 2.20.1
+CurrentVersionCode: 22001
