@@ -13,9 +13,9 @@ Repo: https://github.com/kapiteinroodbaard/DisasterRelieveAssistant.git
 Binaries: https://github.com/kapiteinroodbaard/DisasterRelieveAssistant/releases/download/v%v/DisasterRelieveAssistant-v%v.apk
 
 Builds:
-  - versionName: 2.25.0
-    versionCode: 22500
-    commit: bece0e527d873853a96556c1334c83a624876a42
+  - versionName: 2.26.0
+    versionCode: 22600
+    commit: f0122cf34efaf4febe756f67f251d7c190e86ba7
     subdir: app
     sudo:
       - apt-get update
@@ -28,5 +28,5 @@ AllowedAPKSigningKeys: 5685fba3ae8b127fc44d602405e77a6182c95f6fe6482c758e27406cd
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
-CurrentVersion: 2.25.0
-CurrentVersionCode: 22500
+CurrentVersion: 2.26.0
+CurrentVersionCode: 22600
