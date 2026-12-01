@@ -47,6 +47,7 @@ import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.engine.EngineState
 import org.disasterrelieveassistant.sync.engine.SyncEngine
+import org.disasterrelieveassistant.sync.engine.SwitchableTransport
 import org.disasterrelieveassistant.sync.engine.Transport
 import org.disasterrelieveassistant.transport.BleTransport
 import org.disasterrelieveassistant.transport.LanTransport
@@ -122,6 +123,7 @@ class DeploymentService : Service() {
         scope.launch { watchQuietTasks() }
         scope.launch { watchWeather() }
         watchInternet()
+        relayCallback = InternetSharing.start(this, repo, scope)
         // Locatie later aangezet (of uitgezet): providers opnieuw kiezen, anders blijft het delen stil.
         registerReceiver(providersReceiver, android.content.IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION))
         registerReceiver(bluetoothReceiver, android.content.IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
@@ -148,10 +150,12 @@ class DeploymentService : Service() {
         val node = AppSyncNode(repo, identity, creds)
         val log: (String) -> Unit = { android.util.Log.i("DRA-sync", it) }
         val lanT = LanTransport(this, creds.tagHex, log).also { _lan.value = it }
+        // Per telefoon aan/uit te zetten op Nu; de engine stopt en start ze vanzelf.
+        val settings = repo.settings
         val transports = listOf<Transport>(
-            lanT,
-            WifiAwareTransport(this, creds.tagHex, awarePassphrase(creds.key), log),
-            BleTransport(this, creds.tagHex, log),
+            SwitchableTransport(lanT) { settings.value.shareWifi },
+            SwitchableTransport(WifiAwareTransport(this, creds.tagHex, awarePassphrase(creds.key), log)) { settings.value.shareWifi },
+            SwitchableTransport(BleTransport(this, creds.tagHex, log)) { settings.value.shareBluetooth },
         )
         val e = SyncEngine(node, transports, es, maxConnections = Fixed.MAX_CONNECTIONS, log = log)
         engine = e
@@ -373,6 +377,7 @@ class DeploymentService : Service() {
     // --- Weer ophalen zodra er internet is (spec weather-info) ---
 
     private var internetCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    private var relayCallback: android.net.ConnectivityManager.NetworkCallback? = null
 
     private fun watchInternet() {
         val cm = getSystemService(android.net.ConnectivityManager::class.java)
@@ -453,7 +458,7 @@ class DeploymentService : Service() {
         if (started) runCatching { unregisterReceiver(providersReceiver) }
         if (started) runCatching { unregisterReceiver(bluetoothReceiver) }
         getSystemService(NotificationManager::class.java).cancel(BT_NOTIF_ID)
-        internetCallback?.let { cb -> runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
+        listOfNotNull(internetCallback, relayCallback).forEach { cb -> runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
         stopEngine()
         _running.value = false
         scope.cancel()
@@ -493,7 +498,7 @@ class DeploymentService : Service() {
 
         /** Bewust uitzetten: blijft uit (ook na herstart van de app) tot de gebruiker het weer aanzet. */
         fun stop() {
-            Repository.get(context).settings.update { it.copy(sharingOff = true) }
+            Repository.get(context).settings.update { it.copy(shareBluetooth = false, shareWifi = false, shareInternet = false) }
             context.stopService(Intent(context, DeploymentService::class.java))
         }
     }

@@ -42,6 +42,7 @@ class TestNode(
     fun state() = Projector.project(events.all())
     override fun wantedBlobs() = WantedBlobs.missing(state(), blobs)
     override fun resolveBlob(hash: String) = WantedBlobs.index(state())[hash]
+    override fun acceptsPeer(peerId: String) = state().members[peerId]?.isRevoked != true
     override fun onEventsReceived(events: List<Event>) { synchronized(received) { events.forEach { received += "event:${it.id}" } } }
     override fun onChunkReceived(ref: BlobRef) { synchronized(received) { received += "chunk:${ref.hash}" }; onChunk(ref) }
 

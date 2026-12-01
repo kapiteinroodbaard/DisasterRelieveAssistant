@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import org.disasterrelieveassistant.core.crypto.Crypto
 import org.disasterrelieveassistant.sync.net.Connection
+import org.disasterrelieveassistant.sync.net.HandshakeFailed
 import org.disasterrelieveassistant.sync.net.SecureChannel
 import org.disasterrelieveassistant.sync.protocol.SessionProgress
 import org.disasterrelieveassistant.sync.protocol.SyncNode
@@ -206,6 +207,10 @@ class SyncEngine(
         val secure = withTimeout(20_000) {
             if (outgoing) SecureChannel.initiate(raw, node.identity, node.credentials)
             else SecureChannel.accept(raw, node.identity, node.credentials)
+        }
+        if (!node.acceptsPeer(secure.peerId)) {
+            secure.close()
+            throw HandshakeFailed("toegang afgenomen")
         }
         val tag = nodeTagOf(secure.peerId)
         update(id) { it.copy(peerId = secure.peerId, nodeTag = tag) }

@@ -69,8 +69,11 @@ import org.disasterrelieveassistant.core.i18n.tr
 
 @Composable
 fun AppRoot(repo: Repository, nav: Nav, requestPermissions: () -> Unit) {
-    // Aanzetten door de gebruiker heft bewust offline op; de start bij het openen van de app respecteert het.
-    val turnOn = remember(requestPermissions) { { repo.settings.update { it.copy(sharingOff = false) }; requestPermissions() } }
+    // Aanzetten door de gebruiker heft bewust offline op (Bluetooth en wifi weer aan); de start bij het openen van de
+    // app respecteert het.
+    val turnOn = remember(requestPermissions) {
+        { repo.settings.update { if (it.sharingOff) it.copy(shareBluetooth = true, shareWifi = true) else it }; requestPermissions() }
+    }
     // Per scherm in de stack eigen bewaarde state (scrollpositie, invoer), ook als er een scherm bovenop komt.
     val holder = rememberSaveableStateHolder()
     // Hier lezen (niet alleen binnen de content-lambda's hieronder), zodat AppRoot bij elke schermwissel opnieuw

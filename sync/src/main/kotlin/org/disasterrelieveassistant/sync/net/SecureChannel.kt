@@ -86,20 +86,7 @@ object SecureChannel {
     }
 
     /** HKDF-SHA256 (RFC 5869). */
-    fun hkdf(ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray {
-        val prk = Crypto.hmacSha256(salt, ikm)
-        val out = ByteArray(length)
-        var prev = ByteArray(0)
-        var pos = 0
-        var i = 1
-        while (pos < length) {
-            prev = Crypto.hmacSha256(prk, prev + info + byteArrayOf(i.toByte()))
-            val n = minOf(prev.size, length - pos)
-            System.arraycopy(prev, 0, out, pos, n)
-            pos += n; i++
-        }
-        return out
-    }
+    fun hkdf(ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int) = Crypto.hkdf(ikm, salt, info, length)
 }
 
 /** Versleutelde verbinding na een geslaagde handshake. [peerId] is de identiteit (publieke sleutel) van de peer. */

@@ -1,0 +1,3 @@
+• Delen via internet: als een coordinator het aanzet, wisselen telefoons met internet versleuteld gegevens uit via openbare Nostr-relays, ook over grote afstand (foto's en locaties niet)
+• Nu: aparte schakelaars voor Bluetooth, wifi in de buurt en internet
+• Wie zijn toegang verloor, krijgt ook via Bluetooth en wifi niets meer; via internet een nieuwe sleutel

@@ -12,7 +12,7 @@ import org.disasterrelieveassistant.core.location.LocationStore
 
 /** Versleutelde lokale database (SQLCipher, design D3). Het wachtwoord staat in de [KeyVault]. */
 class AppDatabase(context: Context, password: ByteArray, name: String = DB_NAME) :
-    SQLiteOpenHelper(context, name, password, null, 1, 0, null, null, true) {
+    SQLiteOpenHelper(context, name, password, null, 2, 0, null, null, true) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -26,9 +26,15 @@ class AppDatabase(context: Context, password: ByteArray, name: String = DB_NAME)
                 member TEXT PRIMARY KEY, lat REAL NOT NULL, lon REAL NOT NULL, accuracy REAL NOT NULL,
                 time INTEGER NOT NULL, paused INTEGER NOT NULL, sig TEXT NOT NULL)""",
         )
+        createRelaySeen(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createRelaySeen(db)
+    }
+
+    /** Events die al op een relay staan (delen via internet, sinds 2.26). */
+    private fun createRelaySeen(db: SQLiteDatabase) = db.execSQL("CREATE TABLE relay_seen (id TEXT PRIMARY KEY)")
 
     companion object {
         const val DB_NAME = "community.db"
@@ -109,4 +115,32 @@ class SqlLocationStore(private val db: AppDatabase) : LocationStore {
     }
 
     @Synchronized override fun all(): List<LocationRecord> = cache.values.toList()
+}
+
+/** [RelayLedger] op de versleutelde database (gezien) en voorkeuren (tot wanneer per relay opgehaald). */
+class SqlRelayLedger(private val db: AppDatabase, context: Context) : org.disasterrelieveassistant.sync.relay.RelayLedger {
+    private val prefs = context.getSharedPreferences("relays", Context.MODE_PRIVATE)
+    private val cache: HashSet<String> by lazy {
+        HashSet<String>().also { set -> db.readableDatabase.rawQuery("SELECT id FROM relay_seen", null).use { c -> while (c.moveToNext()) set += c.getString(0) } }
+    }
+
+    override fun seen(): Set<String> = synchronized(this) { cache.toSet() }
+
+    override fun markSeen(ids: Collection<String>) = synchronized(this) {
+        val fresh = ids.filter { it !in cache }
+        if (fresh.isEmpty()) return
+        val w = db.writableDatabase
+        w.beginTransaction()
+        try {
+            fresh.forEach { w.execSQL("INSERT OR IGNORE INTO relay_seen (id) VALUES (?)", arrayOf(it)) }
+            w.setTransactionSuccessful()
+        } finally {
+            w.endTransaction()
+        }
+        cache += fresh
+    }
+
+    override fun cursor(relay: String): Long? = prefs.getLong("cursor:$relay", -1).takeIf { it >= 0 }
+
+    override fun setCursor(relay: String, epochSeconds: Long) = prefs.edit().putLong("cursor:$relay", epochSeconds).apply()
 }

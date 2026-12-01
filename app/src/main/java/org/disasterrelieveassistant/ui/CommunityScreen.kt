@@ -30,9 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.disasterrelieveassistant.sync.InternetSharing
 import org.disasterrelieveassistant.core.domain.MAX_TASK_LIMIT
 import org.disasterrelieveassistant.core.event.CommunityRenamed
+import org.disasterrelieveassistant.core.event.InternetSharingSet
 import org.disasterrelieveassistant.core.event.DataCategory
 import org.disasterrelieveassistant.core.event.DataCleared
 import org.disasterrelieveassistant.core.event.HeadquartersRef
@@ -75,6 +78,20 @@ fun CommunityScreen(repo: Repository, nav: Nav) {
                 tr("Taken tegelijk per hulpverlener"), tr("%s taken tegelijk", state.settings.taskLimit),
                 info = tr("Zoveel taken pakt een hulpverlener hoogstens tegelijk op. Bij een lagere limiet blijft iedereen aangemeld."),
             ) { pickingLimit = true }
+            val feedback = LocalFeedback.current
+            val internetOn = state.internet.enabled
+            SettingRow(
+                tr("Delen via internet"), if (internetOn) tr("Toegestaan") else tr("Uit voor iedereen"),
+                changeLabel = if (internetOn) tr("Uitzetten") else tr("Aanzetten"),
+                info = tr("Telefoons met internet wisselen versleuteld gegevens uit via openbare Nostr-relays, ook over grote afstand. Ieder zet het op de eigen telefoon zelf aan op Nu. Foto's en locaties gaan niet via internet."),
+            ) {
+                feedback.revertible(
+                    if (internetOn) tr("Delen via internet staat uit voor iedereen") else tr("Delen via internet is toegestaan"),
+                    InternetSharingSet(!internetOn), InternetSharingSet(internetOn),
+                )
+                // Meteen relays kiezen, zodat leden direct kunnen beginnen.
+                if (!internetOn) repo.scope.launch(Dispatchers.IO) { runCatching { InternetSharing.chooseRelays(repo, force = true) } }
+            }
             DangerTitle()
             ClearDataCard(repo)
             LeaveCard(repo)

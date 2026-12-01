@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.disasterrelieveassistant.core.crypto.BoxKeyPair
 import org.disasterrelieveassistant.core.crypto.Crypto
 import org.disasterrelieveassistant.core.crypto.Identity
 import org.disasterrelieveassistant.core.crypto.fromB64
@@ -53,6 +54,7 @@ class Repository(private val context: Context) {
     val events by lazy { SqlEventStore(db) }
     val locations by lazy { SqlLocationStore(db) }
     val blobs by lazy { FileBlobStore(File(context.filesDir, "blobs")) }
+    val relayLedger by lazy { SqlRelayLedger(db, context) }
     val importMemory by lazy { ImportMemory(File(context.filesDir, "contact-import.json")) }
     /** MeteoAlarm-landen en -regio's, offline meegeleverd (spec weather-info "Waarschuwingsregio"). */
     val meteoRegions by lazy {
@@ -120,6 +122,12 @@ class Repository(private val context: Context) {
         return freed
     }
 
+    /** Projectie over alles wat nu in het eventlog staat, meteen (niet op de achtergrond); niet vanaf de UI-thread. */
+    fun freshState(): CommunityState {
+        reprojectNow()
+        return _state.value
+    }
+
     fun requestReproject() {
         reproject.trySend(Unit)
     }
@@ -136,6 +144,12 @@ class Repository(private val context: Context) {
         val pub = prefs.getString("public", null) ?: return null
         val priv = runCatching { vault.get("identity_private") }.getOrNull() ?: return null
         return Identity(priv, pub.fromB64())
+    }
+
+    /** X25519-sleutelpaar om de internetsleutel te ontvangen; los van de identiteit, aangemaakt bij het eerste gebruik. */
+    val boxKey: BoxKeyPair by lazy {
+        runCatching { vault.get("box_private") }.getOrNull()?.let(BoxKeyPair::fromPrivate)
+            ?: BoxKeyPair.generate().also { vault.put("box_private", it.privateKey) }
     }
 
     fun createIdentity(name: String): Identity {
@@ -188,6 +202,8 @@ class Repository(private val context: Context) {
         emit(CommunityLocationSet(location.lat, location.lon, location.label, location.radiusKm))
         MapPackages.startDownload(this, location.label.substringBefore(','), MapPackages.square(location.lat, location.lon, location.radiusKm))
         scope.launch { WeatherFetcher.fetch(this@Repository) }
+        // Meteen ook de relays voor delen via internet kiezen: er is nu toch internet.
+        scope.launch { org.disasterrelieveassistant.sync.InternetSharing.chooseRelays(this@Repository, force = true) }
     }
 
     /** Laat een nieuwe gebruiker toe en geeft de uitnodigings-QR terug die de nieuwe gebruiker moet scannen. */

@@ -16,7 +16,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.SyncDisabled
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -47,6 +51,8 @@ import org.disasterrelieveassistant.core.event.PersonHealthSet
 import org.disasterrelieveassistant.core.weather.WeatherParsers
 import org.disasterrelieveassistant.data.Fixed
 import org.disasterrelieveassistant.data.Repository
+import org.disasterrelieveassistant.data.Settings
+import org.disasterrelieveassistant.sync.InternetSharing
 import org.disasterrelieveassistant.sync.DeploymentService
 import org.disasterrelieveassistant.core.i18n.tr
 import org.disasterrelieveassistant.core.i18n.trn
@@ -159,7 +165,7 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
                 }
             }
         }
-        SharingCard(running, turnOn)
+        SharingCard(repo, running, turnOn)
         VSpace(80.dp)
     }
 
@@ -168,18 +174,89 @@ fun NowTab(repo: Repository, nav: Nav, turnOn: () -> Unit) {
 }
 
 /**
- * Online of offline: delen met anderen aan of uit. Uit stopt ook het delen van de locatie, want die loopt via
- * dezelfde dienst; het blijft uit tot de gebruiker het weer aanzet.
+ * Delen met anderen, per kanaal aan of uit (zoals in Briar): Bluetooth, wifi in de buurt (LAN en Wi-Fi Aware) en
+ * internet (mobiel of wifi). Alle drie uit stopt de dienst en daarmee ook het delen van de locatie; dat blijft zo tot
+ * de gebruiker iets aanzet. Internet staat standaard uit en kan alleen aan als de gemeenschap het toestaat.
  */
 @Composable
-private fun SharingCard(running: Boolean, turnOn: () -> Unit) {
+private fun SharingCard(repo: Repository, running: Boolean, turnOn: () -> Unit) {
     val context = LocalContext.current
+    val settings by repo.settings.flow.collectAsState()
+    val state by repo.state.collectAsState()
+    val internet by InternetSharing.status.collectAsState()
+    val issues = rememberPhoneIssues()
+    val feedback = LocalFeedback.current
+    val now = rememberNow()
+    fun set(text: String, f: (Settings) -> Settings) {
+        val before = repo.settings.value
+        repo.settings.update(f)
+        if (repo.settings.value.sharingOff) DeploymentService.Control(context).stop() else if (!running) turnOn()
+        feedback.show(text, undo = {
+            repo.settings.update { before }
+            if (before.sharingOff) DeploymentService.Control(context).stop() else if (!DeploymentService.running.value) turnOn()
+        })
+    }
+    fun fix(issue: RadioCheck.Issue) { runCatching { context.startActivity(RadioCheck.fixIntent(context, issue)) } }
     Card(Modifier.fillMaxWidth().tutorialTarget("now.sharing")) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (running) Icons.Default.Sync else Icons.Default.SyncDisabled, null)
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Aan zolang er minstens één kanaal echt deelt (internet telt niet als de coordinator het uitzette).
+            val sharing = running && (settings.shareBluetooth || settings.shareWifi || (settings.shareInternet && state.internet.enabled))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (sharing) Icons.Default.Sync else Icons.Default.SyncDisabled, null)
+                Spacer(Modifier.width(12.dp))
+                Text(if (sharing) tr("Delen met anderen staat aan") else tr("Delen met anderen staat uit"), style = MaterialTheme.typography.titleMedium)
+            }
+            ChannelSwitch(
+                Icons.Default.Bluetooth, tr("Bluetooth"), settings.shareBluetooth,
+                if (settings.shareBluetooth && RadioCheck.Issue.BLUETOOTH_OFF in issues) tr("Bluetooth staat uit op je telefoon. Tik om aan te zetten.") else null,
+                warning = true, onStatusClick = { fix(RadioCheck.Issue.BLUETOOTH_OFF) },
+            ) { on -> set(if (on) tr("Delen via Bluetooth staat aan") else tr("Delen via Bluetooth staat uit")) { it.copy(shareBluetooth = on) } }
+            ChannelSwitch(
+                Icons.Default.Wifi, tr("Wifi in de buurt"), settings.shareWifi,
+                if (settings.shareWifi && RadioCheck.Issue.WIFI_OFF in issues) tr("Wifi staat uit op je telefoon. Tik om aan te zetten.") else null,
+                warning = true, onStatusClick = { fix(RadioCheck.Issue.WIFI_OFF) },
+            ) { on -> set(if (on) tr("Delen via wifi in de buurt staat aan") else tr("Delen via wifi in de buurt staat uit")) { it.copy(shareWifi = on) } }
+            val me = repo.me
+            val hasKey = me != null && state.internet.current?.keys?.containsKey(me) == true
+            val failed = internet.last?.let { it.relaysOk.isEmpty() && it.relaysFailed.isNotEmpty() } == true
+            val internetText = when {
+                !state.internet.enabled -> tr("Delen via internet is uitgeschakeld door de coordinator.")
+                !settings.shareInternet -> null
+                !running -> null
+                !internet.online -> tr("Geen internet. Delen gaat verder zodra er internet is.")
+                !hasKey -> tr("Wacht op de sleutel van een coordinator.")
+                internet.busy -> tr("Wisselt gegevens uit via internet…")
+                failed -> tr("Lukt nu niet via internet.")
+                internet.lastSuccessAt != null -> tr("Bijgewerkt via internet %s", ago(internet.lastSuccessAt!!, now))
+                else -> null
+            }
+            ChannelSwitch(
+                Icons.Default.Public, tr("Internet"), settings.shareInternet && state.internet.enabled, internetText,
+                warning = failed || !state.internet.enabled, enabled = state.internet.enabled,
+            ) { on -> set(if (on) tr("Delen via internet staat aan") else tr("Delen via internet staat uit")) { it.copy(shareInternet = on) } }
+        }
+    }
+}
+
+/** Eén kanaal met schakelaar en, als er iets te melden is, een korte statusregel eronder. */
+@Composable
+private fun ChannelSwitch(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, status: String?,
+    warning: Boolean = false, enabled: Boolean = true, onStatusClick: (() -> Unit)? = null, onChange: (Boolean) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(12.dp))
-            Text(if (running) tr("Delen met anderen staat aan") else tr("Delen met anderen staat uit"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Switch(running, { on -> if (on) turnOn() else DeploymentService.Control(context).stop() })
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(on, onChange, enabled = enabled)
+        }
+        if (status != null) Row(
+            Modifier.fillMaxWidth().padding(start = 36.dp, bottom = 4.dp).let { m -> onStatusClick?.let { m.clickable(onClick = it) } ?: m },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (warning) { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(6.dp)) }
+            Text(status, style = MaterialTheme.typography.bodyMedium, color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -22,6 +22,7 @@ class AppSyncNode(
     override fun wantedBlobs(): List<BlobRef> = WantedBlobs.missing(repo.state.value, repo.blobs)
     override fun resolveBlob(hash: String): BlobRef? = WantedBlobs.index(repo.state.value)[hash]
 
+    override fun acceptsPeer(peerId: String) = repo.state.value.members[peerId]?.isRevoked != true
     override fun onEventsReceived(events: List<Event>) = repo.requestReproject()
     override fun onLocationsReceived() = repo.refreshLocations()
     override fun onChunkReceived(ref: BlobRef) {

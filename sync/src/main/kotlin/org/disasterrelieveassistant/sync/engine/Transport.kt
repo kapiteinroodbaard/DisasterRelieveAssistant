@@ -57,3 +57,11 @@ interface Transport {
 
     suspend fun connect(advert: PeerAdvert): Connection
 }
+
+/**
+ * Transport dat de gebruiker per telefoon aan of uit kan zetten (bijv. Bluetooth uit om batterij te sparen): uit telt
+ * als niet beschikbaar, zodat de engine het binnen een ronde stopt en het daarna vanzelf weer start.
+ */
+class SwitchableTransport(private val inner: Transport, private val enabled: () -> Boolean) : Transport by inner {
+    override val isAvailable: Boolean get() = enabled() && inner.isAvailable
+}

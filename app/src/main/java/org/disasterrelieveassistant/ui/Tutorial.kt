@@ -96,8 +96,8 @@ object Tutorials {
             ),
             TutorialStep(
                 "now.sharing", tr("Delen met anderen"),
-                tr("Staat dit aan, dan wisselt je telefoon gegevens uit met telefoons in de buurt, ook zonder internet, en zien ") +
-                    tr("anderen waar je bent. Laat het aan staan."),
+                tr("Met Bluetooth en wifi in de buurt wisselt je telefoon gegevens uit met telefoons dichtbij, ook zonder internet, ") +
+                    tr("en zien anderen waar je bent. Laat die aan staan. Met Internet gaat het ook over grote afstand, zodra er internet is."),
             ),
         )
         Tab.TASKS -> if (admin) listOf(

@@ -329,6 +329,27 @@ object DataCategory {
 @Serializable @SerialName("data_cleared")
 data class DataCleared(val categories: List<String>) : EventBody()
 
+// --- Delen via internet (Nostr-relays als postbus) ---
+
+/** Publieke X25519-sleutel van een lid (base64), waarmee coordinatoren de internetsleutel voor hem versleutelen. */
+@Serializable @SerialName("member_box_key")
+data class MemberBoxKey(val publicKey: String) : EventBody()
+
+/**
+ * Internetsleutel [epoch] voor leden: [keys] is lid -> sleutel versleuteld met zijn [MemberBoxKey] (base64). Het eerste
+ * event van een epoch maakt hem aan, latere voegen ontvangers toe. Alleen door een coordinator.
+ */
+@Serializable @SerialName("internet_key")
+data class InternetKeyGranted(val epoch: String, val keys: Map<String, String>) : EventBody()
+
+/** Delen via internet voor de hele gemeenschap aan of uit (standaard uit). Alleen door een coordinator. */
+@Serializable @SerialName("internet_sharing_set")
+data class InternetSharingSet(val enabled: Boolean) : EventBody()
+
+/** Relays (wss-adressen) waar de gemeenschap via internet gegevens uitwisselt. Alleen door een coordinator. */
+@Serializable @SerialName("relays_set")
+data class RelaysSet(val relays: List<String>, val testedAt: Long) : EventBody()
+
 object EventCodec {
     val json = Json {
         ignoreUnknownKeys = true

@@ -39,6 +39,8 @@ data class CommunityState(
     val mergedPeople: Map<String, String> = emptyMap(),
     /** Mededelingen van coordinatoren, oudste eerst (spec announcements). */
     val announcements: List<Announcement> = emptyList(),
+    /** Delen via internet: relays, sleutels per lid en internetsleutels. */
+    val internet: InternetState = InternetState(),
 ) {
     val activeMembers: List<Member> get() = members.values.filter { !it.isRevoked }
     val admins: List<Member> get() = activeMembers.filter { it.role == Role.ADMIN }
@@ -80,6 +82,29 @@ data class Settings(
     /** Maximaal aantal taken tegelijk per hulpverlener (spec task-coordination "Takenlimiet"). */
     val taskLimit: Int = DEFAULT_TASK_LIMIT,
 )
+
+/** Een internetsleutel: [keys] is lid -> voor hem versleutelde sleutel. */
+data class InternetEpoch(val id: String, val createdAt: Hlc, val createdBy: String, val keys: Map<String, String>)
+
+/**
+ * Delen via internet. Een nieuwe internetsleutel is nodig als er nog geen is of als iemand na de huidige zijn
+ * toegang verloor ([needsRotation]); leden met een versleutelsleutel maar zonder internetsleutel staan in
+ * [missingGrants]. Coordinator-telefoons handelen beide automatisch af.
+ */
+data class InternetState(
+    /** Standaard uit: pas aan als een coordinator het voor de gemeenschap aanzet. */
+    val enabled: Boolean = false,
+    val relays: List<String> = emptyList(),
+    val relaysTestedAt: Long? = null,
+    val boxKeys: Map<String, String> = emptyMap(),
+    /** Oudste eerst; de laatste is de huidige. */
+    val epochs: List<InternetEpoch> = emptyList(),
+    val lastRevokedAt: Hlc? = null,
+    val missingGrants: List<String> = emptyList(),
+) {
+    val current: InternetEpoch? get() = epochs.lastOrNull()
+    val needsRotation: Boolean get() = current.let { it == null || (lastRevokedAt != null && lastRevokedAt > it.createdAt) }
+}
 
 data class CommunityLocation(val lat: Double, val lon: Double, val label: String, val radiusKm: Double)
 

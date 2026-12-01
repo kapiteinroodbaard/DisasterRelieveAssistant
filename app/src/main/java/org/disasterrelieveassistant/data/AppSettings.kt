@@ -38,8 +38,11 @@ data class Settings(
     val activitySeen: Long = 0,
     /** Al gevraagd wie de gebruiker is (zelfregistratie na aanmaken of toetreden). */
     val selfSetupAsked: Boolean = false,
-    /** Bewust offline: delen met anderen (en daarmee locatie) staat uit en gaat niet vanzelf weer aan. */
-    val sharingOff: Boolean = false,
+    /** Delen met anderen via Bluetooth, wifi in de buurt (LAN en Wi-Fi Aware) en internet; per telefoon. */
+    val shareBluetooth: Boolean = true,
+    val shareWifi: Boolean = true,
+    /** Standaard uit: pas aan als de gebruiker het zelf aanzet. */
+    val shareInternet: Boolean = false,
     /** Mededelingen die de gebruiker op Nu met ✕ verborg; op het scherm Mededelingen blijven ze staan. */
     val hiddenAnnouncements: Set<String> = emptySet(),
     /** Uitleg bij het eerste bezoek aan een scherm tonen (Instellingen). */
@@ -48,7 +51,10 @@ data class Settings(
     val tutorialsSeen: Set<String> = emptySet(),
     /** Taal van de app; wisselen herstart de app ([org.disasterrelieveassistant.util.restartApp]). */
     val language: AppLanguage = AppLanguage.SYSTEM,
-)
+) {
+    /** Bewust offline: alle drie uit; delen (en daarmee locatie) gaat niet vanzelf weer aan. */
+    val sharingOff: Boolean get() = !shareBluetooth && !shareWifi && !shareInternet
+}
 
 class AppSettings(context: Context) {
     companion object {
@@ -77,7 +83,10 @@ class AppSettings(context: Context) {
             theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: d.theme,
             activitySeen = prefs.getLong("activitySeen", d.activitySeen),
             selfSetupAsked = prefs.getBoolean("selfSetupAsked", d.selfSetupAsked),
-            sharingOff = prefs.getBoolean("sharingOff", d.sharingOff),
+            // Tot 2.26 was er één schakelaar ("sharingOff"); uit blijft uit, aan wordt Bluetooth en wifi.
+            shareBluetooth = prefs.getBoolean("shareBluetooth", !prefs.getBoolean("sharingOff", false)),
+            shareWifi = prefs.getBoolean("shareWifi", !prefs.getBoolean("sharingOff", false)),
+            shareInternet = prefs.getBoolean("shareInternet", d.shareInternet),
             hiddenAnnouncements = prefs.getStringSet("hiddenAnnouncements", null)?.toSet() ?: d.hiddenAnnouncements,
             tutorialsOn = prefs.getBoolean("tutorialsOn", d.tutorialsOn),
             tutorialsSeen = prefs.getStringSet("tutorialsSeen", null)?.toSet() ?: d.tutorialsSeen,
@@ -94,7 +103,10 @@ class AppSettings(context: Context) {
             .putString("theme", s.theme.name)
             .putLong("activitySeen", s.activitySeen)
             .putBoolean("selfSetupAsked", s.selfSetupAsked)
-            .putBoolean("sharingOff", s.sharingOff)
+            .remove("sharingOff")
+            .putBoolean("shareBluetooth", s.shareBluetooth)
+            .putBoolean("shareWifi", s.shareWifi)
+            .putBoolean("shareInternet", s.shareInternet)
             .putStringSet("hiddenAnnouncements", s.hiddenAnnouncements)
             .putBoolean("tutorialsOn", s.tutorialsOn)
             .putStringSet("tutorialsSeen", s.tutorialsSeen)

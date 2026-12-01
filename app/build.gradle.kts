@@ -22,8 +22,8 @@ android {
         targetSdk = 36
         // Semantic versioning (zie CLAUDE.md "Versiebeheer"). Bump bij ELKE build.
         // versionCode = MAJOR*10000 + MINOR*100 + PATCH, strikt oplopend (F-Droid).
-        versionCode = 22500
-        versionName = "2.25.0"
+        versionCode = 22600
+        versionName = "2.26.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -116,6 +116,8 @@ dependencies {
     implementation(libs.androidx.sqlite)
     implementation(libs.maplibre.android)
     implementation(libs.zxing.core)
+    // Websocket naar Nostr-relays (delen via internet); zit via MapLibre al in de app.
+    implementation(libs.okhttp)
     implementation(libs.zxing.embedded)
 
     debugImplementation(libs.androidx.ui.tooling)

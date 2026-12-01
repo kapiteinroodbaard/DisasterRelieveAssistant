@@ -1,0 +1,3 @@
+• Sharing via the internet: when a coordinator turns it on, phones with internet exchange encrypted data via public Nostr relays, even over long distances (not photos or locations)
+• Now: separate switches for Bluetooth, Wi-Fi nearby and internet
+• Someone whose access was taken away no longer receives anything via Bluetooth or Wi-Fi; the internet key is renewed

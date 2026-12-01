@@ -37,6 +37,7 @@ import kotlinx.coroutines.withTimeout
 import org.disasterrelieveassistant.data.Invites
 import org.disasterrelieveassistant.data.Repository
 import org.disasterrelieveassistant.sync.DeploymentService
+import org.disasterrelieveassistant.sync.InternetSharing
 import org.disasterrelieveassistant.sync.engine.EngineState
 import org.disasterrelieveassistant.sync.engine.SyncEngine
 import org.disasterrelieveassistant.sync.net.SecureChannel
@@ -102,6 +103,8 @@ fun SyncScreen(repo: Repository, nav: Nav) {
                     }
                 }
             }
+
+            InternetSection(repo, settings.shareInternet && running)
 
             Heading(tr("Telefoons in de buurt"))
             if (es.visiblePeers.isEmpty()) Text(if (running) tr("Nog geen gevonden.") else tr("Zet delen aan om telefoons te zoeken."), style = MaterialTheme.typography.bodyLarge)
@@ -170,6 +173,59 @@ fun SyncScreen(repo: Repository, nav: Nav) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Delen via internet: of het aan staat en wanneer bijgewerkt; de relays en (voor een coordinator) het opnieuw kiezen
+ * ervan staan in de technische details.
+ */
+@Composable
+private fun InternetSection(repo: Repository, on: Boolean) {
+    val state by repo.state.collectAsState()
+    val status by InternetSharing.status.collectAsState()
+    val scope = rememberCoroutineScope()
+    val isAdmin = repo.me?.let { state.isAdmin(it) } == true
+    var open by remember { mutableStateOf(false) }
+    Heading(tr("Via internet"))
+    Text(
+        when {
+            !state.internet.enabled -> tr("Delen via internet is uitgeschakeld door de coordinator.")
+            !on -> tr("Staat uit op deze telefoon. Aanzetten doe je op Nu.")
+            !status.online -> tr("Geen internet.")
+            status.lastSuccessAt != null -> tr("Bijgewerkt via internet %s", ago(status.lastSuccessAt!!))
+            else -> tr("Nog niet bijgewerkt")
+        },
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    Collapsible(tr("Relays"), open, { open = !open }) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val relays = state.internet.relays
+            if (relays.isEmpty()) Text(tr("Nog geen lijst van de coordinator; de ingebouwde relays worden gebruikt."), style = MaterialTheme.typography.bodyMedium)
+            state.internet.relaysTestedAt?.let { InfoRow(tr("Gekozen"), timeText(it)) }
+            val last = status.last
+            relays.ifEmpty { org.disasterrelieveassistant.sync.relay.RelayChooser.BUILTIN.take(5) }.forEach { url ->
+                val err = last?.relaysFailed?.get(url)
+                Text(
+                    url + when {
+                        err != null -> " · " + tr("mislukt (%s)", err)
+                        last != null && url in last.relaysOk -> " · ✓"
+                        else -> ""
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            last?.let { InfoRow(tr("Laatste ronde"), tr("%s · %s in / %s uit", timeText(it.at), it.received, it.sent)) }
+            InfoRow(tr("Sleutel"), state.internet.current?.let { tr("vernieuwd %s", timeText(it.createdAt.wall)) } ?: tr("nog geen"))
+            if (isAdmin && state.internet.enabled) {
+                status.probes.sortedBy { it.millis }.forEach { p ->
+                    Text("${if (p.ok) "✓" else "✗"} ${p.url} · ${p.millis} ms" + (p.error?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodyMedium)
+                }
+                OutlinedButton(onClick = {
+                    scope.launch(Dispatchers.IO) { runCatching { InternetSharing.chooseRelays(repo, force = true) } }
+                }, enabled = status.online) { Text(tr("Relays opnieuw testen en kiezen")) }
             }
         }
     }

@@ -24,6 +24,12 @@ interface SyncNode {
     /** Zoekt een blob op aan de hand van zijn hash, voor het beantwoorden van verzoeken van peers. */
     fun resolveBlob(hash: String): BlobRef?
 
+    /**
+     * Mag deze peer (identiteit na de handshake) gegevens uitwisselen? Niet als zijn toegang is afgenomen. Een nog
+     * onbekend lid wordt wel toegelaten: zijn `member_added` kan nog onderweg zijn.
+     */
+    fun acceptsPeer(peerId: String): Boolean = true
+
     fun onEventsReceived(events: List<Event>) {}
     fun onLocationsReceived() {}
     fun onChunkReceived(ref: BlobRef) {}

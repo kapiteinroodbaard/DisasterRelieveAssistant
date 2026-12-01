@@ -79,11 +79,13 @@ object RadioCheck {
         Issue.BATTERY_OPTIMIZED, Issue.BACKGROUND_RESTRICTED, Issue.BLUETOOTH_TIMEOUT, Issue.WIFI_TIMEOUT,
     )
 
+    /** Bluetooth en wifi tellen alleen als de gebruiker dat kanaal op Nu aan heeft staan. */
     fun issues(context: Context): List<Issue> {
         val out = ArrayList<Issue>()
-        val bt = context.getSystemService(BluetoothManager::class.java)?.adapter
+        val settings = Repository.get(context).settings.value
+        val bt = context.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { settings.shareBluetooth }
         if (bt != null && !bt.isEnabled) out += Issue.BLUETOOTH_OFF
-        val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
+        val wifi = context.applicationContext.getSystemService(WifiManager::class.java)?.takeIf { settings.shareWifi }
         if (wifi != null && !wifi.isWifiEnabled) out += Issue.WIFI_OFF
         if (bt != null && timeout(context, "bluetooth_off_timeout") > 0) out += Issue.BLUETOOTH_TIMEOUT
         if (wifi != null && timeout(context, "wifi_off_timeout") > 0) out += Issue.WIFI_TIMEOUT
@@ -132,12 +134,13 @@ object RadioCheck {
 fun rememberPhoneIssues(): List<RadioCheck.Issue> {
     val context = LocalContext.current
     val running by DeploymentService.running.collectAsState()
-    val sharingOff = Repository.get(context).settings.flow.collectAsState().value.sharingOff
+    val settings = Repository.get(context).settings.flow.collectAsState().value
+    val sharingOff = settings.sharingOff
     var stoppedLong by remember { mutableStateOf(false) }
     LaunchedEffect(running) { stoppedLong = false; if (!running) { delay(4_000); stoppedLong = true } }
     val sharing = if (!running && (sharingOff || stoppedLong)) listOf(RadioCheck.Issue.SHARING_OFF) else emptyList()
     var issues by remember { mutableStateOf(emptyList<RadioCheck.Issue>()) }
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(settings.shareBluetooth, settings.shareWifi) {
         issues = RadioCheck.issues(context).sortedBy { RadioCheck.ORDER.indexOf(it) }
         onPauseOrDispose { }
     }

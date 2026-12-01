@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.disasterrelieveassistant.core.event.MarkerAdded
+import org.disasterrelieveassistant.core.event.MemberRevoked
 import org.disasterrelieveassistant.sync.engine.SyncEngine
 import org.disasterrelieveassistant.sync.engine.TransportKind
 import org.disasterrelieveassistant.sync.net.MemoryPipe
@@ -140,5 +141,24 @@ class EngineTest {
         assertEquals(2, engine.state.value.sessions.size)
         assertEquals(0, engine.state.value.maxOutgoingObserved)
         engine.stop(); scope.cancel()
+    }
+
+    @Test
+    fun `lid van wie de toegang is afgenomen krijgt niets meer via de radio`() = runBlocking {
+        val (a, b) = community(2)
+        a.emit(MemberRevoked(b.identity.id))
+        val marker = a.emit(MarkerAdded("m", "fire", "x", "", 52.0, 5.0))
+        val net = MemoryNetwork()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val ea = SyncEngine(a, listOf(MemoryTransport(net)), scope, tickMs = 20)
+        val eb = SyncEngine(b, listOf(MemoryTransport(net)), scope, tickMs = 20)
+        val beacon = scope.launch { while (true) { net.broadcast(System.currentTimeMillis()); delay(20) } }
+        listOf(ea, eb).forEach { it.start() }
+        try {
+            withTimeout(5_000) { while (ea.state.value.history.none { it.error == "toegang afgenomen" }) delay(20) }
+            assertFalse(marker.id in b.events.ids())
+        } finally {
+            beacon.cancel(); ea.stop(); eb.stop(); scope.cancel()
+        }
     }
 }

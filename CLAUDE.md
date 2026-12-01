@@ -18,7 +18,7 @@ De functionele en technische afspraken staan in OpenSpec: `openspec/changes/add-
   SDK's (`./gradlew checkNoProprietaryDeps` controleert dit). Google Tink en AndroidX zijn wél toegestaan (Apache 2.0).
 - Licentie: **GPL-3.0-or-later** (`LICENSE`).
 - Geen server/VPS. Internet wordt alleen gebruikt om kaartpakketten (Protomaps + Overpass) en weer (Open-Meteo, MeteoAlarm)
-  op te halen, altijd zonder API-key.
+  op te halen en (als de gebruiker het aanzet) voor delen via openbare Nostr-relays, altijd zonder API-key.
 - Taal van OpenSpec-artifacts en code-commentaar: Nederlands. De UI is Nederlands én Engels (zie "Vertaling").
 
 ## Bouwen
@@ -40,6 +40,7 @@ Tests:
 ./gradlew test                                  # core + sync (JVM), o.a. simulatie met 30 nodes
 ./gradlew :app:connectedDebugAndroidTest        # op emulator/toestel: SQLCipher, foto's, adresindex (deïnstalleert de app!)
 DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uitsnede uit de Protomaps-build
+DRA_NET_TEST=1 ./gradlew :sync:test --tests '*RelayLiveTest*'      # ingebouwde Nostr-relays testen en via de beste uitwisselen
 ```
 
 ## Architectuur in het kort
@@ -73,6 +74,18 @@ DRA_NET_TEST=1 ./gradlew :core:test --tests '*ProtomapsLiveTest*'   # echte uits
   samenvattingen, events, daarna blob-delen in prioriteit; nieuwe events gaan voor). `SyncEngine` kiest peers
   (`PeerSelector`); bij `maxConnections` open verbindingen stopt zoeken/uitgaand verbinden, inkomend wordt altijd
   geaccepteerd.
+- **Delen via internet** (2.26, `sync/relay`, `app/.../sync/InternetSharing.kt`): openbare Nostr-relays als postbus, geen
+  eigen server. Batches events (CBOR, deflate, AES-GCM) als NIP-78-event (kind 30078) met een wegwerp-secp256k1-sleutel
+  (`Schnorr`, BIP-340) en een tag die per dag wisselt. `RelayMailbox`: eerst ophalen, dan alles versturen wat nog niet
+  op een relay gezien is (ook events van anderen: brug tussen groepen). Alleen events; foto's en locaties niet.
+  Versleuteld met een aparte **internetsleutel** (los van de gemeenschapssleutel voor Bluetooth/wifi): per lid
+  verzegeld met zijn X25519-sleutel (`member_box_key`, `internet_key`); coordinator-telefoons maken automatisch een
+  nieuwe bij "toegang afnemen" en delen hem uit aan nieuwe leden (`InternetKeys`). Standaard uit: pas als een coordinator
+  het voor de gemeenschap aanzet (`internet_sharing_set`) komen er sleutels en relays; anders is de schakelaar bij
+  iedereen grijs. Per telefoon staat het daarna ook nog uit tot de gebruiker het aanzet (`Settings.shareInternet`). Relays: de
+  coordinator-telefoon test kandidaten (`RelayChooser`, ingebouwde lijst `BUILTIN`) bij de kaartdownload en wekelijks
+  en legt de beste vast (`relays_set`). Bij Bluetooth/wifi weigert de engine peers van wie de toegang is afgenomen
+  (`SyncNode.acceptsPeer`).
 - **Blobs** (foto's, kaartpakketten) zijn content-addressed in delen van 256 KB (`FileBlobStore`); welke blobs gewenst zijn
   en in welke volgorde bepaalt `WantedBlobs`.
 - **Kaart**: `MapPackages` downloadt een Protomaps-uitsnede (`core/pmtiles`, HTTP range requests) in overzicht (z0–12) en
@@ -105,6 +118,7 @@ blijven ongewijzigd (bijv. `Role.ADMIN`), alleen de labels volgen deze lijst.
 | community | gemeenschap |
 | beheerder | coordinator |
 | inzet actief / gestopt, starten / stoppen | delen met anderen aan / uit, aanzetten / uitzetten |
+| relay, Nostr, sync via internet | delen via internet (relays alleen op het scherm Gegevens delen) |
 | laatste sync, synchroniseert met n | bijgewerkt … geleden, wisselt gegevens uit met n telefoons |
 | peers, toestellen | telefoons (technische details alleen op het scherm Gegevens delen) |
 | Synchronisatie (menu) | Gegevens delen |

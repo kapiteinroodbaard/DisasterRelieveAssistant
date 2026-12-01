@@ -18,6 +18,10 @@ import org.disasterrelieveassistant.core.event.Event
 import org.disasterrelieveassistant.core.event.EventBody
 import org.disasterrelieveassistant.core.event.CommunityRenamed
 import org.disasterrelieveassistant.core.event.HeadquartersSet
+import org.disasterrelieveassistant.core.event.RelaysSet
+import org.disasterrelieveassistant.core.event.MemberBoxKey
+import org.disasterrelieveassistant.core.event.InternetSharingSet
+import org.disasterrelieveassistant.core.event.InternetKeyGranted
 import org.disasterrelieveassistant.core.event.Health
 import org.disasterrelieveassistant.core.event.Hlc
 import org.disasterrelieveassistant.core.event.MapPackagePublished
@@ -129,6 +133,10 @@ object Projector {
         fun touch(e: Event) { if (e.author in helpers) lastActivity = e.hlc }
     }
 
+    private class MEpoch(val id: String, val createdAt: Hlc, val createdBy: String) {
+        val keys = LinkedHashMap<String, String>()
+    }
+
     private class MAnnouncement(val id: String, val text: String, val at: Hlc, val by: String, val validUntil: Long?) {
         var withdrawnAt: Hlc? = null
         var withdrawnBy: String? = null
@@ -162,6 +170,12 @@ object Projector {
         var settings = Settings()
         val activity = ArrayList<Activity>()
         var dataClearedAt: Hlc? = null
+        var internetEnabled = false
+        var relays = emptyList<String>()
+        var relaysTestedAt: Long? = null
+        val boxKeys = LinkedHashMap<String, String>()
+        val epochs = LinkedHashMap<String, MEpoch>()
+        var lastRevokedAt: Hlc? = null
 
         fun log(
             e: Event, category: ActivityCategory, text: String, taskId: String? = null,
@@ -290,6 +304,7 @@ object Projector {
                 is MemberRevoked -> if (admin(e.author)) members[b.member]?.let {
                     if (it.revokedAt == null) {
                         it.revokedAt = e.hlc; it.revokedBy = e.author
+                        lastRevokedAt = e.hlc
                         log(e, ActivityCategory.MEMBERS, tr("trok het lidmaatschap van %s in", it.name))
                     }
                 }
@@ -544,6 +559,19 @@ object Projector {
                     log(e, ActivityCategory.MAP, tr("deelde een offline kaart: %s", b.name))
                 }
                 is DataCleared -> if (admin(e.author)) clear(e, b.categories.toSet())
+                is MemberBoxKey -> boxKeys[e.author] = b.publicKey
+                is InternetKeyGranted -> if (admin(e.author)) {
+                    val epoch = epochs.getOrPut(b.epoch) {
+                        log(e, ActivityCategory.MEMBERS, tr("vernieuwde de sleutel voor delen via internet"))
+                        MEpoch(b.epoch, e.hlc, e.author)
+                    }
+                    b.keys.forEach { (m, k) -> epoch.keys.putIfAbsent(m, k) }
+                }
+                is InternetSharingSet -> if (admin(e.author) && internetEnabled != b.enabled) {
+                    internetEnabled = b.enabled
+                    log(e, ActivityCategory.MEMBERS, if (b.enabled) tr("zette delen via internet aan") else tr("zette delen via internet uit"))
+                }
+                is RelaysSet -> if (admin(e.author)) { relays = b.relays; relaysTestedAt = b.testedAt }
                 is CommunityCreated -> Unit
             }
         }
@@ -626,7 +654,16 @@ object Projector {
                 announcements = announcements.values.map {
                     Announcement(it.id, it.text, it.at, it.by, it.validUntil, it.withdrawnAt, it.withdrawnBy, it.received.toSet())
                 },
+                internet = freezeInternet(),
             )
+        }
+
+        fun freezeInternet(): InternetState {
+            val frozen = epochs.values.map { InternetEpoch(it.id, it.createdAt, it.createdBy, it.keys.toMap()) }
+            val current = frozen.lastOrNull()
+            val missing = if (current == null) emptyList() else
+                members.values.filter { it.revokedAt == null && it.id in boxKeys && it.id !in current.keys }.map { it.id }
+            return InternetState(internetEnabled, relays, relaysTestedAt, boxKeys.toMap(), frozen, lastRevokedAt, missing)
         }
     }
 
