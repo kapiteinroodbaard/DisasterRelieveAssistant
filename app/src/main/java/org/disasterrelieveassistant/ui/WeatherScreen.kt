@@ -1,5 +1,8 @@
 package org.disasterrelieveassistant.ui
 
+import androidx.compose.ui.text.TextStyle
+import org.disasterrelieveassistant.core.weather.Wind
+
 import androidx.compose.material.icons.filled.ExpandLess
 
 import androidx.compose.material.icons.filled.ExpandMore
@@ -138,31 +141,31 @@ fun WeatherScreen(repo: Repository, nav: Nav) {
 
                 SectionTitle(tr("Komende uren"))
                 val hourFmt = SimpleDateFormat("EEE HH:mm", I18n.locale)
-                WeatherRow(tr("Tijd"), tr("Temp."), tr("Neerslag"), tr("Wind"), tr("Weer"), header = true)
+                WeatherRow(tr("Tijd"), tr("Temp."), tr("Neerslag"), { Text(tr("Wind"), style = it) }, tr("Weer"), header = true)
                 w.hours.take(24).forEach { h ->
                     WeatherRow(
                         hourFmt.format(Date(h.time)),
                         h.temperature?.let { "%.0f °C".format(it) } ?: "–",
                         h.precipitation?.let { tr("%.1f mm").format(it) } ?: "–",
-                        (h.windSpeed?.let { "%.0f".format(it) } ?: "–") + (h.windGusts?.let { " (%.0f)".format(it) } ?: ""),
+                        { WindIcon(h.windSpeed, h.windDirection) },
                         WeatherParsers.weatherCode(h.weatherCode),
                     )
                 }
-                Hint(tr("Neerslag in millimeter per uur. Wind in km/u: gemiddeld, met windstoten tussen haakjes."))
+                Hint(tr("Neerslag in millimeter per uur. Windvaandel: slap = weinig wind, half = matige wind, recht uit = harde wind. Het pijltje wijst waar de wind heen waait."))
 
                 SectionTitle(tr("Komende dagen"))
                 val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", I18n.locale)
-                WeatherRow(tr("Dag"), tr("Min–max"), tr("Neerslag"), tr("Wind max"), tr("Weer"), header = true)
+                WeatherRow(tr("Dag"), tr("Min–max"), tr("Neerslag"), { Text(tr("Wind"), style = it) }, tr("Weer"), header = true)
                 w.days.forEach { d ->
                     WeatherRow(
                         runCatching { LocalDate.parse(d.date).format(dayFmt) }.getOrDefault(d.date),
                         "${d.tempMin?.let { "%.0f".format(it) } ?: "–"}–${d.tempMax?.let { "%.0f °C".format(it) } ?: "–"}",
                         d.precipitationSum?.let { tr("%.1f mm").format(it) } ?: "–",
-                        d.windMax?.let { "%.0f".format(it) } ?: "–",
+                        { WindIcon(d.windMax, d.windDirection) },
                         WeatherParsers.weatherCode(d.weatherCode),
                     )
                 }
-                Hint(tr("Neerslag: totaal per dag. Wind max: hoogste gemiddelde windsnelheid in km/u."))
+                Hint(tr("Neerslag: totaal per dag. Wind: de hardste wind van de dag."))
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
@@ -226,13 +229,13 @@ private fun Warnings(w: WeatherFetched, area: WarningArea, location: Pair<Double
 
 /** Eén regel van de weertabel; vaste kolombreedtes zodat koppen en waarden onder elkaar staan. */
 @Composable
-private fun WeatherRow(time: String, temp: String, rain: String, wind: String, sky: String, header: Boolean = false) {
+private fun WeatherRow(time: String, temp: String, rain: String, wind: @Composable (TextStyle) -> Unit, sky: String, header: Boolean = false) {
     val style = if (header) MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(time, Modifier.width(80.dp), style = style)
         Text(temp, Modifier.width(64.dp), style = style)
         Text(rain, Modifier.width(60.dp), style = style)
-        Text(wind, Modifier.width(56.dp), style = style)
+        Box(Modifier.width(56.dp)) { wind(style) }
         Text(sky, Modifier.weight(1f), style = if (header) style else MaterialTheme.typography.bodySmall)
     }
     if (header) HorizontalDivider()
@@ -287,7 +290,7 @@ fun WeatherSummaryCard(repo: Repository, state: CommunityState, now: Long, onOpe
                 }
                 Text(
                     tr("Neerslag ") + (h.precipitation?.let { tr("%.1f mm").format(it) } ?: "–") +
-                        tr(" · wind ") + (h.windSpeed?.let { "%.0f".format(it) } ?: "–") + (h.windGusts?.let { " (%.0f)".format(it) } ?: "") + " km/u",
+                        " · " + Wind.describe(h.windSpeed, h.windDirection),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (now - w.fetchedAt > Fixed.WEATHER_STALE_HOURS * 3_600_000L) {

@@ -114,7 +114,7 @@ blijven ongewijzigd (bijv. `Role.ADMIN`), alleen de labels volgen deze lijst.
 | statusupdate vragen, update plaatsen | vragen hoe het gaat, bericht plaatsen |
 | overboekt, takenlimiet | te veel mensen, maximaal n taken tegelijk |
 | gemeenschapstaak | taak |
-| behoefte, behoefte melden | hulpvraag, hulp vragen |
+| behoefte, behoefte melden | hulpvraag, hulp vragen (knop: Hulpvraag aanmaken) |
 | verblijf | waar is … nu? |
 | niet aangetroffen | niet thuis |
 | tijdlijn | geschiedenis |
@@ -124,7 +124,7 @@ blijven ongewijzigd (bijv. `Role.ADMIN`), alleen de labels volgen deze lijst.
 
 Engels volgt dezelfde lijn: community, coordinator, helper, task, help request, "Sharing with others on/off",
 "Data sharing", offline map(s), address list, To review / Waiting for someone / In progress / Done,
-"I'll do this" / "I can't make it" / "Done", "Check status".
+"I'll do this" / "I can't make it" / "Done", "Check status", "Create help request".
 
 ## Emulator-tips
 

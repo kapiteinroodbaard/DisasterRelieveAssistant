@@ -4,6 +4,11 @@ import org.disasterrelieveassistant.core.weather.MeteoRegion
 import org.disasterrelieveassistant.core.weather.MeteoRegions
 import org.disasterrelieveassistant.core.weather.WarningArea
 import org.disasterrelieveassistant.core.weather.WeatherParsers
+import org.disasterrelieveassistant.core.weather.Wind
+import org.disasterrelieveassistant.core.weather.WindStrength
+import org.disasterrelieveassistant.core.event.EventCodec
+import org.disasterrelieveassistant.core.event.WeatherFetched
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,5 +81,31 @@ class WeatherParsersTest {
         assertEquals("Utrecht", (WarningArea.of(regions, "netherlands", "NL015", "Utrecht") as WarningArea.Region).name)
         assertEquals(3, WeatherParsers.severityRank("Extreme"))
         assertEquals(0, WeatherParsers.severityRank("Minor"))
+    }
+
+    @Test
+    fun `wind in drie standen met richting`() {
+        assertEquals(WindStrength.CALM, WindStrength.of(11.9))
+        assertEquals(WindStrength.MODERATE, WindStrength.of(12.0))
+        assertEquals(WindStrength.MODERATE, WindStrength.of(38.9))
+        assertEquals(WindStrength.STRONG, WindStrength.of(39.0))
+        assertNull(WindStrength.of(null))
+        assertEquals("uit het noorden", Wind.from(350))
+        assertEquals("uit het zuidwesten", Wind.from(225))
+        assertEquals("uit het noordwesten", Wind.from(-40))
+        assertEquals("weinig wind", Wind.describe(5.0, 225))
+        assertEquals("harde wind uit het westen", Wind.describe(50.0, 270))
+        assertEquals("matige wind", Wind.describe(20.0, null))
+    }
+
+    @Test
+    fun `weerbericht van voor de windrichting blijft leesbaar`() {
+        val old = """{"type":"weather_fetched","lat":52.0,"lon":5.0,"fetchedAt":0,""" +
+            """"hours":[{"time":0,"temperature":10.0,"precipitation":0.0,"windSpeed":20.0,"windGusts":30.0,"weatherCode":3}],""" +
+            """"days":[{"date":"2026-12-01","tempMin":1.0,"tempMax":5.0,"precipitationSum":0.0,"windMax":20.0,"weatherCode":3,"sunrise":null,"sunset":null}],""" +
+            """"warnings":[],"warningsFetched":true,"source":"x"}"""
+        val w = EventCodec.decodeBody(old) as WeatherFetched
+        assertNull(w.hours.single().windDirection)
+        assertNull(w.days.single().windDirection)
     }
 }

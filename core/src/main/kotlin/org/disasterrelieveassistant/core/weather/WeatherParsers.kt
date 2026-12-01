@@ -26,8 +26,8 @@ object WeatherParsers {
     /** [model]: `knmi_seamless` voor Nederland, elders `best_match` (design D1 van task-requests-and-weather-alerts). */
     fun openMeteoUrl(base: String, lat: Double, lon: Double, model: String = "knmi_seamless") =
         "$base?latitude=%.4f&longitude=%.4f".format(java.util.Locale.ROOT, lat, lon) +
-            "&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code" +
-            "&daily=temperature_2m_min,temperature_2m_max,precipitation_sum,wind_speed_10m_max,weather_code,sunrise,sunset" +
+            "&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code" +
+            "&daily=temperature_2m_min,temperature_2m_max,precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant,weather_code,sunrise,sunset" +
             "&models=$model&timezone=auto&forecast_days=4&timeformat=unixtime"
 
     data class Forecast(val hours: List<WeatherHour>, val days: List<WeatherDay>, val utcOffsetSeconds: Int)
@@ -46,6 +46,7 @@ object WeatherParsers {
                     windSpeed = h.num("wind_speed_10m", i),
                     windGusts = h.num("wind_gusts_10m", i),
                     weatherCode = h.num("weather_code", i)?.toInt(),
+                    windDirection = h.num("wind_direction_10m", i)?.toInt(),
                 )
             }
         }.orEmpty()
@@ -64,6 +65,7 @@ object WeatherParsers {
                     weatherCode = d.num("weather_code", i)?.toInt(),
                     sunrise = clock(d.num("sunrise", i)),
                     sunset = clock(d.num("sunset", i)),
+                    windDirection = d.num("wind_direction_10m_dominant", i)?.toInt(),
                 )
             }
         }.orEmpty()

@@ -260,11 +260,12 @@ data class AnnouncementReceived(val announcementId: String) : EventBody()
 
 // --- Weer (spec weather-info) ---
 
+/** [windDirection]: graden waar de wind vandaan komt (0 = noord); `null` in weerberichten van vóór 2.25. */
 @Serializable
-data class WeatherHour(val time: Long, val temperature: Double?, val precipitation: Double?, val windSpeed: Double?, val windGusts: Double?, val weatherCode: Int?)
+data class WeatherHour(val time: Long, val temperature: Double?, val precipitation: Double?, val windSpeed: Double?, val windGusts: Double?, val weatherCode: Int?, val windDirection: Int? = null)
 
 @Serializable
-data class WeatherDay(val date: String, val tempMin: Double?, val tempMax: Double?, val precipitationSum: Double?, val windMax: Double?, val weatherCode: Int?, val sunrise: String?, val sunset: String?)
+data class WeatherDay(val date: String, val tempMin: Double?, val tempMax: Double?, val precipitationSum: Double?, val windMax: Double?, val weatherCode: Int?, val sunrise: String?, val sunset: String?, val windDirection: Int? = null)
 
 @Serializable
 data class WeatherWarning(

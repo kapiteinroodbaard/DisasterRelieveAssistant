@@ -1,0 +1,2 @@
+• Weather: wind shown as a windsock (limp, half or straight out = little, moderate or strong wind) with an arrow pointing where the wind blows to, instead of km/h
+• Person: the button is now called "Create help request"

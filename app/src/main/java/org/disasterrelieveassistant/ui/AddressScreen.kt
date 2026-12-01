@@ -130,7 +130,7 @@ fun AddressDetailScreen(repo: Repository, nav: Nav, key: String) {
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                residents.forEach { p -> OutlinedButton(onClick = { needFor = p }) { Text(tr("Hulp vragen: %s", p.givenName.ifBlank { p.name })) } }
+                residents.forEach { p -> OutlinedButton(onClick = { needFor = p }) { Text(tr("Hulpvraag aanmaken: %s", p.givenName.ifBlank { p.name })) } }
             }
 
             VSpace(8.dp)

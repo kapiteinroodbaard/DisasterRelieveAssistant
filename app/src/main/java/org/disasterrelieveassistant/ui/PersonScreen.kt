@@ -113,7 +113,7 @@ fun PersonDetailScreen(repo: Repository, nav: Nav, personId: String) {
 
             StepTitle(++step, tr("Hulpvragen"))
             NeedsList(repo, state, p, nav)
-            OutlinedButton(onClick = { dialog = "need" }, modifier = Modifier.fillMaxWidth()) { Text(tr("Hulp vragen")) }
+            OutlinedButton(onClick = { dialog = "need" }, modifier = Modifier.fillMaxWidth()) { Text(tr("Hulpvraag aanmaken")) }
 
             // Toelaten vanaf de persoon zelf; "Wie is dit?" staat dan al goed (spec community-identity).
             if (p.linkedMember == null) {
